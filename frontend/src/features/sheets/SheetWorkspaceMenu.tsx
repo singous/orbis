@@ -1,3 +1,4 @@
+import { Separator } from "@orbis/ui/separator";
 import { cn } from "@orbis/ui/cn";
 import { sheetMenuClassName, sheetMenuActionClassName } from "./sheet-chrome";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns3, Copy, FileInput, Filter, Group, LayoutGrid, Pencil, Table2, Trash2 } from "@orbis/ui/icons";
@@ -131,7 +132,7 @@ export function SheetWorkspaceMenu({ menu, busy, fieldCount, visibleFieldCount, 
             { id: "hide", label: "隐藏列", icon: Columns3 },
             { id: "delete", label: "删除列", icon: Trash2 },
           ].map((item) => (
-            <Fragment key={item.id}>{["left", "group", "delete"].includes(item.id) && <hr />}<Button className={cn(sheetMenuActionClassName, item.id === "delete" && "text-(--destructive)")}
+            <Fragment key={item.id}>{["left", "group", "delete"].includes(item.id) && <Separator className="my-2" />}<Button className={cn(sheetMenuActionClassName, item.id === "delete" && "text-(--destructive)")}
               size="sm"
               role="menuitem"
               key={item.id}

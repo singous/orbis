@@ -1,3 +1,4 @@
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@orbis/ui/breadcrumb";
 import { useMediaQuery } from "../../shared/platform/use-media-query";
 import { reportError } from "../../shared/api/request-feedback";
 import { LoadingState } from "../../shared/ui/LoadingState";
@@ -5,7 +6,7 @@ import { Button } from "@orbis/ui/button";
 import { readerFocus } from "./reader/chrome";
 import { OverlayScopeProvider, useElementTheme } from "@orbis/ui/portal";
 import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, Link2 } from "../../shared/ui/icons";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { showToast } from "../../shared/ui/Toast";
 
@@ -167,11 +168,17 @@ export function SiteReader({ snapshot, basePath, pageSlug, preview = false, load
       <Navigation sections={sections} currentSlug={current?.slug} basePath={basePath} open={navigationOpen} close={() => setNavigationOpen(false)} description={snapshot.description} footerLinks={branding.footer_links} modal={mobileNavigation} returnFocusRef={navigationButtonRef} />
       <main id="site-content" className="site-reader-content w-[min(100%,760px)] min-w-0 justify-self-center pt-[45px] pb-[76px] [@media(max-width:800px)]:w-full [@media(max-width:800px)]:px-5 [@media(max-width:800px)]:pt-[30px] [@media(max-width:800px)]:pb-[60px]">
         {current ? <>
-          <nav className="site-reader-breadcrumb mb-[13px] flex flex-wrap items-center gap-[7px] text-[length:var(--ob-prose-caption-size)] text-(--ob-reader-muted) [&>*:not(:last-child)]:after:ml-[7px] [&>*:not(:last-child)]:after:text-(--ob-reader-border) [&>*:not(:last-child)]:after:content-['/']" aria-label="面包屑">
-            <span className="font-[650] text-(--ob-reader-accent)">{current.section || current.group || SITE_KINDS[snapshot.site_kind].label}</span>
-            {ancestors.map((page) => <Link className={`hover:text-(--ob-reader-text) ${readerFocus}`} key={page.slug} to={pageHref(basePath, page.slug)}>{page.title}</Link>)}
-            <span aria-current="page">{current.title}</span>
-          </nav>
+          <Breadcrumb className="site-reader-breadcrumb mb-[13px]" aria-label="面包屑">
+            <BreadcrumbList className="gap-[7px] text-[length:var(--ob-prose-caption-size)] text-(--ob-reader-muted) [&_[data-slot=breadcrumb-separator]]:text-(--ob-reader-border)">
+              <BreadcrumbItem className="font-[650] text-(--ob-reader-accent)">{current.section || current.group || SITE_KINDS[snapshot.site_kind].label}</BreadcrumbItem>
+              {ancestors.map(page => <Fragment key={page.slug}>
+                <BreadcrumbSeparator>/</BreadcrumbSeparator>
+                <BreadcrumbItem><BreadcrumbLink render={<Link to={pageHref(basePath, page.slug)} />} className={`hover:text-(--ob-reader-text) ${readerFocus}`}>{page.title}</BreadcrumbLink></BreadcrumbItem>
+              </Fragment>)}
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
+              <BreadcrumbItem><BreadcrumbPage className="text-inherit">{current.title}</BreadcrumbPage></BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
           <div className="site-reader-title-row mb-[35px] flex items-start justify-between gap-7 [@media(max-width:800px)]:mb-7 [@media(max-width:800px)]:block">
             <div><h1 className="m-0 text-[length:var(--ob-prose-title-size)] leading-[1.5] font-[720] tracking-[-.025em] text-(--ob-reader-text)">{current.title}</h1>{current.description ? <p className="mt-[13px] mb-0 max-w-[590px] text-[length:var(--ob-prose-body-size)] leading-[1.7] text-(--ob-reader-muted) [@media(max-width:800px)]:mt-2.5">{current.description}</p> : null}</div>
             <div className="site-reader-copy-area grid shrink-0 justify-items-end gap-[7px] [@media(max-width:800px)]:mt-[18px] [@media(max-width:800px)]:w-max [@media(max-width:800px)]:justify-items-start">

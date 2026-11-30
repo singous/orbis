@@ -1,22 +1,29 @@
 import { Input } from "@orbis/ui/input";
-import { BookOpen, ChevronRight } from "@orbis/ui/icons";
+import type { ReactNode } from "react";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@orbis/ui/breadcrumb";
+import { BookOpen } from "@orbis/ui/icons";
 import { Link } from "react-router-dom";
 import { formatNotebookUpdateTime } from "../notebook-update-time";
-import { documentBreadcrumbClassName, editorTitleClassName } from "./document-chrome";
+import { editorTitleClassName } from "./document-chrome";
 
-export function DocumentBreadcrumb({ notebookId, notebookTitle = "笔记本", title }: {
+export function DocumentBreadcrumb({ notebookId, notebookTitle = "笔记本", title, children }: {
   notebookId?: string;
   notebookTitle?: string;
   title: string;
+  children?: ReactNode;
 }) {
   return (
-    <nav className={documentBreadcrumbClassName} aria-label="文档位置">
-      <Link to={notebookId ? `/collections/${notebookId}` : "/documents"} title={notebookTitle}>
-        <BookOpen aria-hidden="true" size={15} /><span>{notebookTitle}</span>
-      </Link>
-      <ChevronRight aria-hidden="true" size={13} />
-      <span aria-current="page" title={title}>{title}</span>
-    </nav>
+    <Breadcrumb className="document-breadcrumb min-w-0" aria-label="文档位置">
+      <BreadcrumbList className="flex-nowrap gap-[9px] text-xs max-[768px]:gap-[5px]">
+        <BreadcrumbItem className="min-w-0 max-w-[42%] max-[768px]:max-w-[36%]">
+          <BreadcrumbLink render={<Link to={notebookId ? `/collections/${notebookId}` : "/documents"} />} title={notebookTitle} className="flex min-w-0 items-center gap-[7px]">
+            <BookOpen aria-hidden="true" size={15} className="shrink-0 max-[768px]:hidden" /><span className="truncate">{notebookTitle}</span>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator className="shrink-0 [&>svg]:size-[13px]" />
+        <BreadcrumbItem className="min-w-0">{children ?? <BreadcrumbPage title={title} className="truncate font-medium">{title}</BreadcrumbPage>}</BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }
 

@@ -1,3 +1,5 @@
+import { Separator } from "@orbis/ui/separator";
+import { Kbd } from "@orbis/ui/kbd";
 import { cn } from "@orbis/ui/cn";
 import { blockControlsClassName, blockGripClassName, blockMenuClassName, blockMenuHeadingClassName, blockMenuShortcutClassName, blockMenuSeparatorClassName, blockDragPreviewClassName, blockDragPreviewLabelClassName, blockDragPreviewTextClassName, blockDropVariantsClassName, blockDropLabelClassName } from "./block-control-styles";
 import { blockMenuItemClassName } from "../editor-control-styles";
@@ -376,13 +378,13 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
   }}>
    <div className={blockMenuHeadingClassName}>{ids.length>1?`已选择 ${ids.length} 个块`:LABELS[current.type]??current.type}<span>块操作</span></div>
    {parentBlock?<Button className={blockMenuItemClassName} role="menuitem" onClick={()=>{setBlockSelection(editor,[parentBlock.id]);setActiveId(parentBlock.id);}} variant="ghost"><ArrowUp size={15}/><span>选择父块：{LABELS[parentBlock.type]??parentBlock.type}</span></Button>:null}
-   <Button className={blockMenuItemClassName} role="menuitem" onClick={()=>copySelected()} variant="ghost"><Copy size={15}/><span>复制块</span><kbd aria-hidden="true" className={blockMenuShortcutClassName}>⌘ C</kbd></Button>
-   {!readOnly?<Button className={blockMenuItemClassName} role="menuitem" onClick={()=>{editor.view.focus();void pasteBlocks(editor,ids).then(receive);setOpen(false);}} variant="ghost"><Copy size={15}/><span>粘贴块</span><kbd aria-hidden="true" className={blockMenuShortcutClassName}>⌘ V</kbd></Button>:null}
+   <Button className={blockMenuItemClassName} role="menuitem" onClick={()=>copySelected()} variant="ghost"><Copy size={15}/><span>复制块</span><Kbd aria-hidden="true" className={blockMenuShortcutClassName}>⌘ C</Kbd></Button>
+   {!readOnly?<Button className={blockMenuItemClassName} role="menuitem" onClick={()=>{editor.view.focus();void pasteBlocks(editor,ids).then(receive);setOpen(false);}} variant="ghost"><Copy size={15}/><span>粘贴块</span><Kbd aria-hidden="true" className={blockMenuShortcutClassName}>⌘ V</Kbd></Button>:null}
    <Button className={blockMenuItemClassName} role="menuitem" disabled={!noteId} onClick={()=>void copyLink()} variant="ghost"><Link2 size={15}/><span>复制块链接</span></Button>
    {!readOnly?<>
-    <Button className={blockMenuItemClassName} role="menuitem" onClick={()=>copySelected(true)} variant="ghost"><span className="block-menu-icon w-[15px] text-center">✂</span><span>剪切块</span><kbd aria-hidden="true" className={blockMenuShortcutClassName}>⌘ X</kbd></Button>
+    <Button className={blockMenuItemClassName} role="menuitem" onClick={()=>copySelected(true)} variant="ghost"><span className="block-menu-icon w-[15px] text-center">✂</span><span>剪切块</span><Kbd aria-hidden="true" className={blockMenuShortcutClassName}>⌘ X</Kbd></Button>
     {actionItem('创建副本',{type:'duplicate'},<Copy size={15}/>)}
-    <div className={blockMenuSeparatorClassName}/>
+    <Separator className={blockMenuSeparatorClassName} />
     {convertOptions.length?<Combobox
       value={current.type==='heading'?`heading:${current.props.level??1}`:current.type}
       onValueChange={value => { if (value === null) return; const [target,level]=value.split(':');run({type:'convert',target,level:level?Number(level):undefined}); }}
@@ -393,10 +395,10 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
     {actionItem('下移',{type:'down'},<ArrowDown size={15}/>)}
     {actionItem('增加缩进',{type:'indent'},<ChevronRight size={15}/>)}
     {actionItem('提升层级',{type:'outdent'},<ChevronRight size={15} style={{transform:'rotate(180deg)'}}/>)}
-    <div className={blockMenuSeparatorClassName}/>
+    <Separator className={blockMenuSeparatorClassName} />
     {BLOCK_GROUP_KINDS.map(kind=>actionItem(kind==='group'?'组合':`组合为${LABELS[kind]}`,{type:'group',kind},<Layers size={15}/>))}
     {actionItem('取消组合',{type:'ungroup'},<Layers size={15}/>)}
-    <div className={blockMenuSeparatorClassName}/>
+    <Separator className={blockMenuSeparatorClassName} />
     {actionItem('删除',{type:'delete'},<Trash2 size={15}/>)}
    </>:null}
   </div></Portal>:null}

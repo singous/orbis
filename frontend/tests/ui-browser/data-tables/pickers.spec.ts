@@ -2,19 +2,36 @@ import { expect, test } from "@playwright/test";
 import { installSession } from "../fixtures/session";
 import { controlId as id, mountTableControl, tableControlDefinition, tableControlView } from "../fixtures/table-controls";
 
+test("single-choice stages selection and clearing until focus leaves the whole control", async ({ page }) => {
+  await installSession(page);
+  await mountTableControl(page, "dt-single");
+  const trigger = page.getByRole("combobox", { name: "状态" });
+  const commits = page.getByRole("status", { name: "提交记录" });
+  await expect(trigger).toContainText("未选择");
+  for (const [label, value] of [["待处理", JSON.stringify(id(6))], ["未选择", "null"]]) {
+    await trigger.click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+    await expect(trigger).toBeFocused();
+    await expect(page.getByRole("status", { name: "当前值" })).toHaveText(value);
+    await expect(commits).toHaveText("[]");
+  }
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "下一字段" })).toBeFocused();
+  await expect(commits).toHaveText("[{}]");
+});
+
 for (const theme of ["light", "dark"] as const) for (const width of [1280, 390]) test.describe(`${theme} table controls ${width}`, () => {
   test.use({ hasTouch: width === 390 });
-  test("native multi-select keeps keyboard values and board cards keep paging and drag data", async ({ page }) => {
+  test("multi-select confirms keyboard changes and board cards keep paging and drag data", async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await installSession(page);
     await page.addInitScript(theme => localStorage.setItem("orbis.appearance", theme), theme);
     for (const kind of ["dt-multi", "dt-form-multi"] as const) {
       await mountTableControl(page, kind);
-      const summary = page.getByLabel("标签", { exact: true });
-      await summary.focus();
+      const trigger = page.getByRole("button", { name: "标签", exact: true });
+      await trigger.focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("checkbox").first()).toBeChecked();
-      await page.keyboard.press("Tab");
       await expect(page.getByRole("checkbox").first()).toBeFocused();
       await page.keyboard.press("Space");
       await page.keyboard.press("Tab");
@@ -22,7 +39,8 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
       await expect(page.locator('output[aria-label="当前值"]')).toHaveText(JSON.stringify([id(10)]));
       await page.keyboard.press("Tab");
       await page.keyboard.press("Enter");
-      await expect(summary.locator("..")).not.toHaveAttribute("open");
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(trigger).toBeFocused();
       await expect(page.locator('output[aria-label="提交记录"]')).toHaveText("[{}]");
     }
     const requests: URL[] = [];

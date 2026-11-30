@@ -11,7 +11,7 @@ export const tableControlFields = [
 export const tableControlView = { id: controlId(11), name: "看板视图", kind: "kanban", field_ids: tableControlFields.map(field => field.id), widths: {}, filters: [], sorts: [], group_field_id: controlId(5) };
 export const tableControlDefinition = { title: "控件预览", fields: tableControlFields, views: [tableControlView], public_view_id: tableControlView.id, public_field_ids: tableControlFields.map(field => field.id) };
 
-type ControlKind = "dt-multi" | "dt-form-multi" | "dt-board" | "sheet-single" | "sheet-multi" | "sheet-time" | "rating" | "attachment" | "checkbox" | "radio";
+type ControlKind = "dt-single" | "dt-multi" | "dt-form-multi" | "dt-board" | "sheet-single" | "sheet-multi" | "sheet-time" | "rating" | "attachment" | "checkbox" | "radio";
 
 export async function mountTableControl(page: Page, kind: ControlKind, localTheme?: "light" | "dark") {
   await page.goto("/__ui");
@@ -29,7 +29,7 @@ export async function mountTableControl(page: Page, kind: ControlKind, localThem
     const auth = { workspaceId, accessToken: "control-test", refreshToken: null, onTokenRefresh() {}, onUnauthorized() {} };
     const options = [{ id: "a", label: "选项 A", color: "blue" }, { id: "b", label: "选项 B", color: "green" }];
     function Demo() {
-      const [value, setValue] = React.useState(kind.startsWith("dt") ? [ids[9]] : kind === "sheet-single" ? "a" : kind === "sheet-time" ? Date.parse("2026-10-09T08:30:00+08:00") : kind === "attachment" ? [ids[15]] : kind === "rating" ? 3 : kind === "checkbox" ? false : kind === "radio" ? "a" : ["a"]);
+      const [value, setValue] = React.useState(kind === "dt-single" ? null : kind.startsWith("dt") ? [ids[9]] : kind === "sheet-single" ? "a" : kind === "sheet-time" ? Date.parse("2026-10-09T08:30:00+08:00") : kind === "attachment" ? [ids[15]] : kind === "rating" ? 3 : kind === "checkbox" ? false : kind === "radio" ? "a" : ["a"]);
       const [commits, setCommits] = React.useState([]);
       const [cancels, setCancels] = React.useState(0);
       const [editing, setEditing] = React.useState(true);
@@ -47,6 +47,9 @@ export async function mountTableControl(page: Page, kind: ControlKind, localThem
         if (kind.startsWith("sheet")) setEditing(false);
         return true;
       };
+      if (kind === "dt-single") return React.createElement(React.Fragment, null,
+        React.createElement(tableCell.CellEditor, { field: fields[1], value, readOnly: false, onChange: setValue, onCommit: commit }),
+        React.createElement("button", null, "下一字段"), outputs);
       if (kind === "dt-board") return React.createElement(React.Fragment, null,
         React.createElement("div", { className: tableChrome.tableSurfaceClassName }, React.createElement(board.TableBoard, { host: { auth, noteId: ids[3], draftScope: "control-browser", readOnly: false, documentVersion: () => 1 }, page: { table_id: ids[12], block_id: ids[13], revision: 1, content_version: 1, definition, view_id: view.id, records: [], total: 101, offset: 0, next_offset: 100, has_more: true, groups: [{ id: ids[6], name: "待处理", count: 101 }, { id: ids[7], name: "已完成", count: 0 }] }, definition, view, onMove: (record: string, group: string | null) => setMove([record, group]), onRecord: (record: TableRecord) => setSelected(record.id) })), outputs);
       if (kind.startsWith("dt")) {

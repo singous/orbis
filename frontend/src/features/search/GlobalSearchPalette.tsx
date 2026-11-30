@@ -1,3 +1,4 @@
+import { Kbd } from "@orbis/ui/kbd";
 import { Pagination } from "@orbis/ui/pagination";
 import { reportError } from "../../shared/api/request-feedback";
 import { Dialog, DialogClose } from "@orbis/ui/dialog";
@@ -136,7 +137,7 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
     <CommandPopup preset="workspace" title="全局搜索" initialFocus={inputRef} inert={!isOpen ? true : undefined}>
       <CommandInput ref={inputRef} type="search" aria-label="搜索任何内容" placeholder="搜索任何内容…" aria-autocomplete="list" listId={listId} activeId={activeId} value={input} maxLength={SEARCH_MAX_LENGTH} onChange={event => changeInput(event.target.value)} onKeyDown={handleKey} onCompositionStart={() => setComposing(true)} onCompositionEnd={event => { changeInput(event.currentTarget.value); setComposing(false); }}>
         {input ? <Button aria-label="清空搜索" size="icon-sm" className="flex-none" onClick={() => { changeInput(""); inputRef.current?.focus(); }} variant="ghost"><X size={16} /></Button> : null}
-        <kbd className="flex-none rounded-[5px] bg-accent px-[5px] py-0.5 font-sans text-xs text-foreground whitespace-nowrap max-[560px]:hidden">{shortcut}</kbd>
+        <Kbd className="flex-none whitespace-nowrap max-[560px]:hidden">{shortcut}</Kbd>
       </CommandInput>
       <div className="flex flex-none flex-wrap items-center gap-2 px-4 pt-3 max-[560px]:gap-1">
         <Combobox<SearchFilters["status"]> items={SEARCH_STATUS_OPTIONS} value={status} onValueChange={value => { if (value !== null) { cancelOpening(); setStatus(value); setPage(1); } }} label="内容状态" size="sm" popupProps={{ "role": "region", "aria-label": "内容状态选项" }} />
@@ -173,7 +174,7 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
       </div>
       <CommandFooter>
         <span className="max-[560px]:hidden">↑ ↓ 选择</span>
-        <span className="inline-flex items-center gap-1"><kbd aria-hidden="true" className="font-sans">Esc</kbd><DialogClose render={<Button aria-label="关闭搜索" size="sm" variant="ghost" />}>关闭</DialogClose></span>
+        <span className="inline-flex items-center gap-1"><Kbd aria-hidden="true">Esc</Kbd><DialogClose render={<Button aria-label="关闭搜索" size="sm" variant="ghost" />}>关闭</DialogClose></span>
         <span className="ms-auto" role={opening ? "status" : undefined}>{opening ? "正在准备打开…" : categoryMode ? "选择 Enter" : "打开 Enter"}</span>
       </CommandFooter>
     </CommandPopup>

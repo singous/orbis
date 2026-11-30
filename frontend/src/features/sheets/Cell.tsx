@@ -1,10 +1,13 @@
+import { Checkbox } from "@orbis/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@orbis/ui/radio-group";
+import { Progress, ProgressValue } from "@orbis/ui/progress";
 import { Spinner } from "@orbis/ui/spinner";
 import "./values.css";
 import { cn } from "@orbis/ui/cn";
 import { sheetActionClassName, sheetMutedClassName } from "./sheet-chrome";
 import { reportError } from "../../shared/api/request-feedback";
 import { Paperclip, Star, X } from "@orbis/ui/icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   apiBlobRequest,
   apiRequest,
@@ -27,7 +30,6 @@ const MAX_AUTOMATIC_IMAGE_BYTES = 1 << 20;
 const ATTACHMENT_EDITOR_PAGE_SIZE = 8;
 const MAX_FIELD_ATTACHMENTS = 100;
 
-const nativeChoiceClassName = "size-4 shrink-0 accent-primary";
 const attachmentsClassName = "sheet-attachments flex items-center gap-1.5 overflow-hidden";
 const ratingClassName = "inline-flex items-center gap-1 text-(--status-warning)";
 const choiceListClassName = "flex max-h-60 flex-col gap-3 overflow-auto py-2 [&_label]:flex [&_label]:items-center [&_label]:gap-2.5 [&_label]:font-normal";
@@ -145,9 +147,8 @@ export function CellValue({
 }) {
   if (field.kind === "checkbox")
     return (
-      <input
-        className={nativeChoiceClassName}
-        type="checkbox"
+      <Checkbox
+        className="after:inset-0 data-disabled:opacity-50"
         tabIndex={-1}
         checked={Boolean(value)}
         disabled={!interactive}
@@ -192,16 +193,12 @@ export function CellValue({
     );
   if (field.kind === "progress") {
     const percent = Math.max(0, Math.min(100, Number(value)));
+    const text = `${percent}%`;
     return (
-      <span className="sheet-progress">
-        <span className="sheet-progress-track" aria-hidden>
-          <span
-            className={`sheet-progress-fill${percent >= 100 ? " done" : ""}`}
-            style={{ width: `${percent}%` }}
-          />
-        </span>
-        {percent}%
-      </span>
+      <Progress value={percent} getAriaValueText={() => text} aria-label={field.name}
+        className="w-full flex-nowrap items-center gap-2 [&_[data-slot=progress-track]]:h-[5px] [&_[data-slot=progress-track]]:max-w-[100px] [&_[data-slot=progress-track]]:bg-accent [&_[data-slot=progress-indicator][data-complete]]:bg-(--status-success)">
+        <ProgressValue className="order-last ml-0 text-xs">{() => text}</ProgressValue>
+      </Progress>
     );
   }
   if (field.kind === "attachment" || field.kind === "image")
@@ -267,6 +264,7 @@ export function ValueEditor({
   publicMode?: boolean;
   publicUpload?: (file: File) => Promise<string>;
 }) {
+  const choiceId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const activeUpload = useRef<symbol | null>(null);
   const current = useRef({ field, value, onChange, workspaceId: auth?.workspaceId });
@@ -281,20 +279,12 @@ export function ValueEditor({
     return <CellValue field={field} value={value} />;
   if (field.kind === "select" && publicMode)
     return (
-      <div className={cn("sheet-radio-options", choiceListClassName)}>
-        {field.options.map((o) => (
-          <label key={o.id}>
-            <input
-              className={nativeChoiceClassName}
-              type="radio"
-              name={field.id}
-              checked={value === o.id}
-              onChange={() => onChange(o.id)}
-            />
-            {o.label}
-          </label>
-        ))}
-      </div>
+      <RadioGroup className={cn("sheet-radio-options", choiceListClassName)} aria-label={field.name} name={field.id} value={value ?? null} onValueChange={onChange}>
+        {field.options.map(option => <label key={option.id} htmlFor={`${choiceId}-${option.id}`}>
+          <RadioGroupItem id={`${choiceId}-${option.id}`} value={option.id} />
+          {option.label}
+        </label>)}
+      </RadioGroup>
     );
   const checkboxItems = [
           { value: "", label: "请选择" },
@@ -314,14 +304,12 @@ export function ValueEditor({
     return (
       <div className={cn("sheet-multi-options", choiceListClassName)}>
         {field.options.map((o) => (
-          <label key={o.id}>
-            <input
-              className={nativeChoiceClassName}
-              type="checkbox"
+          <label key={o.id} htmlFor={`${choiceId}-${o.id}`}>
+            <Checkbox id={`${choiceId}-${o.id}`}
               checked={Array.isArray(value) && value.includes(o.id)}
-              onChange={(e) => {
+              onCheckedChange={checked => {
                 const next = new Set(Array.isArray(value) ? value : []);
-                if (e.target.checked) next.add(o.id);
+                if (checked) next.add(o.id);
                 else next.delete(o.id);
                 onChange([...next]);
               }}
@@ -428,13 +416,12 @@ export function ValueEditor({
     );
   if (field.kind === "checkbox")
     return (
-      <input
+      <Checkbox
+        nativeButton render={<button type="button" />}
         autoFocus={autoFocus}
         aria-label={field.name}
-        className={nativeChoiceClassName}
-        type="checkbox"
         checked={Boolean(value)}
-        onChange={(e) => onChange(e.target.checked)}
+        onCheckedChange={onChange}
       />
     );
   if (field.kind === "rating")

@@ -1,3 +1,4 @@
+import { Kbd } from "@orbis/ui/kbd";
 import { DialogContent, DialogTitle } from "@orbis/ui/dialog";
 import { Input } from "@orbis/ui/input";
 import { cloneElement, createContext, useContext, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from "react";
@@ -85,6 +86,6 @@ export function CommandFooter({ children }: { children?: ReactNode }) {
   return <footer className={reader
     ? "flex h-9 items-center gap-[18px] border-t border-(--ob-reader-border) bg-(--ob-reader-surface-soft) px-[13px] text-[length:var(--ob-prose-caption-size)] text-(--ob-reader-muted-on-soft) [&_kbd]:mr-[3px] [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-(--ob-reader-border) [&_kbd]:bg-(--ob-reader-surface) [&_kbd]:px-1 [&_kbd]:py-px [&_kbd]:[font:inherit] [&_kbd]:text-(--ob-reader-muted)"
     : "flex min-h-10 flex-none items-center gap-4 border-t border-border px-4 py-1 text-xs leading-[18px] text-muted-foreground max-[560px]:flex-wrap max-[560px]:gap-x-2 max-[560px]:gap-y-0"}>
-    {children ?? <><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span><kbd>esc</kbd> 关闭</span></>}
+    {children ?? <><span><Kbd>↑</Kbd><Kbd>↓</Kbd> 选择</span><span><Kbd>↵</Kbd> 打开</span><span><Kbd>esc</Kbd> 关闭</span></>}
   </footer>;
 }

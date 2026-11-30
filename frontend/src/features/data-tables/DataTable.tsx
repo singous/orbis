@@ -268,9 +268,8 @@ function DataTableEditor({
               }}
             />
           ) : (
-            <button
-              type="button"
-              className="dt-title cursor-text border-0 border-current bg-transparent text-left text-[16px]! font-semibold!"
+            <Button variant="ghost" size="sm"
+              className="dt-title h-auto min-w-0 justify-start px-0 cursor-text border-0 border-current bg-transparent text-left text-[16px]! font-semibold!"
               disabled={host.readOnly}
               onClick={() => {
                 setTitle(definition.title);
@@ -278,7 +277,7 @@ function DataTableEditor({
               }}
             >
               {definition.title}
-            </button>
+            </Button>
           )}
           <span className="whitespace-nowrap text-[11px] text-(--muted-foreground) [@media(max-width:720px)]:hidden" aria-live="polite">
             {host.readOnly

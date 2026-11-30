@@ -1,3 +1,4 @@
+import { Kbd } from "@orbis/ui/kbd";
 import { Button, buttonVariants } from "@orbis/ui/button";
 import { readerFocus } from "./chrome";
 import { BookOpen, Menu, Monitor, Moon, Search, Sun, X } from "../../../shared/ui/icons";
@@ -39,7 +40,7 @@ export function Header({ name, basePath, logoUrl, links, cta, sections, currentS
         <span className="truncate">{name}</span>
       </Link>
       <Button ref={searchButtonRef} type="button" className="site-reader-search-trigger w-full min-w-0 justify-start [@media(max-width:800px)]:w-auto [@media(max-width:800px)]:shrink-0" aria-label="搜索文档 ⌘ K" aria-keyshortcuts="Meta+K Control+K" onClick={onSearch} variant="outline">
-        <Search aria-hidden="true" size={16} /><span className="flex-1 text-left text-[length:var(--ob-prose-body-size)] [@media(max-width:800px)]:hidden">搜索文档</span><kbd aria-hidden="true" className="rounded-[5px] border border-(--ob-reader-border) bg-(--ob-reader-surface-soft) px-1.5 py-0.5 font-mono text-[length:var(--ob-prose-caption-size)] leading-[1.4] text-(--ob-reader-muted-on-soft) [@media(max-width:800px)]:hidden">⌘ K</kbd>
+        <Search aria-hidden="true" size={16} /><span className="flex-1 text-left text-[length:var(--ob-prose-body-size)] [@media(max-width:800px)]:hidden">搜索文档</span><Kbd aria-hidden="true" className="rounded-[5px] border border-(--ob-reader-border) bg-(--ob-reader-surface-soft) px-1.5 py-0.5 font-mono text-[length:var(--ob-prose-caption-size)] leading-[1.4] text-(--ob-reader-muted-on-soft) [@media(max-width:800px)]:hidden">⌘ K</Kbd>
       </Button>
       <div className="site-reader-header-links flex min-w-0 items-center justify-end gap-[18px] text-[length:var(--ob-prose-caption-size)] text-(--ob-reader-muted) [@media(max-width:800px)]:gap-[3px]">
         {links.map((link) => <ManagedContentLink key={`${link.label}-${link.url}`} reference={link.url} fallback={link.url} className={`hover:text-(--ob-reader-text) [@media(max-width:1180px)]:hidden ${readerFocus}`}>{link.label}</ManagedContentLink>)}

@@ -1,3 +1,4 @@
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@orbis/ui/collapsible";
 import { Spinner } from "@orbis/ui/spinner";
 import {useState} from "react";
 import {useInfiniteQuery} from "@tanstack/react-query";
@@ -17,6 +18,16 @@ function Branch({manifest,token,selectedId,parentId}:{parentId?:string}&Props){
 }
 function Row({item,...props}:{item:PublicShare["items"][number]}&Props){
   const[open,setOpen]=useState(false);
-  return <li><div className="flex min-w-0 items-center gap-1"><Button size="icon-sm" aria-label={`${open?"收起":"展开"}${item.title}子目录`} aria-expanded={open} onClick={event=>{event.stopPropagation();setOpen(value=>!value);}} variant="ghost"><span aria-hidden="true">{open?"−":"+"}</span></Button><Link className="block min-w-0 flex-1 rounded-md px-[.65rem] py-[.55rem] text-[.9rem] wrap-anywhere text-foreground no-underline hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground" aria-current={item.id===props.selectedId?"page":undefined} to={`/share/${encodeURIComponent(props.token)}/${item.id}`}>{item.title}</Link></div>{open?<div className="ms-2 border-s border-border ps-4"><Branch {...props} parentId={item.id}/></div>:null}</li>;
+  return <Collapsible render={<li />} open={open} onOpenChange={setOpen}>
+    <div className="flex min-w-0 items-center gap-1">
+      <CollapsibleTrigger render={<Button size="icon-sm" variant="ghost" />} aria-label={`${open ? "收起" : "展开"}${item.title}子目录`} onClick={event => event.stopPropagation()}>
+        <span aria-hidden="true">{open ? "−" : "+"}</span>
+      </CollapsibleTrigger>
+      <Link className="block min-w-0 flex-1 rounded-md px-[.65rem] py-[.55rem] text-[.9rem] wrap-anywhere text-foreground no-underline hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground" aria-current={item.id === props.selectedId ? "page" : undefined} to={`/share/${encodeURIComponent(props.token)}/${item.id}`}>{item.title}</Link>
+    </div>
+    <CollapsibleContent className="ms-2 border-s border-border ps-4">
+      <Branch {...props} parentId={item.id} />
+    </CollapsibleContent>
+  </Collapsible>;
 }
 export function ShareDirectory(props:Props){return <nav aria-label="分享文档目录"><Branch key={props.manifest.directory_version} {...props}/></nav>;}

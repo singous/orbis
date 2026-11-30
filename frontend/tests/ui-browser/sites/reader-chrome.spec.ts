@@ -38,7 +38,7 @@ for (const inner of ["light", "dark"] as const) for (const width of [1280, 390])
         await expect(license).toHaveAttribute("href", "/licenses/");
         await expect(license).toBeInViewport();
         expect((await license.boundingBox())?.height).toBe(44);
-        await expect(drawer.locator("summary")).toBeFocused();
+        await expect(drawer.getByRole("button", { name: /的子页面$/ }).first()).toBeFocused();
         await page.keyboard.press("Space");
         await expect(drawer.getByRole("link", { name: "安装指南" })).toBeHidden();
         await expect(drawer.getByRole("link", { name: "快速开始" })).toBeVisible();
@@ -47,13 +47,13 @@ for (const inner of ["light", "dark"] as const) for (const width of [1280, 390])
         await page.keyboard.press("Shift+Tab");
         await expect(drawer.getByRole("link", { name: "源码与许可" })).toBeFocused();
         await page.keyboard.press("Tab");
-        await expect(drawer.locator("summary")).toBeFocused();
+        await expect(drawer.getByRole("button", { name: /的子页面$/ }).first()).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(drawer).toHaveCount(0);
         await expect(toggle).toBeFocused();
         expect(await page.locator("body").evaluate(el => el.style.overflow)).toBe("");
       }
-      if (width === 390) await page.locator(".site-reader-mobile-outline summary").click();
+      if (width === 390) await page.getByRole("button", { name: "本页目录" }).click();
       await expect(page.getByRole("navigation", { name: "本页目录" }).getByRole("link", { name: "开始阅读" })).toHaveAttribute("href", "#heading-0");
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
       expect((await new AxeBuilder({ page }).include(".site-reader").analyze()).violations).toEqual([]);

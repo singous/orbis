@@ -1,10 +1,11 @@
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@orbis/ui/collapsible";
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { workspaceFunctionLinkClassName, workspaceFunctionMenuClassName, workspaceFunctionNavClassName, workspaceNavFooterClassName } from "./workspace-navigation-styles";
 import { releaseFeatures } from "../../shared/release-features";
 import { LayoutDashboard, StickyNote } from "@orbis/ui/icons";
 import { ChevronDown, Globe, History, Home, Search, Settings, Trash2, Users } from "../../shared/ui/icons";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useStore } from "zustand";
 
@@ -38,21 +39,26 @@ function DocumentNavigation() {
   const { pinned, isPinned } = usePinnedNotebooks(workspace?.id);
   const notebooks = useNotebooks(undefined, "active", { enabled: pinned.length > 0 });
   const [expanded, setExpanded] = useState(true);
-  const notebooksId = useId();
   const items = notebooks.data?.items.filter(notebook => isPinned(notebook.id)) ?? [];
 
   return <MenuFrame label="文档导航" footer={<NavLink to="/documents/archive" className={navClass}><Trash2 size={18} aria-hidden="true" />回收站</NavLink>}>
     <Button type="button" className={workspaceFunctionLinkClassName({ className: "document-menu-search mb-3 min-h-8 bg-card" })} aria-label="搜索文档" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => openSearch({ type: "document" })} variant="ghost"><Search size={18} aria-hidden="true" />搜索文档</Button>
     {documentLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end className={navClass}><Icon size={18} aria-hidden="true" />{label}</NavLink>)}
-    <Button type="button" className={workspaceFunctionLinkClassName({ className: "document-notebooks-heading mt-4 min-h-[30px] text-xs text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-[expanded=false]:[&_svg]:-rotate-90" })} aria-label={expanded ? "收起常用笔记本" : "展开常用笔记本"} aria-expanded={expanded} aria-controls={notebooksId} onClick={() => setExpanded(value => !value)} variant="ghost">
-      <ChevronDown aria-hidden="true" className="size-3.5" /><span>常用笔记本</span>
-    </Button>
-    <div id={notebooksId} className="document-notebooks-list grid gap-1 [&[hidden]]:hidden" hidden={!expanded}>
-      {notebooks.isLoading ? <span className="document-notebooks-status px-3 py-2 text-xs text-muted-foreground" role="status">正在加载笔记本…</span> : null}
-      {items.map(notebook => <NavLink key={notebook.id} to={`/collections/${notebook.id}`} className={navClass}>
-        <NotebookIcon icon={notebook.icon} size="sm" /><span className="truncate">{notebook.title}</span>
-      </NavLink>)}
-    </div>
+    <Collapsible open={expanded} onOpenChange={setExpanded}>
+      <CollapsibleTrigger
+        render={<Button variant="ghost" />}
+        className={workspaceFunctionLinkClassName({ className: "document-notebooks-heading mt-4 min-h-[30px] w-full text-xs text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-[expanded=false]:[&_svg]:-rotate-90" })}
+        aria-label={expanded ? "收起常用笔记本" : "展开常用笔记本"}
+      >
+        <ChevronDown aria-hidden="true" className="size-3.5" /><span>常用笔记本</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent keepMounted className="document-notebooks-list grid gap-1 [&[hidden]]:hidden">
+        {notebooks.isLoading ? <span className="document-notebooks-status px-3 py-2 text-xs text-muted-foreground" role="status">正在加载笔记本…</span> : null}
+        {items.map(notebook => <NavLink key={notebook.id} to={`/collections/${notebook.id}`} className={navClass}>
+          <NotebookIcon icon={notebook.icon} size="sm" /><span className="truncate">{notebook.title}</span>
+        </NavLink>)}
+      </CollapsibleContent>
+    </Collapsible>
   </MenuFrame>;
 }
 

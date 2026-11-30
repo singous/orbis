@@ -77,8 +77,7 @@
   z-index: 2;
   background: var(--dt-bg);
 }
-:where(.data-table) .dt-grid-cell input:not([type="checkbox"]),
-:where(.data-table) .dt-grid-cell select {
+:where(.data-table) .dt-grid-cell input[data-cell-control] {
   font: inherit;
   border: 0;
   background: transparent;

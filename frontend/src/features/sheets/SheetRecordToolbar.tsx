@@ -1,3 +1,4 @@
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbis/ui/input-group";
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { AlignVerticalSpaceAround, ArrowDown, FileInput, Filter, Group, Plus, Search, Settings2 } from "@orbis/ui/icons";
@@ -43,11 +44,13 @@ export function SheetRecordToolbar({ embedded, canEdit, busy, view, search = "",
           <TooltipContent>{label}</TooltipContent>
         </Tooltip>
       ))}
-      <label className={cn("flex max-w-[190px] items-center gap-[7px] rounded-lg border border-(--ob-sheet-chrome-border) px-[9px] py-[5px] text-(--muted-foreground) focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring pointer-coarse:min-h-(--ob-control-height-touch)", embedded ? "min-w-20 flex-1" : "ml-2 min-w-[110px] shrink-0")}>
-        <Search size={14} />
-        <input className="w-full min-w-0 bg-transparent text-[12px] text-foreground outline-none" aria-label="搜索记录" placeholder="搜索" value={search} disabled={!onSearch}
-          onChange={event => onSearch?.(event.target.value)} />
-      </label>
+      <InputGroup className={cn("max-w-[190px] border-(--ob-sheet-chrome-border) bg-transparent px-0", embedded ? "min-w-20 flex-1" : "ml-2 min-w-[110px] shrink-0")}>
+        <label className="flex w-full min-w-0 items-center gap-[7px] px-[9px]">
+          <InputGroupAddon aria-hidden="true"><Search size={14} /></InputGroupAddon>
+          <InputGroupInput className="h-7 md:text-xs pointer-coarse:min-h-(--ob-control-height-touch)" aria-label="搜索记录" placeholder="搜索" value={search} disabled={!onSearch}
+            onChange={event => onSearch?.(event.target.value)} />
+        </label>
+      </InputGroup>
       {canEdit ? <Button className={actionClassName} size="sm" disabled={!onAdd || busy} onClick={onAdd} variant="ghost"><Plus size={14} />添加记录</Button> : null}
       <span className="sheet-toolbar-spacer flex-1" />
       {canEdit && releaseFeatures.sheetForms ? <Button className={actionClassName} size="sm" aria-label="生成表单" title="生成表单" disabled={!onCreateForm} onClick={onCreateForm} variant="ghost">

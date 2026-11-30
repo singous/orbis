@@ -1,7 +1,8 @@
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@orbis/ui/collapsible";
 import { OrbisAttribution } from "../../../shared/ui/OrbisAttribution";
 import { readerFocus } from "./chrome";
 import { ChevronRight } from "../../../shared/ui/icons";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 
 import { ManagedContentLink } from "../../content/ContentMedia";
@@ -9,15 +10,21 @@ import type { SiteBranding } from "../schemas";
 import type { NavigationNode, NavigationSection } from "./reader-model";
 import { pageHref } from "./reader-model";
 
+function branchContainsPage(branch: NavigationNode, slug?: string): boolean {
+  return branch.page.slug === slug || branch.children.some(child => branchContainsPage(child, slug));
+}
+
 function NavigationBranch({ node, currentSlug, basePath, depth, close }: { node: NavigationNode; currentSlug?: string; basePath: string; depth: number; close: () => void }) {
+  const containsCurrent = branchContainsPage(node, currentSlug);
+  const [open, setOpen] = useState(containsCurrent);
+  useEffect(() => setOpen(containsCurrent), [containsCurrent]);
   const link = <Link className={`block min-w-0 truncate rounded-[7px] py-[7px] pr-2.5 pl-[calc(10px+var(--ob-reader-tree-depth)*14px)] text-[length:var(--ob-prose-caption-size)] leading-[1.45] text-(--ob-reader-muted) hover:bg-(--ob-reader-surface-soft) hover:text-(--ob-reader-text) aria-[current=page]:bg-(--ob-reader-accent-soft) aria-[current=page]:font-[650] aria-[current=page]:text-(--ob-reader-accent) ${readerFocus}`} to={pageHref(basePath, node.page.slug)} aria-current={currentSlug === node.page.slug ? "page" : undefined} onClick={close}>{node.page.title}</Link>;
   if (!node.children.length) return <li className="site-reader-navigation-item min-w-0" style={{ "--ob-reader-tree-depth": depth } as React.CSSProperties}>{link}</li>;
-  const containsCurrent = (branch: NavigationNode): boolean => branch.page.slug === currentSlug || branch.children.some(containsCurrent);
   return <li className="site-reader-navigation-branch relative min-w-0" style={{ "--ob-reader-tree-depth": depth } as React.CSSProperties}>
-    <details className="[&[open]>summary>svg]:rotate-90" open={containsCurrent(node) || undefined}>
-      <summary aria-label={`${node.page.title} 的子页面`} className={`grid h-[calc(var(--ob-prose-caption-size)*1.45+14px)] cursor-pointer list-none grid-cols-[14px_minmax(0,1fr)] items-center [&::-webkit-details-marker]:hidden ${readerFocus}`}><ChevronRight aria-hidden="true" size={14} className="text-(--ob-reader-muted) transition-transform duration-[140ms] ease-[ease] motion-reduce:transition-none" /></summary>
-      <ul className="m-0 ml-1.5 list-none border-l border-(--ob-reader-border) p-0">{node.children.map((child) => <NavigationBranch key={child.page.slug} node={child} currentSlug={currentSlug} basePath={basePath} depth={depth + 1} close={close} />)}</ul>
-    </details>
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger aria-label={`${node.page.title} 的子页面`} className={`grid h-[calc(var(--ob-prose-caption-size)*1.45+14px)] w-full cursor-pointer grid-cols-[14px_minmax(0,1fr)] items-center aria-expanded:[&>svg]:rotate-90 ${readerFocus}`}><ChevronRight aria-hidden="true" size={14} className="text-(--ob-reader-muted) transition-transform duration-[140ms] ease-[ease] motion-reduce:transition-none" /></CollapsibleTrigger>
+      <CollapsibleContent keepMounted render={<ul />} className="m-0 ml-1.5 list-none border-l border-(--ob-reader-border) p-0">{node.children.map((child) => <NavigationBranch key={child.page.slug} node={child} currentSlug={currentSlug} basePath={basePath} depth={depth + 1} close={close} />)}</CollapsibleContent>
+    </Collapsible>
     {/* 父文档链接与展开控件分开，收起分支时仍可打开父文档。 */}
     <span className="absolute top-0 right-0 left-3.5 [&>a]:pl-[calc(2px+var(--ob-reader-tree-depth)*14px)]">{link}</span>
   </li>;
@@ -35,8 +42,8 @@ export function Navigation({ sections, currentSlug, basePath, open, close, descr
   returnFocusRef: RefObject<HTMLButtonElement | null>;
 }) {
   const drawerRef = useRef<HTMLElement>(null);
-  const drawerFocusable = () => Array.from(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], summary, button:not([disabled]), [tabindex]:not([tabindex='-1'])") ?? [])
-    .filter((element) => !element.closest("details:not([open]) > :not(summary)"));
+  const drawerFocusable = () => Array.from(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])") ?? [])
+    .filter((element) => !element.closest("[hidden], [inert]"));
 
   useEffect(() => {
     if (!modal || !open) return;

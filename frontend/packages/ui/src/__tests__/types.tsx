@@ -1,3 +1,9 @@
+import { BreadcrumbLink } from "../breadcrumb";
+import { Collapsible, CollapsibleTrigger } from "../collapsible";
+import { KbdGroup } from "../kbd";
+import { Progress } from "../progress";
+import { Separator } from "../separator";
+import { ToggleGroup } from "../toggle-group";
 import { createRef } from "react";
 import { Button } from "@orbis/ui/button";
 import { Input } from "@orbis/ui/input";
@@ -50,3 +56,12 @@ import { Spinner } from "@orbis/ui/spinner";
 <Badge tone="neutral">标签</Badge>;
 <Avatar size="default"><AvatarImage src="avatar.png" alt="头像" /><AvatarFallback>张</AvatarFallback></Avatar>;
 <Spinner className="size-4" aria-label="加载中" />;
+
+<BreadcrumbLink href="/documents" render={<a />} />;
+<Collapsible open={false} onOpenChange={open => { const value: boolean = open; void value; }}><CollapsibleTrigger render={<Button />} /></Collapsible>;
+<KbdGroup ref={createRef<HTMLElement>()} />;
+<Progress value={null} />;
+<Separator orientation="vertical" />;
+<ToggleGroup<"list" | "cards"> value={["list"]} onValueChange={values => { const selection: ("list" | "cards")[] = values; void selection; }} />;
+// @ts-expect-error a group only accepts its declared options.
+<ToggleGroup<"list" | "cards"> value={["missing"]} />;

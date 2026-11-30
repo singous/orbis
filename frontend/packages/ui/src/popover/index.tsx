@@ -26,6 +26,9 @@ const popoverSize = {
 
 function PopoverContent({
   className,
+  anchor,
+  positionMethod,
+  collisionPadding,
   align = "center",
   alignOffset = 0,
   side = "bottom",
@@ -36,12 +39,15 @@ function PopoverContent({
 }: PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
+    "anchor" | "positionMethod" | "collisionPadding" | "align" | "alignOffset" | "side" | "sideOffset"
   > & { appearance?: "default" | "menu"; size?: ControlSize }) {
   const scope = useOverlayScope()
   return (
     <PopoverPrimitive.Portal {...scope}>
       <PopoverPrimitive.Positioner
+        anchor={anchor}
+        positionMethod={positionMethod}
+        collisionPadding={collisionPadding}
         align={align}
         alignOffset={alignOffset}
         side={side}
