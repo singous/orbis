@@ -120,9 +120,12 @@ export function TableGrid({
         row--;
       }
     }
-    if (row < 0 || row >= rows.length) return;
+    const hasDestination = row >= 0 && row < rows.length;
+    // Tab leaves the grid at its edge. Enter still submits the current cell.
+    if (!hasDestination && event.key === "Tab") return;
     event.preventDefault();
     onCommit();
+    if (!hasDestination) return;
     virtualRows.scrollToIndex(row, { align: "auto" });
     virtualColumns.scrollToIndex(column, { align: "auto" });
     requestAnimationFrame(() =>

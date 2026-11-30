@@ -2,6 +2,23 @@ import { expect, test } from "@playwright/test";
 import { installSession } from "../fixtures/session";
 import { controlId as id, mountTableControl, tableControlDefinition, tableControlView } from "../fixtures/table-controls";
 
+test("Enter commits at either boundary of a one-record grid without moving focus", async ({ page }) => {
+  await installSession(page);
+  await mountTableControl(page, "dt-grid");
+  const cell = page.getByRole("grid").getByRole("textbox", { name: "名称" });
+  const commits = page.getByRole("status", { name: "提交记录" });
+  await cell.fill("第一版");
+  await cell.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await expect(commits).toHaveText("[]");
+  await cell.press("Enter");
+  await expect(commits).toHaveText("[{}]");
+  await expect(cell).toBeFocused();
+  await cell.fill("第二版");
+  await cell.press("Shift+Enter");
+  await expect(commits).toHaveText("[{},{}]");
+  await expect(cell).toBeFocused();
+});
+
 test("single-choice stages selection and clearing until focus leaves the whole control", async ({ page }) => {
   await installSession(page);
   await mountTableControl(page, "dt-single");

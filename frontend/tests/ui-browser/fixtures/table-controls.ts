@@ -11,7 +11,7 @@ export const tableControlFields = [
 export const tableControlView = { id: controlId(11), name: "看板视图", kind: "kanban", field_ids: tableControlFields.map(field => field.id), widths: {}, filters: [], sorts: [], group_field_id: controlId(5) };
 export const tableControlDefinition = { title: "控件预览", fields: tableControlFields, views: [tableControlView], public_view_id: tableControlView.id, public_field_ids: tableControlFields.map(field => field.id) };
 
-type ControlKind = "dt-single" | "dt-multi" | "dt-form-multi" | "dt-board" | "sheet-single" | "sheet-multi" | "sheet-time" | "rating" | "attachment" | "checkbox" | "radio";
+type ControlKind = "dt-grid" | "dt-single" | "dt-multi" | "dt-form-multi" | "dt-board" | "sheet-single" | "sheet-multi" | "sheet-time" | "rating" | "attachment" | "checkbox" | "radio";
 
 export async function mountTableControl(page: Page, kind: ControlKind, localTheme?: "light" | "dark") {
   await page.goto("/__ui");
@@ -19,7 +19,7 @@ export async function mountTableControl(page: Page, kind: ControlKind, localThem
     const source = await (await fetch("/src/main.tsx")).text();
     const reactURL = source.match(/from\s*["']([^"']*\/react\.js[^"']*)["']/)![1];
     const domURL = source.match(/from\s*["']([^"']*react-dom_client\.js[^"']*)["']/)![1];
-    const [{ default: React }, { default: ReactDOM }, tableCell, board, tableChrome, sheetCell, cell, chrome, dialog] = await Promise.all([import(reactURL), import(domURL), import("/src/features/data-tables/CellEditor.tsx"), import("/src/features/data-tables/TableBoard.tsx"), import("/src/features/data-tables/table-chrome.ts"), import("/src/features/sheets/CellEditor.tsx"), import("/src/features/sheets/Cell.tsx"), import("/src/features/sheets/sheet-chrome.ts"), import("/packages/ui/src/dialog/index.tsx"), import("/src/features/data-tables/grid.css")]);
+    const [{ default: React }, { default: ReactDOM }, tableCell, board, tableChrome, sheetCell, cell, chrome, dialog, tableGrid] = await Promise.all([import(reactURL), import(domURL), import("/src/features/data-tables/CellEditor.tsx"), import("/src/features/data-tables/TableBoard.tsx"), import("/src/features/data-tables/table-chrome.ts"), import("/src/features/sheets/CellEditor.tsx"), import("/src/features/sheets/Cell.tsx"), import("/src/features/sheets/sheet-chrome.ts"), import("/packages/ui/src/dialog/index.tsx"), import("/src/features/data-tables/TableGrid.tsx"), import("/src/features/data-tables/grid.css")]);
     document.getElementById("root")!.hidden = true;
     const host = document.createElement("div");
     host.dataset.testid = "table-control-preview";
@@ -29,7 +29,7 @@ export async function mountTableControl(page: Page, kind: ControlKind, localThem
     const auth = { workspaceId, accessToken: "control-test", refreshToken: null, onTokenRefresh() {}, onUnauthorized() {} };
     const options = [{ id: "a", label: "选项 A", color: "blue" }, { id: "b", label: "选项 B", color: "green" }];
     function Demo() {
-      const [value, setValue] = React.useState(kind === "dt-single" ? null : kind.startsWith("dt") ? [ids[9]] : kind === "sheet-single" ? "a" : kind === "sheet-time" ? Date.parse("2026-10-09T08:30:00+08:00") : kind === "attachment" ? [ids[15]] : kind === "rating" ? 3 : kind === "checkbox" ? false : kind === "radio" ? "a" : ["a"]);
+      const [value, setValue] = React.useState(kind === "dt-grid" ? "" : kind === "dt-single" ? null : kind.startsWith("dt") ? [ids[9]] : kind === "sheet-single" ? "a" : kind === "sheet-time" ? Date.parse("2026-10-09T08:30:00+08:00") : kind === "attachment" ? [ids[15]] : kind === "rating" ? 3 : kind === "checkbox" ? false : kind === "radio" ? "a" : ["a"]);
       const [commits, setCommits] = React.useState([]);
       const [cancels, setCancels] = React.useState(0);
       const [editing, setEditing] = React.useState(true);
@@ -47,6 +47,12 @@ export async function mountTableControl(page: Page, kind: ControlKind, localThem
         if (kind.startsWith("sheet")) setEditing(false);
         return true;
       };
+      if (kind === "dt-grid") return React.createElement(React.Fragment, null,
+        React.createElement("div", { className: tableChrome.tableSurfaceClassName }, React.createElement(tableGrid.TableGrid, {
+          definition, view: { ...view, kind: "grid", group_field_id: null }, records: [{ id: ids[14], values: { [fields[0].id]: value } }],
+          readOnly: false, onCell: (_row: string, _field: string, next: string) => setValue(next), onCommit: commit,
+          onRecord() {}, onField() {},
+        })), outputs);
       if (kind === "dt-single") return React.createElement(React.Fragment, null,
         React.createElement(tableCell.CellEditor, { field: fields[1], value, readOnly: false, onChange: setValue, onCommit: commit }),
         React.createElement("button", null, "下一字段"), outputs);
