@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useContext, useMemo } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { useStore } from "zustand";
 import { Button } from "@orbis/ui/button";
@@ -18,6 +18,7 @@ import { useNote, useNotebook } from "../features/documents/queries";
 import { canMutateWorkspaceContent } from "../features/workspace/capabilities";
 import type { Note } from "../shared/api/schemas";
 import { authStore } from "../shared/auth/auth-store";
+import { DocumentAccessContext } from "../shared/auth/use-auth-request";
 import { releaseFeatures } from "../shared/release-features";
 
 const LegacyDocumentEditorPage = lazy(() => import("../features/documents/editor/LegacyDocumentEditorPage").then(module => ({ default: module.LegacyDocumentEditorPage })));
@@ -27,7 +28,8 @@ const CollaborativeDocumentEditorPage = lazy(() => import("../features/documents
 
 function DocumentLoading({ note, noteId, canEdit }: { note?: Note; noteId: string; canEdit: boolean }) {
   const outline = useMemo(() => new EditorOutlineStore(), [noteId]);
-  const notebook = useNotebook(note?.notebook_id);
+  const invited = useContext(DocumentAccessContext);
+  const notebook = useNotebook(invited ? undefined : note?.notebook_id);
   const title = note?.title || "文档";
   if (!note) return <DocumentShell editorLayout breadcrumb={documentPendingChrome.sectionTitle} toolbar={documentPendingChrome.toolbar}>
     <DocumentPendingContent />
@@ -60,8 +62,10 @@ const unavailableDocumentState = { resourceError: "无法打开文档：它不�
 export function DocumentRoute() {
   const { noteId = "" } = useParams();
   const note = useNote(noteId);
-  const canEdit = canMutateWorkspaceContent(useStore(authStore, state => state.workspace));
-  if (isUnavailableResourceError(note.error)) return <Navigate to="/documents" replace state={unavailableDocumentState} />;
+  const invited = useContext(DocumentAccessContext);
+  const workspace = useStore(authStore, state => state.workspace);
+  const canEdit = invited ? invited.role !== "viewer" : canMutateWorkspaceContent(workspace);
+  if (isUnavailableResourceError(note.error)) return <Navigate to={invited ? "/collaborating-documents" : "/documents"} replace state={unavailableDocumentState} />;
   if (note.isPending) return <DocumentLoading noteId={noteId} canEdit={canEdit} />;
   if (note.data?.board_id) {
     const board = { title: note.data.title, collection_id: note.data.notebook_id, document_id: note.data.id };

@@ -23,9 +23,10 @@ test("board creation entries stay hidden while table embeds remain available", a
   await page.keyboard.press("Escape");
   await insert("数据表");
   await expect(page.locator(".embed-table")).toBeVisible();
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
   await expect(page.locator(".embed-table").getByRole("button", { name: "添加记录", exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /选择画板|更换引用|引用已有|选择已有|选择数据表/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /分享|评论与历史|画板评论|画板历史|查看画板历史|收藏/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /画板评论|画板历史|查看画板历史|收藏/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "站点", exact: true })).toHaveCount(0);
   const content = async () => responseData(await request.get(workspacePath(session, `/documents/${doc.id}/content`), { headers: sessionHeaders(session) }));
   await expect.poll(async () => (await content()).blocks.some((b: any) => b.type === "data_table")).toBe(true);

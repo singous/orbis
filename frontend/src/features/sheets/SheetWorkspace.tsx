@@ -94,10 +94,9 @@ export function SheetWorkspace({
     [search, setSearch] = useState(""),
     [query, setQuery] = useState("");
   const selectedView = embedded ? localView : (params.get("view") ?? "");
-  const c = useSheet(id, selectedView, query),
-    canEdit =
-      !readOnly &&
-      canMutateWorkspaceContent(useStore(authStore, (s) => s.workspace));
+  const c = useSheet(id, selectedView, query);
+  const workspace = useStore(authStore, state => state.workspace);
+  const canEdit = !readOnly && canMutateWorkspaceContent(workspace);
   const [menu, setMenu] = useState<SheetMenu | null>(null),
     [fieldEdit, setFieldEdit] = useState<{
       field: Field;
@@ -359,13 +358,13 @@ export function SheetWorkspace({
       <DocumentSaveStatus state={saveStatus} label={c.error ? undefined : recordStatus} />
       <Separator orientation="vertical" className={documentHeaderDividerClassName} aria-hidden="true" />
       {canEdit && (
-        (releaseFeatures.documentSharing ? <ShareButton
+        (releaseFeatures.boardAndSheetSharing ? <ShareButton
           notebookId={sheet.collection_id}
           noteId={sheet.document_id}
           title={sheet.title}
         /> : null)
       )}
-      {releaseFeatures.documentCollaboration && <Button
+      {releaseFeatures.boardAndSheetCollaboration && <Button
         className={cn(sheetActionClassName, documentCommentTriggerClassName)}
         size="sm"
         aria-label="评论"
@@ -667,7 +666,7 @@ export function SheetWorkspace({
               </Button>
             </header>
             <Suspense fallback={<p>正在读取评论…</p>}>
-              {releaseFeatures.documentCollaboration && <DocumentComments
+              {releaseFeatures.boardAndSheetCollaboration && <DocumentComments
                 noteId={sheet.document_id}
                 currentUserId={userID}
                 canManage={canEdit}

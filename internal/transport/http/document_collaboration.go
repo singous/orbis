@@ -16,26 +16,32 @@ import (
 	"github.com/google/uuid"
 	"orbis.local/orbis/internal/document"
 	"orbis.local/orbis/internal/platform/fault"
+	"orbis.local/orbis/internal/workspace"
 )
 
 const collaborationSocketPath = "/api/v1/workspaces/:workspace_id/documents/:document_id/collaboration/socket"
 const maxCollaborationConnections = 32
 const maxCollaborationUserConnections = 8
+const presenceHeartbeat = 10 * time.Second
 const collaborationPollInterval = 500 * time.Millisecond
 const collaborationIOTimeout = 10 * time.Second
 const collaborationEnvelopeBytes = 4 << 20
 const collaborationSnapshotType = "application/vnd.orbis.yjs"
 
 type collaborationSocketMessage struct {
-	Type            string                         `json:"type"`
-	Token           string                         `json:"token,omitempty"`
-	ProtocolVersion int                            `json:"protocol_version,omitempty"`
-	AfterVersion    int64                          `json:"after_version,omitempty"`
-	OperationID     string                         `json:"operation_id,omitempty"`
-	Epoch           string                         `json:"epoch,omitempty"`
-	Update          []byte                         `json:"update,omitempty"`
-	TableCopies     []document.TableCopy           `json:"table_copies,omitempty"`
-	Targets         []document.CollaborationTarget `json:"targets,omitempty"`
+	Commit          bool                               `json:"commit,omitempty"`
+	TitleChange     *document.CollaborationTitleChange `json:"title_change,omitempty"`
+	Presence        *document.PresencePosition         `json:"presence,omitempty"`
+	ObservePresence bool                               `json:"observe_presence,omitempty"`
+	Type            string                             `json:"type"`
+	Token           string                             `json:"token,omitempty"`
+	ProtocolVersion int                                `json:"protocol_version,omitempty"`
+	AfterVersion    int64                              `json:"after_version,omitempty"`
+	OperationID     string                             `json:"operation_id,omitempty"`
+	Epoch           string                             `json:"epoch,omitempty"`
+	Update          []byte                             `json:"update,omitempty"`
+	TableCopies     []document.TableCopy               `json:"table_copies,omitempty"`
+	Targets         []document.CollaborationTarget     `json:"targets,omitempty"`
 }
 
 // CollaborationSockets owns every upgraded connection and its reader goroutine.
@@ -273,6 +279,9 @@ func (h *handler) documentCollaborationSocket(c *gin.Context) {
 	defer owner.remove(conn)
 	conn.SetReadLimit(int64(document.MaxCollaborationUpdateBytes*4/3 + collaborationEnvelopeBytes))
 	ctx, cancel := context.WithCancel(owner.ctx)
+	if scope := workspace.DocumentAccess(c.Request.Context()); scope.ID != "" {
+		ctx = workspace.WithDocumentAccess(ctx, scope.ID, workspace.Read)
+	}
 	defer cancel()
 	initial, stop := context.WithTimeout(ctx, collaborationIOTimeout)
 	auth, err := socketRead(initial, conn)
@@ -297,6 +306,18 @@ func (h *handler) documentCollaborationSocket(c *gin.Context) {
 	}
 	scope := document.DirectoryScope{ActorID: actor.UserID, WorkspaceID: c.Param("workspace_id"), DocumentID: c.Param("document_id")}
 	after := auth.AfterVersion
+	presenceSession := uuid.NewString()
+	position := document.PresencePosition{}
+	lastPresence := ""
+	var presenceRefreshed time.Time
+	presenceDirty := true
+	if auth.ObservePresence {
+		defer func() {
+			cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), collaborationIOTimeout)
+			defer stop()
+			_ = h.deps.Documents.RemovePresence(cleanup, scope, presenceSession)
+		}()
+	}
 	poll := func() error {
 		bounded, stop := context.WithTimeout(ctx, collaborationIOTimeout)
 		defer stop()
@@ -317,13 +338,36 @@ func (h *handler) documentCollaborationSocket(c *gin.Context) {
 			}
 			after = state.ContentVersion
 		}
+		if auth.ObservePresence {
+			if presenceDirty || time.Since(presenceRefreshed) >= presenceHeartbeat {
+				if err := h.deps.Documents.TouchPresence(bounded, scope, presenceSession, position); err != nil {
+					return err
+				}
+				presenceRefreshed = time.Now()
+				presenceDirty = false
+			}
+			members, err := h.deps.Documents.ListPresence(bounded, scope)
+			if err != nil {
+				return err
+			}
+			encoded, err := json.Marshal(members)
+			if err != nil {
+				return err
+			}
+			if string(encoded) != lastPresence {
+				if err := socketWrite(ctx, conn, map[string]any{"type": "presence", "members": members}); err != nil {
+					return err
+				}
+				lastPresence = string(encoded)
+			}
+		}
 		return nil
 	}
 	if err := poll(); err != nil {
 		_ = socketProblem(ctx, conn, "", err)
 		return
 	}
-	if err := socketWrite(ctx, conn, map[string]any{"type": "ready", "protocol_version": document.CollaborationProtocolVersion}); err != nil {
+	if err := socketWrite(ctx, conn, map[string]any{"type": "ready", "protocol_version": document.CollaborationProtocolVersion, "private_commits": true}); err != nil {
 		return
 	}
 	type readResult struct {
@@ -360,6 +404,12 @@ func (h *handler) documentCollaborationSocket(c *gin.Context) {
 				return
 			}
 			message := incoming.message
+			if message.Type == "presence" && auth.ObservePresence && message.Token == "" && message.Presence != nil {
+				// 每个轮询周期只写入最后一个光标位置。poll 会重新校验账号和文档权限。
+				position = *message.Presence
+				presenceDirty = true
+				continue
+			}
 			if message.Type != "update" || message.Token != "" {
 				_ = socketProblem(ctx, conn, message.OperationID, fault.Field("type", "协同消息类型不受支持"))
 				return
@@ -368,7 +418,7 @@ func (h *handler) documentCollaborationSocket(c *gin.Context) {
 			_, err := h.deps.Identity.Authenticate(bounded, auth.Token)
 			var result document.CollaborationResult
 			if err == nil {
-				result, err = h.deps.Documents.ApplyCollaboration(bounded, scope, document.CollaborationUpdate{OperationID: message.OperationID, Epoch: message.Epoch, Update: message.Update, TableCopies: message.TableCopies, Targets: message.Targets})
+				result, err = h.deps.Documents.ApplyCollaboration(bounded, scope, document.CollaborationUpdate{Commit: message.Commit, TitleChange: message.TitleChange, OperationID: message.OperationID, Epoch: message.Epoch, Update: message.Update, TableCopies: message.TableCopies, Targets: message.Targets})
 			}
 			stop()
 			if err != nil {

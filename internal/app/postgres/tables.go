@@ -165,7 +165,11 @@ func (r *Tables) Create(ctx context.Context, command table.CreateCommand) (table
 				query.DocumentVersion = *source.DocumentVersion
 			}
 			// Source reads pin an immutable version without locking a second document, preventing opposite-copy deadlocks.
-			metadata, err := tableMetadata(ctx, tx, query)
+			sourceContext := ctx
+			if workspace.DocumentAccess(ctx).ID != "" {
+				sourceContext = workspace.WithDocumentAccess(ctx, source.DocumentID, workspace.Read)
+			}
+			metadata, err := tableMetadata(sourceContext, tx, query)
 			if err != nil {
 				return err
 			}

@@ -1,10 +1,13 @@
 import type { ApiRequestOptions, SessionTokens } from "../api/api-client";
-import { useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { useStore } from "zustand";
 
 import { authStore, getAuthSessionKey } from "./auth-store";
 
+export const DocumentAccessContext = createContext<{ workspaceId: string; documentId: string; role: string } | null>(null);
+
 export type AuthRequestOptions = {
+  documentId?: string;
   accessToken: string;
   refreshToken: string | null;
   workspaceId?: string | null;
@@ -21,13 +24,15 @@ export function authRequestOptions(auth: AuthRequestOptions) {
 
 export function useOptionalAuthRequest(): AuthRequestOptions | null {
   const state = useStore(authStore);
+  const documentAccess = useContext(DocumentAccessContext);
   return useMemo(() => {
     if (!state.accessToken) return null;
     const sessionKey = getAuthSessionKey(state);
     return {
       accessToken: state.accessToken,
       refreshToken: state.refreshToken,
-      workspaceId: state.workspace?.id ?? null,
+      workspaceId: documentAccess?.workspaceId ?? state.workspace?.id ?? null,
+      documentId: documentAccess?.documentId,
       canNotify: () => getAuthSessionKey(authStore.getState()) === sessionKey,
       refreshCoordinator: (refresh: () => Promise<SessionTokens | null>) => state.refreshSession(state.credentialID, state.refreshToken!, refresh),
       onTokenRefresh: (accessToken: string, refreshToken: string) => {
@@ -41,7 +46,7 @@ export function useOptionalAuthRequest(): AuthRequestOptions | null {
         }
       },
     };
-  }, [state]);
+  }, [state, documentAccess]);
 }
 
 export function useAuthRequest(): AuthRequestOptions {

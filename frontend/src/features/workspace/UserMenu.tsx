@@ -44,6 +44,7 @@ export function UserMenu({ user, workspace, onLogout }: UserMenuProps) {
           </div>
           <DropdownMenuGroup>
             <DropdownMenuLabel className="workspace-user-actions-label sr-only">设置</DropdownMenuLabel>
+            <DropdownMenuItem icon={<Users />} label="与我协作" render={<Link to="/collaborating-documents" />}>与我协作</DropdownMenuItem>
             <DropdownMenuItem icon={<Settings />} label="账号" render={<Link to="/settings/account" />}>账号</DropdownMenuItem>
             {canManageWorkspaceMembers(workspace) ? (
               <DropdownMenuItem icon={<Users />} label="工作空间成员" render={<Link to="/settings/members" />}>工作空间成员</DropdownMenuItem>

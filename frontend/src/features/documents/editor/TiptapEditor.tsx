@@ -1,3 +1,5 @@
+import { CollaborationPresence, reportEditingPosition, refreshPresence } from "./collaboration-presence";
+import type { DocumentPresence } from "./collaboration-provider";
 import { editorMenuItemClassName, editorMoreMenuItemClassName, editorInsertionMenuClassName, editorMoreMenuClassName } from "./editor-control-styles";
 import { isEmbeddedInput } from "./blocks/block-selection";
 import { releaseFeatures } from "../../../shared/release-features";
@@ -117,7 +119,7 @@ function slashQuery(editor: Editor): { query: string; from: number; to: number }
   return match ? { query: match[1].toLocaleLowerCase(), from: $from.pos - before.length, to: $from.pos } : null;
 }
 
-export function TiptapEditor({ blocks, onChange, onError, readOnly = false, noteId, onContentReady, ensureComplete, ensureBlocks, hasMoreContent = false, loadStates = EMPTY_LOAD_STATES, onLoadBlock, collaborationDoc }: {
+export function TiptapEditor({ blocks, onChange, onError, readOnly = false, noteId, onContentReady, ensureComplete, ensureBlocks, hasMoreContent = false, loadStates = EMPTY_LOAD_STATES, onLoadBlock, collaborationDoc, presenceMembers, onEditingPosition }: {
   blocks: NoteBlocksV2;
   onChange: (next: EditorChange) => void;
   onError?: (message: string | null) => void;
@@ -130,13 +132,18 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
   loadStates?: ReadonlyMap<string, BlockLoadState>;
   onLoadBlock?: (id: string) => Promise<void>;
   collaborationDoc?: Y.Doc;
+  presenceMembers?: DocumentPresence[];
+  onEditingPosition?: (blockIds: Iterable<string>, cursor?: Y.RelativePosition) => void;
 }) {
+  const presenceRef = useRef(presenceMembers); presenceRef.current = presenceMembers;
+  const positionRef = useRef(onEditingPosition); positionRef.current = onEditingPosition;
   const loadingRef = useRef(loadStates);
   const loadBlockRef = useRef(onLoadBlock);
   loadingRef.current = loadStates;
   loadBlockRef.current = onLoadBlock;
   const [extensions] = useState(() => [
     ...(collaborationDoc ? collaborativeEditorExtensions(collaborationDoc) : editorExtensions),
+    ...(collaborationDoc ? [CollaborationPresence.configure({ members: () => presenceRef.current ?? [] })] : []),
     OrbisContentLoading.configure({ states: () => loadingRef.current, load: async id => { await loadBlockRef.current?.(id); } }),
   ]);
   const files = useManagedFiles();
@@ -257,11 +264,13 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
       if (transaction.getMeta("orbis-content-page") || transaction.getMeta("orbis-rejected-unloaded")) return;
       fullActionRef.current += 1;
       emitChange(current);
+      reportEditingPosition(current, positionRef.current);
       setSlash(slashQuery(current));
     },
-    onSelectionUpdate: ({ editor: current }) => { setSlash(slashQuery(current)); },
+    onSelectionUpdate: ({ editor: current }) => { setSlash(slashQuery(current)); reportEditingPosition(current, positionRef.current); },
   });
   currentEditorRef.current = editor;
+  useEffect(() => { if (editor) refreshPresence(editor); }, [editor, presenceMembers]);
 
   useEffect(() => {
     if (!editor) return;

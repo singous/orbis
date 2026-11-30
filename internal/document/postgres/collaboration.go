@@ -591,19 +591,26 @@ func (r *Repository) CommitCollaboration(ctx context.Context, commit document.Co
 			return err
 		}
 		version := doc.ContentVersion
-		changed := !bytes.Equal(current, transformed.State)
+		newTitle := doc.Title
+		if change := commit.Input.TitleChange; change != nil {
+			if change.Base != doc.Title && change.Title != doc.Title {
+				return fault.New(fault.Conflict, "DOCUMENT_TITLE_CONFLICT", "标题已被其他作者修改，本机草稿仍保留")
+			}
+			newTitle = change.Title
+		}
+		changed := !bytes.Equal(current, transformed.State) || newTitle != doc.Title
 		if changed {
 			if err := CheckVersion(version, version); err != nil {
 				return err
 			}
 			version++
-			if err := insertRevision(ctx, tx, revisionRow{DocumentID: doc.ID, Version: version, Title: doc.Title, AuthorID: &commit.Scope.ActorID, CreatedAtMS: commit.Timestamp}); err != nil {
+			if err := insertRevision(ctx, tx, revisionRow{DocumentID: doc.ID, Version: version, Title: newTitle, AuthorID: &commit.Scope.ActorID, CreatedAtMS: commit.Timestamp}); err != nil {
 				return err
 			}
 			if err := replaceTextProjection(ctx, tx, doc.ID, version, blocks, transformed.TextBlockIDs); err != nil {
 				return err
 			}
-			if err := tx.Model(&documentRow{}).Where("id=?", doc.ID).Updates(map[string]any{"content_version": version, "updated_at_ms": commit.Timestamp}).Error; err != nil {
+			if err := tx.Model(&documentRow{}).Where("id=?", doc.ID).Updates(map[string]any{"content_version": version, "title": newTitle, "updated_at_ms": commit.Timestamp}).Error; err != nil {
 				return err
 			}
 		}
@@ -613,6 +620,15 @@ func (r *Repository) CommitCollaboration(ctx context.Context, commit document.Co
 			return err
 		}
 		if changed {
+			// 标题单独修改也需要让协作日志推进同一个修订号。
+			if len(transformed.Update) == 0 {
+				transformed.Update = []byte{0, 0}
+			}
+			if commit.Input.Commit {
+				if err := tx.Where("document_id=?", doc.ID).Delete(&versionActivityRow{}).Error; err != nil {
+					return err
+				}
+			}
 			if err := persistCollaborationUpdate(ctx, tx, state, collaborationUpdateRow{DocumentID: doc.ID, OperationID: commit.Input.OperationID, ActorID: &commit.Scope.ActorID, ContentVersion: version, Epoch: state.Epoch, Update: transformed.Update, CreatedAtMS: commit.Timestamp}, transformed); err != nil {
 				return err
 			}

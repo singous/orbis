@@ -165,6 +165,9 @@ func blockReferences(ctx context.Context, tx *gorm.DB, scope document.DirectoryS
 	for _, ref := range references {
 		ids = append(ids, ref.ID)
 	}
+	if err := requireGuestReferences(ctx, tx, scope, ids, document.BoardReferences(blocks), document.SheetReferences(blocks)); err != nil {
+		return err
+	}
 	media := map[string]string{}
 	if lock {
 		var err error

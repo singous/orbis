@@ -10,7 +10,7 @@ import { boardStageClassName } from "./board-control-styles";
 
 export function BoardLoadingActions() {
   return <>
-      {releaseFeatures.documentCollaboration && <>
+      {releaseFeatures.boardAndSheetCollaboration && <>
         <Button disabled aria-label="画板评论" variant="ghost" size="icon"><MessageSquare size={17} /></Button>
         <Button disabled aria-label="画板历史" variant="ghost" size="icon"><History size={17} /></Button>
       </>}

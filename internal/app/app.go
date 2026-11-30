@@ -15,6 +15,8 @@ import (
 	"orbis.local/orbis/internal/asset"
 	"orbis.local/orbis/internal/board"
 	boardstore "orbis.local/orbis/internal/board/postgres"
+	"orbis.local/orbis/internal/collaborator"
+	collaboratorstore "orbis.local/orbis/internal/collaborator/postgres"
 	"orbis.local/orbis/internal/document"
 	"orbis.local/orbis/internal/document/crdtengine"
 	docstore "orbis.local/orbis/internal/document/postgres"
@@ -191,6 +193,7 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 		QuickNotes:           quicknote.New(quickstore.New(db, engine), workspaces, wallClock),
 		CollaborationSockets: collaborationSockets,
 		Identity:             accounts, Workspaces: workspaces, Documents: documents,
+		Collaborators:         collaborator.New(collaboratorstore.New(db, wallClock), cfg.SigningKey),
 		Versions:              document.NewVersions(documentRepo, documents, workspaces, wallClock, security.NewCursorSigner(cfg.SigningKey)),
 		VersionHistoryEnabled: versionWorkers != nil,
 		Imports:               integration.NewImports(importsRepo, wallClock, importWorkers != nil),

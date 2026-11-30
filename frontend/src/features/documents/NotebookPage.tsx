@@ -137,7 +137,7 @@ function NotebookPageContent({ collectionId }: { collectionId: string }) {
             </>} />}
         actions={
             <div className={cn(pageActionsClassName, "gap-2 pt-1")}>
-              {canEdit && notebook && releaseFeatures.documentSharing ? <ShareButton notebookId={collectionId} title={notebook.title} /> : null}
+              {canEdit && notebook && releaseFeatures.notebookSharing ? <ShareButton notebookId={collectionId} title={notebook.title} /> : null}
               {canEdit ? <NotebookCreateAction creation={creation} placement="header" /> : null}
               <input ref={fileInputRef} hidden type="file" accept=".md,text/markdown,text/plain" onChange={handleImport} />
               <DropdownMenu>

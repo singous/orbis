@@ -2,7 +2,8 @@ import * as Y from "yjs";
 import type { TableCopyIntent } from "./table-copy";
 
 export type CollaborationTarget = { block_id: string; client: number; clock: number; deleted: boolean; content_hash?: string; atomic?: boolean };
-export type PendingCollaborationUpdate = { operation_id: string; update: string; sequence?: number; table_copies?: TableCopyIntent[]; targets?: CollaborationTarget[] };
+export type CollaborationTitleChange = { base: string; title: string };
+export type PendingCollaborationUpdate = { submitted?: boolean; title_change?: CollaborationTitleChange; operation_id: string; update: string; sequence?: number; table_copies?: TableCopyIntent[]; targets?: CollaborationTarget[] };
 export type CollaborationCheckpoint = { scope: string; epoch: string; lane?: string; updatedAtMs?: number; state: Uint8Array; contentVersion: number; pending: PendingCollaborationUpdate[] };
 export interface CollaborationPersistence {
   read(scope: string): Promise<CollaborationCheckpoint[]>;
@@ -43,7 +44,7 @@ export function createCollaborationPersistence(factory: IDBFactory | undefined =
         const tx = db.transaction(["documents", "operations"], "readonly");
         const documents = tx.objectStore("documents").index("scope").getAll(scope);
         const operations = tx.objectStore("operations").index("scope").getAll(scope);
-        tx.oncomplete = () => resolve(documents.result.map((document: Omit<CollaborationCheckpoint, "pending">) => ({ ...document, state: new Uint8Array(document.state), pending: operations.result.filter(operation => operation.epoch === document.epoch && operation.lane === document.lane).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).map(({ operation_id, update, sequence, table_copies, targets }) => ({ operation_id, update, sequence, ...(table_copies ? { table_copies } : {}), ...(targets ? { targets } : {}) })) })));
+        tx.oncomplete = () => resolve(documents.result.map((document: Omit<CollaborationCheckpoint, "pending">) => ({ ...document, state: new Uint8Array(document.state), pending: operations.result.filter(operation => operation.epoch === document.epoch && operation.lane === document.lane).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).map(({ operation_id, update, sequence, table_copies, targets, submitted, title_change }) => ({ operation_id, update, sequence, submitted, title_change, ...(table_copies ? { table_copies } : {}), ...(targets ? { targets } : {}) })) })));
         tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("无法读取协作草稿。"));
       });
     },

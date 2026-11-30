@@ -69,6 +69,8 @@ type Change struct {
 const MaxVersion int64 = 1<<53 - 1
 
 type Commit struct {
+	BoardReferences                                                   []BoardReference
+	SheetReferences                                                   []SheetReference
 	TableReferences                                                   []table.Reference
 	AssetReferences                                                   []AssetReference
 	ActorID, WorkspaceID, DocumentID, OperationID, RequestHash, Title string
@@ -312,6 +314,8 @@ func (s *Service) Write(ctx context.Context, actor, wid, did string, change Chan
 		RestoreVersion:  change.RestoreVersion,
 		Blocks:          records,
 		AssetReferences: MediaReferences(change.Blocks),
+		BoardReferences: BoardReferences(change.Blocks),
+		SheetReferences: SheetReferences(change.Blocks),
 		TableReferences: TableReferences(change.Blocks),
 	})
 	if err != nil {

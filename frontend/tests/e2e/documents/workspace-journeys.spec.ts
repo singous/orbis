@@ -3,7 +3,7 @@ import {ownerSession,openWithSession,createCollection,createDocument,workspacePa
 import {expect,test} from "@playwright/test";
 const apiOrigin=`http://127.0.0.1:${process.env.ORBIS_E2E_API_PORT||"9311"}`;
 const password="Orbis-browser-test-2026!";
-test("Document writing and renaming work while deferred comment and share entries remain hidden",async({page,request})=>{
+test("Document commits, sharing, history, and directory renaming are available from the workspace",async({page,request})=>{
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   const status=await (await request.get(`${apiOrigin}/api/v1/setup`)).json();
   const initialized=Boolean(status.data.initialized);
@@ -28,12 +28,14 @@ test("Document writing and renaming work while deferred comment and share entrie
   const session=await page.evaluate(()=>JSON.parse(localStorage.getItem("orbis.auth.v2")!));
   const root=`${apiOrigin}/api/v1/workspaces/${session.workspace.id}`;
   const headers={Authorization:`Bearer ${session.accessToken}`};
+  await page.getByRole("button",{name:"提交更改",exact:true}).click();
   await expect.poll(async()=>{
     const response=await request.get(`${root}/documents/${documentId}/content`,{headers});
     const value=(await response.json()).data;
     return {title:value.revision?.title,text:value.blocks?.map((block:{content:Array<{text:string}>})=>block.content.map(run=>run.text).join("")).join("\n")};
   }).toEqual({title:"Go 原生文档验收",text:"经 Go 接口保存的正文。"});
-  await expect(page.getByRole("button",{name:/评论与历史|分享/})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"评论与历史",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"分享",exact:true})).toBeVisible();
   await page.getByRole("link",{name:"Go 原生文档验收",exact:true}).hover();
   await page.getByRole("button",{name:"文档操作 Go 原生文档验收",exact:true}).click();
   await page.getByRole("menuitem",{name:"重命名",exact:true}).click();
@@ -43,6 +45,7 @@ test("Document writing and renaming work while deferred comment and share entrie
   await expect(rename).not.toBeVisible();
   await expect(page.getByRole("textbox",{name:"文档标题"})).toHaveValue("目录重命名后的标题");
   await editor.fill("重命名后继续编辑的正文。");
+  await page.getByRole("button",{name:"提交更改",exact:true}).click();
   await expect.poll(async()=>{
     const value=(await(await request.get(`${root}/documents/${documentId}/content`,{headers})).json()).data;
     return {title:value.revision.title,text:value.blocks.map((block:{content:Array<{text:string}>})=>block.content.map(run=>run.text).join("")).join("\n")};

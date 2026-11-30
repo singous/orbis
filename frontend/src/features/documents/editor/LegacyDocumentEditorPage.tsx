@@ -17,14 +17,14 @@ import { DocumentBreadcrumb, DocumentEditorHeading } from "./DocumentEditorHeadi
 import { DocumentFormatToolbar } from "./DocumentFormatToolbar";
 
 import { Archive, MoreHorizontal, Download, MessageSquare, RefreshCw, RotateCcw } from "../../../shared/ui/icons";
-import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useStore } from "zustand";
 
 import { ShareButton } from "../../sharing/ShareButton";
 import { ApiError } from "../../../shared/api/api-client";
 import { authStore } from "../../../shared/auth/auth-store";
-import { useOptionalAuthRequest } from "../../../shared/auth/use-auth-request";
+import { DocumentAccessContext, useOptionalAuthRequest } from "../../../shared/auth/use-auth-request";
 import { registerPendingNavigation } from "../../../shared/navigation/pending-navigation";
 
 
@@ -116,14 +116,16 @@ export function LegacyDocumentEditorPage() {
   const outlineStore = useMemo(() => new EditorOutlineStore(), [noteId]);
   useEffect(() => { void loadDocumentEditor().catch(() => { /* The editor boundary reports module load failures. */ }); }, []);
   const workspace = useStore(authStore, (state) => state.workspace);
-  const canEdit = canMutateWorkspaceContent(workspace);
+  const invited = useContext(DocumentAccessContext);
+  const workspaceId = invited?.workspaceId ?? workspace?.id;
+  const canEdit = invited ? invited.role !== "viewer" : canMutateWorkspaceContent(workspace);
   const currentUserId = useStore(authStore, (state) => state.user?.id ?? "");
-  const draftKey = draftScopeKey({ origin: new URL(import.meta.env.VITE_API_BASE_URL || "/api", window.location.origin).href, userId: currentUserId, workspaceId: workspace?.id ?? "", noteId });
+  const draftKey = draftScopeKey({ origin: new URL(import.meta.env.VITE_API_BASE_URL || "/api", window.location.origin).href, userId: currentUserId, workspaceId: workspaceId ?? "", noteId });
   const checkpoints = useDraftCheckpoints(draftKey);
 
   const tableWriters=useMemo(()=>new Map<string,PendingTableWriter>(),[draftKey]);
   const noteQuery = useNote(noteId);
-  const notebook = useNotebook(noteQuery.data?.notebook_id).data;
+  const notebook = useNotebook(invited ? undefined : noteQuery.data?.notebook_id).data;
   const contentQuery = useNoteContent(noteId, { pageSize: CONTENT_PAGE_SIZE });
   const documentAuth = useOptionalAuthRequest();
   const saveContent = useSaveNoteContent();
@@ -187,14 +189,15 @@ export function LegacyDocumentEditorPage() {
     assertReady();
     // A loading document has no editable local draft to flush.
     if (!coordinator || hydratedNoteRef.current !== draftKey || !navigationStateRef.current.canEdit) return;
-    await flushCurrentDraft(coordinator);
+    if (coordinator.manualCommit) await checkpoints.controller.flush();
+    else await flushCurrentDraft(coordinator);
     assertReady();
   }), [noteId, draftKey]);
 
   useEffect(() => {
     const note = noteQuery.data;
     const content = contentQuery.data;
-    if (restoringRef.current || !note || !content || (workspace && note.workspace_id !== workspace.id)) return;
+    if (restoringRef.current || !note || !content || (workspaceId && note.workspace_id !== workspaceId)) return;
     let disposed = false;
     async function initialize(note: NonNullable<typeof noteQuery.data>, content: NonNullable<typeof contentQuery.data>) {
     let recovered = checkpoints.recovery ?? (hydratedNoteRef.current !== draftKey ? await checkpoints.controller.read().catch(() => null) : null);
@@ -285,7 +288,7 @@ export function LegacyDocumentEditorPage() {
     });
     writer.restore(hasRecoveredChanges ? recovered?.pending : null);
     coordinator = new AutosaveCoordinator<EditorDraft>({
-      delayMs:750,minIntervalMs:2_000,maxDelayMs:15_000,fingerprint,hasPendingWrite:()=>writer.pending!==null,
+      manualCommit: note.private_commits === true, delayMs:750,minIntervalMs:2_000,maxDelayMs:15_000,fingerprint,hasPendingWrite:()=>writer.pending!==null,
       onStateChange:state=>{if(coordinatorRef.current===coordinator)setSaveState(state);},
       save:async(current,saved)=>{
         const window=readOwner.window;
@@ -537,7 +540,8 @@ export function LegacyDocumentEditorPage() {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (editorErrorRef.current || (coordinatorRef.current && coordinatorRef.current.state !== "saved") || restoringRef.current || archivingRef.current) {
         event.preventDefault();
-        if (coordinatorRef.current?.state === "dirty") void coordinatorRef.current.flush();
+        if (coordinatorRef.current?.manualCommit) void checkpoints.controller.flush().catch(reportError);
+        else if (coordinatorRef.current?.state === "dirty") void coordinatorRef.current.flush();
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -559,7 +563,7 @@ export function LegacyDocumentEditorPage() {
   }, [navigate, resourceUnavailable]);
 
   const showLocalCheckpoint = saveState === "dirty" || saveState === "saving" || (saveState === "error" && !editorError);
-  const checkpointCopy = !showLocalCheckpoint ? null : checkpoints.status.status === "saved" ? "已保存到本机，等待同步" : checkpoints.status.status === "pending" ? "正在保存到本机…" : null;
+  const checkpointCopy = !showLocalCheckpoint ? null : checkpoints.status.status === "saved" ? (coordinatorRef.current?.manualCommit ? "草稿已存本机 · 待提交" : "已保存到本机，等待同步") : checkpoints.status.status === "pending" ? "正在保存到本机…" : null;
 
   function checkpointDraft(coordinator: AutosaveCoordinator<EditorDraft>) {
     if (!coordinator.saved || !coordinator.current) return;
@@ -619,7 +623,8 @@ export function LegacyDocumentEditorPage() {
     finally{restoringRef.current=false;setRestoring(false);}
   }
 
-  async function flushCurrentDraft(coordinator: AutosaveCoordinator<EditorDraft>) {
+  async function flushCurrentDraft(coordinator: AutosaveCoordinator<EditorDraft>, submit = false) {
+    if (coordinator.manualCommit && coordinator.hasUnsavedChanges && !submit) throw new Error("请先提交当前草稿，再执行此操作。");
     if (editorErrorRef.current) throw new Error(editorErrorRef.current);
     do{
       await coordinator.flush();
@@ -718,6 +723,7 @@ export function LegacyDocumentEditorPage() {
       if (!canEdit || !coordinator || !documentAuth) throw new Error("当前无法编辑表格");
       if (loadingRequest.current) await loadingRequest.current;
       let applied=false;
+      if (coordinator.manualCommit && coordinator.hasUnsavedChanges) throw new Error("请先提交正文，再修改独立数据表。");
       const result = await coordinator.externalChange(async saved => {
         const result = await perform(saved.version);
         applied=result.content_version>saved.version;
@@ -737,12 +743,13 @@ export function LegacyDocumentEditorPage() {
   const copyPort=useMemo<DocumentCopyPort>(()=>({
     origin:()=>{
       const version=coordinatorRef.current?.saved?.version;
-      return workspace&&version?{workspace_id:workspace.id,document_id:noteId,document_version:version}:null;
+      return workspaceId&&version?{workspace_id:workspaceId,document_id:noteId,document_version:version}:null;
     },
     prepare:async()=>{
       const coordinator=coordinatorRef.current;
       if(!coordinator||hydratedNoteRef.current!==draftKey)throw new Error("文档尚未载入，请稍后重试。");
-      if(canEdit)await flushCurrentDraft(coordinator);
+      if(coordinator.manualCommit) await checkpoints.controller.flush();
+      else if(canEdit)await flushCurrentDraft(coordinator);
       else if(coordinator.hasUnsavedChanges)throw new Error("只读文档仍有未同步草稿，请先处理后再复制。");
     },
     stage:copies=>{
@@ -755,9 +762,10 @@ export function LegacyDocumentEditorPage() {
     commit:async()=>{
       const coordinator=coordinatorRef.current;
       if(!coordinator||hydratedNoteRef.current!==draftKey)throw new Error("文档已切换，本机草稿仍保留。");
-      await flushCurrentDraft(coordinator);
+      if (coordinator.manualCommit) await checkpoints.controller.flush();
+      else await flushCurrentDraft(coordinator);
     },
-  }),[draftKey,noteId,workspace?.id,canEdit,tableWriters]);
+  }),[draftKey,noteId,workspaceId,canEdit,tableWriters]);
 
   if (noteQuery.isError && !noteQuery.data) {
     return <DocumentShell><div className="mx-auto max-w-3xl p-8"><Link to="/documents" className="mt-4 inline-flex text-sm font-semibold">返回文档中心</Link></div></DocumentShell>;
@@ -778,9 +786,10 @@ export function LegacyDocumentEditorPage() {
         state={editorDraft ? (canEdit ? saveState : "readonly") : contentQuery.isError ? "error" : "loading"}
         label={editorDraft ? (canEdit ? checkpointCopy ?? undefined : undefined) : contentQuery.isError ? "读取失败" : undefined}
       />
-      {canEdit && noteQuery.data ? (releaseFeatures.documentSharing ? <ShareButton notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={draft?.title || noteQuery.data.title} /> : null) : null}
+      {canEdit && noteQuery.data?.private_commits ? <Button size="sm" disabled={!editorDraft || editorBusy || !coordinatorRef.current?.hasUnsavedChanges || saveState === "saving" || saveState === "conflict"} onClick={() => { const current = coordinatorRef.current; if (current) void flushCurrentDraft(current, true).catch(reportError); }}>提交更改</Button> : null}
+      {noteQuery.data && ((!invited && canEdit) || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={!invited && canEdit} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={draft?.title || noteQuery.data.title} /> : null) : null}
       {releaseFeatures.documentCollaboration && <Button ref={collaborationTriggerRef} type="button" size="icon" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={collaborationOpen} disabled={!draft || archiving} onClick={() => { setCollaborationMounted(true); setCollaborationSession(value => value + 1); setCollaborationOpen(true); }} variant="secondary"><MessageSquare aria-hidden="true" size={16} /></Button>}
-      {canEdit ? <DropdownMenu>
+      {!invited && canEdit ? <DropdownMenu>
         <DropdownMenuTrigger disabled={!draft || editorBusy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} />
         <DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作">
           <DropdownMenuItem label="归档文档" disabled={!draft || editorBusy} onClick={() => { void handleArchive(); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem>
@@ -794,7 +803,7 @@ export function LegacyDocumentEditorPage() {
       <EditorLayout outlineStore={outlineStore} loadOutlineContent={editorDraft ? loadCompleteContent : undefined} pending={!editorDraft && !contentQuery.isError}>
         <article className={editorCanvasClassName}>
           <DocumentEditorHeading title={title} updatedAt={noteQuery.data?.updated_at_ms}
-            description={canEdit ? "停手后自动保存" : "只读访问"}
+            description={!canEdit ? "只读访问" : noteQuery.data?.private_commits ? "草稿自动保存到本机，提交后协作者可见" : "停手后自动保存"}
             readOnly={!editorDraft || !canEdit || editorBusy}
             onTitleChange={editorDraft ? next => changeDraft({ ...(coordinatorRef.current?.current ?? editorDraft), title: next }) : undefined}
           />
@@ -835,7 +844,7 @@ export function LegacyDocumentEditorPage() {
           )}
         </article>
       </EditorLayout>
-      {collaborationMounted ? <Suspense fallback={collaborationOpen ? <LoadingState label="正在加载评论与历史…" compact /> : null}>{releaseFeatures.documentCollaboration && <DocumentCollaborationPanel key={`${noteId}:${collaborationSession}`} open={collaborationOpen} noteId={noteId} currentUserId={currentUserId} canManage={canEdit} onClose={closeCollaboration} onRestore={restoreSavedRevision} onPrepareVersion={async () => { const coordinator = coordinatorRef.current; if (!coordinator || !canEdit || restoringRef.current || archivingRef.current) throw new Error("当前草稿尚未准备好。"); return (await flushCurrentDraft(coordinator)).version; }} />}</Suspense> : null}
+      {collaborationMounted ? <Suspense fallback={collaborationOpen ? <LoadingState label="正在加载评论与历史…" compact /> : null}>{releaseFeatures.documentCollaboration && <DocumentCollaborationPanel key={`${noteId}:${collaborationSession}`} open={collaborationOpen} noteId={noteId} currentUserId={currentUserId} canManage={canEdit} onClose={closeCollaboration} onRestore={restoreSavedRevision} onPrepareVersion={async () => { const coordinator = coordinatorRef.current; if (!coordinator || !canEdit || restoringRef.current || archivingRef.current) throw new Error("当前草稿尚未准备好。"); return coordinator.manualCommit && coordinator.saved ? coordinator.saved.version : (await flushCurrentDraft(coordinator)).version; }} />}</Suspense> : null}
     </DocumentShell>
   );
 }

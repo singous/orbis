@@ -7,7 +7,7 @@ import { useOptionalAuthRequest } from "../../shared/auth/use-auth-request";
 import { createManagedFiles, type ManagedFilePath } from "./managed-files";
 
 /** Stable editor callbacks always use the current login/workspace-scoped cache. */
-export function useManagedFiles(path: ManagedFilePath = "/assets") {
+export function useManagedFiles(path: ManagedFilePath = "/assets", version?: number) {
   const queryClient = useContext(QueryClientContext);
   const queryClientRef = useRef(queryClient);
   queryClientRef.current = queryClient;
@@ -15,10 +15,11 @@ export function useManagedFiles(path: ManagedFilePath = "/assets") {
   const authRef = useRef(auth);
   authRef.current = auth;
   const sessionKey = useStore(authStore, getAuthSessionKey);
+  const cacheKey = [sessionKey, auth?.workspaceId, auth?.documentId, version].join("|");
   const scope = useMemo(() => ({
     consumers: 0,
-    files: createManagedFiles(() => getAuthSessionKey(authStore.getState()) === sessionKey ? authRef.current : null, path),
-  }), [sessionKey, path]);
+    files: createManagedFiles(() => getAuthSessionKey(authStore.getState()) === sessionKey && authRef.current?.documentId === auth?.documentId ? authRef.current : null, path, version),
+  }), [cacheKey, path]);
   const current = useRef(scope);
   current.current = scope;
   useEffect(() => {
@@ -40,5 +41,5 @@ export function useManagedFiles(path: ManagedFilePath = "/assets") {
       return result;
     },
   }), [path]);
-  return useMemo(() => ({ ...operations, scope: sessionKey }), [operations, sessionKey]);
+  return useMemo(() => ({ ...operations, scope: cacheKey }), [operations, cacheKey]);
 }

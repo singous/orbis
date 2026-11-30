@@ -1,3 +1,4 @@
+import { RevisionHistory } from "./RevisionHistory";
 import {
   collaborationHintClassName,
   collaborationFormClassName,
@@ -87,6 +88,7 @@ export function DocumentVersions({ noteId, canManage, onPrepare, onRestore, onBu
   const list = useDocumentVersions(noteId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [compareFrom, setCompareFrom] = useState("");
+  const [showRecords, setShowRecords] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [creating, setCreating] = useState(false);
@@ -131,9 +133,14 @@ export function DocumentVersions({ noteId, canManage, onPrepare, onRestore, onBu
     finally { onBusyChange(false); }
   }
 
+  const selectedVersion = detail.data?.version;
+  const comparisonVersion = versions.find(item => item.id === compareFrom);
+  const reverseHistory = selectedVersion && comparisonVersion && comparisonVersion.source_revision > selectedVersion.source_revision;
+  const historyEnd = reverseHistory ? compareFrom : selectedId;
+  const historyStart = reverseHistory ? selectedId : compareFrom;
   const comparisonItems = [{ value: "", label: "选择另一个版本" }, ...versions.filter(version => version.id !== selectedId).map(version => ({ value: version.id, label: `${documentVersionLabel(version)} · ${formatTime.format(version.captured_at_ms)}` }))];
   return <section aria-label="文档版本管理" className="grid gap-5 max-[600px]:[&_[data-slot=button]]:min-h-(--ob-control-height-touch) max-[600px]:[&_[data-slot=input]]:min-h-(--ob-control-height-touch) max-[600px]:[&_[data-slot=select-trigger]]:min-h-(--ob-control-height-touch)">
-    <p className={collaborationHintClassName}>自动历史按编辑活动汇总。命名版本会固定已保存的内容，便于评审、比较和恢复。</p>
+    <p className={collaborationHintClassName}>命名版本指向已提交的修订，可以查看两次命名之间的修改记录。</p>
     {list.isSuccess && !list.data.pages[0].automatic_history_enabled ? <p className={collaborationHintClassName}>自动历史未启用，可以手动保存命名版本。</p> : null}
     {!canManage ? <p className={collaborationHintClassName}>只读成员可以查看历史，保存和恢复版本需要编辑权限。</p> : null}
     {canManage && onPrepare && !creating ? <Button type="button" variant="default" disabled={busy || restoreUncertain} onClick={() => setCreating(true)}>新建命名版本</Button> : null}
@@ -147,8 +154,8 @@ export function DocumentVersions({ noteId, canManage, onPrepare, onRestore, onBu
     {list.isPending ? <LoadingState label="正在加载版本…" compact /> : null}
 
     {list.isError ? <Button type="button" variant="secondary" onClick={() => void list.refetch()}>重试加载版本</Button> : null}
-    {list.isSuccess && versions.length === 0 ? <p className={collaborationEmptyClassName}>暂无版本。可以保存命名版本，或在停笔后查看自动历史。</p> : null}
-    <div className="grid gap-1.25">{versions.map(version => <Button type="button" className={collaborationRevisionClassName} key={version.id} aria-label={`查看版本 ${documentVersionLabel(version)}`} aria-pressed={selectedId === version.id} disabled={busy || saveUncertain || restoreUncertain} onClick={() => { setSelectedId(version.id); setCompareFrom("");  }} variant={selectedId === version.id ? "secondary" : "outline"}>
+    {list.isSuccess && versions.length === 0 ? <p className={collaborationEmptyClassName}>暂无命名版本。提交更改后，可以为这次修订命名。</p> : null}
+    <div className="grid gap-1.25">{versions.map(version => <Button type="button" className={collaborationRevisionClassName} key={version.id} aria-label={`查看版本 ${documentVersionLabel(version)}`} aria-pressed={selectedId === version.id} disabled={busy || saveUncertain || restoreUncertain} onClick={() => { setSelectedId(version.id); setCompareFrom(""); setShowRecords(false);  }} variant={selectedId === version.id ? "secondary" : "outline"}>
       <span>{documentVersionLabel(version)}</span><small className={collaborationRevisionMetaClassName}>{version.author_name || "历史作者"} · {formatTime.format(version.captured_at_ms)}</small>
       {version.description ? <small className={collaborationRevisionMetaClassName}>{version.description}</small> : null}
     </Button>)}</div>
@@ -168,8 +175,10 @@ export function DocumentVersions({ noteId, canManage, onPrepare, onRestore, onBu
           disabled={busy}
           onValueChange={value => { if (value !== null) setCompareFrom(value); }}
           items={comparisonItems} label="选择比较起点" /></label> : null}
+        <Button variant="secondary" aria-expanded={showRecords} onClick={() => setShowRecords(!showRecords)}>{showRecords ? "收起修改记录" : "查看修改记录"}</Button>
+        {showRecords ? <RevisionHistory key={`${selectedId}:${compareFrom}`} noteId={noteId} versionId={historyEnd!} fromId={historyStart || undefined} /> : null}
         {compareFrom ? <VersionComparison noteId={noteId} from={compareFrom} to={selectedId} /> : null}
-        {canManage ? <div className={collaborationRestoreClassName}><p className={collaborationHintClassName}>恢复会先保存当前草稿，再生成新的编辑状态。恢复前的内容会保留在历史中。</p><Button type="button" variant="default" disabled={busy} onClick={restoreSelected}>{restore.isPending ? "正在恢复…" : "恢复此版本"}</Button></div> : null}
+        {canManage ? <div className={collaborationRestoreClassName}><p className={collaborationHintClassName}>恢复后会生成新修订。请先提交需要保留的草稿。</p><Button type="button" variant="default" disabled={busy} onClick={restoreSelected}>{restore.isPending ? "正在恢复…" : "恢复此版本"}</Button></div> : null}
       </> : null}
     </div> : null}
     <Button type="button" variant="secondary" disabled={busy || saveUncertain || restoreUncertain} onClick={onLegacy}>查看全部保存记录</Button>
