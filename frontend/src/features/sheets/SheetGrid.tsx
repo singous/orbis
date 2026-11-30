@@ -3,12 +3,14 @@ import { sheetActionClassName, sheetStatusBarClassName, sheetMutedClassName } fr
 import { ConfirmAction } from "../../shared/ui/ConfirmAction";
 import { DraftActions } from "../../shared/ui/DraftActions";
 import { Button } from "@orbis/ui/button";
+import { Checkbox } from "@orbis/ui/checkbox";
 import { LoadingState } from "../../shared/ui/LoadingState";
 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, Expand, GripVertical, Plus } from "@orbis/ui/icons";
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -48,6 +50,21 @@ import { anchorAt, type Anchor } from "./Popover";
 const ROW_HEADER_WIDTH = 104;
 const MIN_COLUMN_WIDTH = 100;
 const MAX_COLUMN_WIDTH = 600;
+
+function RowSelection({ label, number, checked, onCheckedChange }: {
+  label: string;
+  number?: number;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return <label className="sheet-row-select" htmlFor={id}>
+    <Checkbox id={id} nativeButton render={<button type="button" />}
+      aria-label={label} checked={checked} onCheckedChange={onCheckedChange}
+      className="size-3.5 after:inset-0" />
+    {number !== undefined && <span className="sheet-row-index" aria-hidden="true">{number}</span>}
+  </label>;
+}
 
 export function SheetGrid({
   rows,
@@ -701,18 +718,8 @@ export function SheetGrid({
       >
         <div className="sheet-grid-header" role="row" aria-rowindex={1} style={{ width }}>
           <div className="sheet-row-label" role="columnheader" aria-colindex={1} aria-label="记录选择">
-            <label className="sheet-row-select">
-              <input
-                type="checkbox"
-                aria-label="选择当前已加载记录"
-                checked={rows.length > 0 && selected.size === rows.length}
-                onChange={(e) =>
-                  setSelected(
-                    e.target.checked ? new Set(rows.map((r) => r.id)) : new Set(),
-                  )
-                }
-              />
-            </label>
+            <RowSelection label="选择当前已加载记录" checked={rows.length > 0 && selected.size === rows.length}
+              onCheckedChange={checked => setSelected(checked ? new Set(rows.map(row => row.id)) : new Set())} />
           </div>
           {columns.getVirtualItems().map((col) => {
             const field = fields[col.index];
@@ -865,22 +872,13 @@ export function SheetGrid({
                       event.preventDefault(); const target = rows[virtual.index + (event.key === "ArrowUp" ? -1 : 1)];
                       if (target) void onChange([{ id: row.id, version: row.version, ...(event.key === "ArrowUp" ? { before_id: target.id } : { after_id: target.id }) }]).catch(onError);
                     }}><GripVertical size={16} /></button>
-                  <label className="sheet-row-select">
-                    <input
-                      type="checkbox"
-                      aria-label={`选择记录 ${rowOffset + virtual.index + 1}`}
-                      checked={selected.has(row.id)}
-                      onChange={(e) =>
-                        setSelected((old) => {
-                          const next = new Set(old);
-                          if (e.target.checked) next.add(row.id);
-                          else next.delete(row.id);
-                          return next;
-                        })
-                      }
-                    />
-                    <span>{rowOffset + virtual.index + 1}</span>
-                  </label>
+                  <RowSelection label={`选择记录 ${rowOffset + virtual.index + 1}`} number={rowOffset + virtual.index + 1}
+                    checked={selected.has(row.id)} onCheckedChange={checked => setSelected(old => {
+                      const next = new Set(old);
+                      if (checked) next.add(row.id);
+                      else next.delete(row.id);
+                      return next;
+                    })} />
                   <Button size="sm" className="sheet-row-inspect" aria-label={`查看记录 ${rowOffset + virtual.index + 1}`} onClick={() => onInspect(row)} variant="ghost"><Expand size={15} /></Button>
                 </div>
                 {columns.getVirtualItems().map((col) => {
