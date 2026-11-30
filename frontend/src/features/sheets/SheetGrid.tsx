@@ -61,7 +61,7 @@ function RowSelection({ label, number, checked, onCheckedChange }: {
   return <label className="sheet-row-select" htmlFor={id}>
     <Checkbox id={id} nativeButton render={<button type="button" />}
       aria-label={label} checked={checked} onCheckedChange={onCheckedChange}
-      className="size-3.5 after:inset-0" />
+      className="size-3.5 after:inset-0 data-unchecked:border-muted-foreground" />
     {number !== undefined && <span className="sheet-row-index" aria-hidden="true">{number}</span>}
   </label>;
 }
