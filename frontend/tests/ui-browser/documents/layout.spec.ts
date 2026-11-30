@@ -394,6 +394,7 @@ for (const activation of ["keyboard", "mouse"] as const) test(`notebook creation
     }) });
   }
   try {
+    await expect(opener).toBeEnabled();
     await opener.focus();
     await expect(opener).toBeFocused();
     await recordFocus("before-open");
@@ -422,6 +423,7 @@ test("empty notebook overview restores the actual creation opener through every 
   const openers = page.getByRole("button", { name: "新建笔记本", exact: true });
   await expect(openers).toHaveCount(2);
   for (const opener of await openers.all()) for (const dismissal of ["Escape", "取消", "关闭", "outside"]) {
+    await expect(opener).toBeEnabled();
     await opener.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "新建笔记本", exact: true });
@@ -438,6 +440,7 @@ test("notebook group creation restores its focused opener after Escape", async (
   await page.setViewportSize({ width: 735, height: 423 });
   await page.goto("/documents");
   const opener = page.getByRole("button", { name: "新建分组", exact: true });
+  await expect(opener).toBeEnabled();
   await opener.focus();
   await expect(opener).toBeFocused();
   const before = await opener.evaluate(element => ({ tag: document.activeElement?.tagName, openerFocused: document.activeElement === element }));
@@ -484,6 +487,7 @@ for (const { theme, width } of [{ theme: "light", width: 1280 }, { theme: "dark"
     await page.goto("/documents");
     await expect(page.getByRole("heading", { name: "我的文档", exact: true })).toBeVisible();
     const opener = page.getByRole("button", { name: "新建笔记本", exact: true });
+    await expect(opener).toBeEnabled();
     await opener.focus();
     evidence.overviewFocus = await expectVisibleKeyboardFocus(opener);
     await page.keyboard.press("Enter");

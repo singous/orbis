@@ -94,6 +94,7 @@ test("document header shows the real offline state and toggles the outline", asy
   const panel = page.locator(".editor-outline");
   const layout = page.locator(".editor-layout");
   const body = layout.locator(".ProseMirror");
+  await expect(body.getByRole("heading", { name: "协作与知识组织", exact: true })).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(outline).toBeHidden();
   await toggle.click();

@@ -10,7 +10,7 @@ import { installSiteManagementFixture, siteManagementSiteId } from "../fixtures/
 
 const RUNTIME_ASSET_TYPES = new Set(["script", "stylesheet", "font", "image"]);
 const production = process.env.ORBIS_UI_PRODUCTION === "1";
-const manifest: Record<string, { file: string }> | undefined = production
+const manifest: Record<string, { file: string; name?: string }> | undefined = production
   ? JSON.parse(readFileSync(new URL("../../../dist/.vite/manifest.json", import.meta.url), "utf8"))
   : undefined;
 
@@ -18,6 +18,7 @@ type RuntimeSurface = {
   name: string;
   path: string;
   entry: string;
+  sharedChunkName?: string;
   setup?: (page: Page, baseURL: string | undefined) => Promise<unknown>;
   verify: (page: Page, setupResult: unknown) => Promise<void>;
 };
@@ -39,7 +40,7 @@ const surfaces: RuntimeSurface[] = [
   { name: "account", path: "/settings/account", entry: "src/features/account/AccountSettingsPage.tsx", setup: installHomeFixture, verify: async page => {
     await expect(page.getByLabel("名称", { exact: true })).toHaveValue(user.display_name);
   } },
-  { name: "document", path: `/documents/${documentId}`, entry: "src/app/DocumentRoute.tsx", setup: async page => {
+  { name: "document", path: `/documents/${documentId}`, entry: "src/app/DocumentRoute.tsx", sharedChunkName: "DocumentRoute", setup: async page => {
     await installSession(page);
     return documentEditorHTTP(page);
   }, verify: async page => {
@@ -124,7 +125,7 @@ const surfaces: RuntimeSurface[] = [
   } },
 ];
 
-for (const { name: surface, path, entry, setup, verify } of surfaces) test(`${surface} loads runtime assets from its own origin`, async ({ page, baseURL }, testInfo) => {
+for (const { name: surface, path, entry, sharedChunkName, setup, verify } of surfaces) test(`${surface} loads runtime assets from its own origin`, async ({ page, baseURL }, testInfo) => {
   const requests: Array<{ type: string; url: string }> = [];
   const responses: Array<{ type: string; url: string; status: number }> = [];
   const failures: Array<{ url: string; error: string | undefined }> = [];
@@ -155,7 +156,13 @@ for (const { name: surface, path, entry, setup, verify } of surfaces) test(`${su
     };
   });
   const origin = new URL(path, baseURL).origin;
-  const entryAsset = manifest?.[entry]?.file;
+  let entryAsset = manifest?.[entry]?.file;
+  if (manifest && !entryAsset && sharedChunkName) {
+    // Rollup can emit the route as a named shared chunk in the production graph.
+    const matches = Object.values(manifest).filter(chunk => chunk.name === sharedChunkName);
+    expect(matches, `Expected one compiled chunk for ${entry}`).toHaveLength(1);
+    entryAsset = matches[0].file;
+  }
   const entryResponses = entryAsset ? responses.filter(response => new URL(response.url).pathname === `/${entryAsset}`) : [];
   const external = requests.filter(request => new URL(request.url).origin !== origin);
   const evidence = { mode: production ? "production" : "development", surface, path, origin, entry, entryAsset, entryResponses, requests, responses, external, failures, rendered };
