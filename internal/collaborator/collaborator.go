@@ -37,8 +37,9 @@ type Link struct {
 	Path       string `json:"path"`
 }
 type Permissions struct {
-	View   bool `json:"view"`
-	Manage bool `json:"manage"`
+	CanEdit bool `json:"can_edit"`
+	View    bool `json:"view"`
+	Manage  bool `json:"manage"`
 }
 
 type Management struct {

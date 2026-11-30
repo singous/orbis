@@ -82,6 +82,7 @@ test("opening retired drawing content removes only the old blocks and preserves 
   page.on("request", (request) => requests.push(request.url()));
   await openWithSession(page, session, "/documents/" + doc.id);
   await expect(page.locator(".ProseMirror")).toBeVisible();
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
   await expect
     .poll(async () => (await content()).blocks.map((block: any) => block.id))
     .toEqual([beforeID, afterID]);
@@ -100,6 +101,7 @@ test("opening retired drawing content removes only the old blocks and preserves 
   await tail.click();
   await page.keyboard.press("End");
   await page.keyboard.type("，继续编辑");
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
   await expect
     .poll(async () =>
       (await content()).blocks

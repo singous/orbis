@@ -61,6 +61,7 @@ class Server {
   version = 4;
   title = "产品计划";
   acknowledge = true;
+  grantEditor = false;
   rejectUpdates = false;
   loseTitleResponse = false;
   opening: Promise<void> = Promise.resolve();
@@ -96,7 +97,7 @@ beforeEach(() => {
   vi.stubGlobal("IDBKeyRange", IDBKeyRange);
   vi.stubGlobal("WebSocket", class extends Socket { constructor(_url: string) { super(server); } });
   requests = http((url, init) => {
-    if (url.pathname.endsWith(`/documents/${NOTE_ID}`)) return response({ ...nativeDocument, title: server.title, content_version: server.version, collaboration_available: true, collaboration_preview_available: server.previewAvailable });
+    if (url.pathname.endsWith(`/documents/${NOTE_ID}`)) return response({ ...nativeDocument, ...(server.grantEditor ? { collaborator_access: { view: false, manage: false, can_edit: true } } : {}), title: server.title, content_version: server.version, collaboration_available: true, collaboration_preview_available: server.previewAvailable });
     if (url.pathname.endsWith("/children") && server.previewAvailable) {
       return response({ version: server.version, items: [{
         id: blockId, parent_id: null, position: 0, block_revision: server.version, child_count: 0,
@@ -135,6 +136,12 @@ afterEach(async () => {
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/documents/${NOTE_ID}`]}><Routes><Route path="/documents/:noteId" element={<DocumentRoute />} /></Routes></MemoryRouter><Toaster /></QueryClientProvider>), client };
+}
+
+async function submit(container: HTMLElement) {
+  const button = within(container).getByRole("button", { name: "提交更改" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
 }
 
 it("starts local draft checks while the snapshot is pending and waits before allowing edits", async () => {
@@ -177,8 +184,7 @@ it("uses the CRDT body without native JSON paging and shows saved only after dur
   expect(requests.filter(request => request.path.endsWith("/collaboration")).map(request => request.method)).toEqual(["POST"]);
   fireEvent.click(edit);
   expect(server.updates).toHaveLength(0);
-  await waitFor(() => expect(within(view.container).getByRole("button", { name: "提交更改" })).toBeEnabled());
-  fireEvent.click(within(view.container).getByRole("button", { name: "提交更改" }));
+  await submit(view.container);
   await waitFor(() => expect(server.updates).toHaveLength(1));
   expect(within(view.container).queryByText("已保存")).not.toBeInTheDocument();
   expect(requests.some(request => request.method === "POST" && request.path.endsWith("/operations"))).toBe(false);
@@ -205,7 +211,7 @@ it("commits title and body together without a separate metadata write", async ()
   fireEvent.change(within(view.container).getByRole("textbox", { name: "文档标题" }), { target: { value: "协作标题" } });
   await act(async () => { await preparePendingNavigation(); });
   expect(server.title).toBe("产品计划");
-  fireEvent.click(within(view.container).getByRole("button", { name: "提交更改" }));
+  await submit(view.container);
   await waitFor(() => expect(server.title).toBe("协作标题"));
   expect(server.updates).toHaveLength(1);
   expect(server.version).toBe(5);
@@ -280,7 +286,7 @@ it.each([false, true])("preserves a local title when another author commits firs
     if (broadcast) for (const socket of server.sockets) socket.message({ type: "state", data: server.state() });
   });
   expect(input).toHaveValue("本机待提交标题");
-  fireEvent.click(within(view.container).getByRole("button", { name: "提交更改" }));
+  await submit(view.container);
   await within(view.container).findByText("本机草稿需要恢复");
   expect(input).toHaveValue("本机待提交标题");
   expect(server.title).toBe("其他作者的标题");
@@ -312,7 +318,7 @@ it("keeps rejected binary work exportable while opening a fresh editable server 
   const view = open();
   await within(view.container).findByRole("button", { name: "模拟协作编辑" });
   fireEvent.click(within(view.container).getByRole("button", { name: "模拟协作编辑" }));
-  fireEvent.click(within(view.container).getByRole("button", { name: "提交更改" }));
+  await submit(view.container);
   fireEvent.click(await screen.findByRole("button", { name: "本机修改" }));
   const load = await screen.findByRole("button", { name: "保留本机草稿并载入服务端" });
   expect(within(view.container).getByLabelText("正文")).toHaveTextContent("local 当前正文");
@@ -333,8 +339,17 @@ it("keeps rejected binary work exportable while opening a fresh editable server 
   expect(recovered).toContain("local 当前正文");
   fireEvent.click(screen.getByRole("button", { name: /^关闭$/ }));
   fireEvent.click(within(view.container).getByRole("button", { name: "模拟协作编辑" }));
-  fireEvent.click(within(view.container).getByRole("button", { name: "提交更改" }));
+  await submit(view.container);
   await waitFor(() => expect(server.version).toBe(5));
   fireEvent.click(await screen.findByRole("button", { name: "本机修改" }));
   expect(screen.getByRole("button", { name: /下载草稿 Markdown/ })).toBeInTheDocument();
+});
+
+it("honors a document editing grant from the regular workspace route without enabling workspace management", async () => {
+  server.grantEditor = true;
+  act(() => authStore.setState({ workspace: { ...session.workspace, role: "viewer" } }));
+  const view = open();
+  expect(await within(view.container).findByRole("button", { name: "模拟协作编辑" })).toBeEnabled();
+  expect(within(view.container).queryByRole("button", { name: "分享", exact: true })).not.toBeInTheDocument();
+  expect(within(view.container).queryByRole("button", { name: "更多文档操作" })).not.toBeInTheDocument();
 });

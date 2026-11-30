@@ -27,9 +27,11 @@ func New(db *gorm.DB, c clock.Clock) *Repository { return &Repository{db: db, cl
 func permissions(tx *gorm.DB, scope collaborator.Scope) (collaborator.Permissions, error) {
 	var result collaborator.Permissions
 	err := tx.Raw(`SELECT (author_id=@actor OR COALESCE(m.role IN ('owner','admin'),false)) IS TRUE AS view,
-    (m.role IN ('owner','admin') OR (m.role='editor' AND author_id=@actor)) IS TRUE AS manage
+    (m.role IN ('owner','admin') OR (m.role='editor' AND author_id=@actor)) IS TRUE AS manage,
+    (m.role IN ('owner','admin','editor') OR grant_row.role='editor') IS TRUE AS can_edit
     FROM document_revisions r JOIN documents d ON d.id=r.document_id AND d.workspace_id=@workspace
     LEFT JOIN workspace_members m ON m.workspace_id=d.workspace_id AND m.user_id=@actor
+    LEFT JOIN document_collaborators grant_row ON grant_row.document_id=d.id AND grant_row.user_id=@actor
     WHERE r.document_id=@document AND r.version=1`, sql.Named("actor", scope.ActorID), sql.Named("workspace", scope.WorkspaceID), sql.Named("document", scope.DocumentID)).Scan(&result).Error
 	return result, err
 }

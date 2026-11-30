@@ -45665,6 +45665,10 @@
               },
               "manage": {
                 "type": "boolean"
+              },
+              "can_edit": {
+                "type": "boolean",
+                "description": "按工作区角色和当前文档授权合并计算的正文编辑能力。"
               }
             },
             "required": [

@@ -64,7 +64,7 @@ export function DocumentRoute() {
   const note = useNote(noteId);
   const invited = useContext(DocumentAccessContext);
   const workspace = useStore(authStore, state => state.workspace);
-  const canEdit = invited ? invited.role !== "viewer" : canMutateWorkspaceContent(workspace);
+  const canEdit = note.data?.collaborator_access?.can_edit ?? (invited ? invited.role !== "viewer" : canMutateWorkspaceContent(workspace));
   if (isUnavailableResourceError(note.error)) return <Navigate to={invited ? "/collaborating-documents" : "/documents"} replace state={unavailableDocumentState} />;
   if (note.isPending) return <DocumentLoading noteId={noteId} canEdit={canEdit} />;
   if (note.data?.board_id) {

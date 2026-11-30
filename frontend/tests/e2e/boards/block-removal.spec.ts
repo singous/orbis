@@ -44,6 +44,7 @@ for (const mode of ["menu", "range", "group"] as const) test(`pending board edit
   await expect(page.getByRole('button', { name: '重试保存', exact: true })).toBeVisible();
   await remove();
   await page.getByRole('button', { name: '放弃并继续', exact: true }).click();
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
   if (mode === "group") {
     await expect(page.locator('.embed-board')).toHaveCount(1);
     await expect(page.locator('.board-save-state')).toHaveCount(0);

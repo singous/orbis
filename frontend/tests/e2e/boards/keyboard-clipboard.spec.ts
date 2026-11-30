@@ -43,6 +43,7 @@ test("native board selections copy and cut through browser keyboard shortcuts", 
   expect(copied.blocks).toMatchObject([{ id: first, type: "board", props: binding }]);
   expect((await responseData(await request.get(path, { headers }))).blocks.filter((block: any) => block.type === "board")).toHaveLength(2);
   await page.keyboard.press("ControlOrMeta+X");
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
   await expect.poll(async () => (await responseData(await request.get(path, { headers }))).blocks.filter((block: any) => block.type === "board").map((block: any) => block.id)).toEqual([second]);
   await page.reload();
   await expect(page.locator(`.ProseMirror [data-orbis-block-id="${second}"]`)).toBeVisible();
