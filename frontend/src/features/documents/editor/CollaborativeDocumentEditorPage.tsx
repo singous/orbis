@@ -496,7 +496,10 @@ export default function CollaborativeDocumentEditorPage() {
   }), [noteId, auth, readOnly, canEdit, draftKey, tableWriters, copies]);
   const copyPort = useMemo<DocumentCopyPort>(() => ({
     origin: () => { const current = providerRef.current; return workspaceId && current ? { workspace_id: workspaceId, document_id: noteId, document_version: current.getSnapshot().contentVersion } : null; },
-    prepare: async () => { await providerRef.current?.saveDraft(); },
+    prepare: async () => {
+      await providerRef.current?.saveDraft();
+      for (const writer of tableWriters.values()) if (writer.hasPending()) await writer.flush();
+    },
     stage: values => {
       const current = providerRef.current;
       if (!current || !editability.current || current.getSnapshot().readOnly) throw new Error("当前无法复制表格。");
@@ -506,7 +509,7 @@ export default function CollaborativeDocumentEditorPage() {
       return () => { rollback(); values.forEach((value, index) => { const before = previous[index]; if (before) copies.set(value.block_id, before); else copies.delete(value.block_id); }); };
     },
     commit: async () => { await providerRef.current?.saveDraft(); },
-  }), [workspaceId, noteId, copies]);
+  }), [workspaceId, noteId, copies, tableWriters]);
 
   if (fallback) return <LegacyDocumentEditorPage />;
   const saved = state.isSaved && titleStatus === "saved";

@@ -748,8 +748,10 @@ export function LegacyDocumentEditorPage() {
     prepare:async()=>{
       const coordinator=coordinatorRef.current;
       if(!coordinator||hydratedNoteRef.current!==draftKey)throw new Error("文档尚未载入，请稍后重试。");
-      if(coordinator.manualCommit) await checkpoints.controller.flush();
-      else if(canEdit)await flushCurrentDraft(coordinator);
+      if(coordinator.manualCommit) {
+        await checkpoints.controller.flush();
+        for (const writer of tableWriters.values()) if (writer.hasPending()) await writer.flush();
+      } else if(canEdit)await flushCurrentDraft(coordinator);
       else if(coordinator.hasUnsavedChanges)throw new Error("只读文档仍有未同步草稿，请先处理后再复制。");
     },
     stage:copies=>{
