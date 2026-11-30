@@ -27,9 +27,9 @@ export const CancelFocus: StoryObj<typeof meta> = {
     await userEvent.click(opener);
     const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", { name: "删除这篇文档" });
     await expect(dialog).toHaveAccessibleDescription("团队成员将无法继续访问。");
-    await expect(within(dialog).getByRole("button", { name: "取消" })).toHaveFocus();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "取消" })).toHaveFocus());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(dialog).not.toBeVisible());
-    await expect(opener).toHaveFocus();
+    await waitFor(() => expect(opener).toHaveFocus());
   },
 };
