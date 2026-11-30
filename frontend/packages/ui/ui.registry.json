@@ -142,8 +142,8 @@
       "sourceChecksum": "sha256:2f55867faecee2d3616cfd8c6a80b538909a21e62fdfa2788b1ead56093e5395",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1793597672507,
-      "modifications": "Native base-nova API and styles retained; CLI Lucide icons, local imports and scoped portal HTML props. A per-instance React ID context supplies default role=tooltip and trigger description linkage missing in the installed Base UI implementation; explicit native props can override these defaults."
+      "updatedAt": 1796048131347,
+      "modifications": "Native base-nova API and styles retained; CLI Lucide icons, local imports and scoped portal HTML props. A per-instance React ID context supplies default role=tooltip and trigger description linkage missing in the installed Base UI implementation; explicit native props can override these defaults. The portal accepts a native container and positioning method so toolbars can place descriptions inside their landmark."
     },
     "radio-group": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/radio-group.json",

@@ -30,22 +30,25 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
 
 function TooltipContent({
   className,
+  container,
+  positionMethod,
   side = "top",
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
   children,
   ...props
-}: TooltipPrimitive.Popup.Props &
+}: TooltipPrimitive.Popup.Props & Pick<TooltipPrimitive.Portal.Props, "container"> &
   Pick<
     TooltipPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
+    "align" | "alignOffset" | "side" | "sideOffset" | "positionMethod"
   >) {
   const scope = useOverlayScope()
   const id = useContext(TooltipIdContext)
   return (
-    <TooltipPrimitive.Portal {...scope}>
+    <TooltipPrimitive.Portal {...scope} container={container}>
       <TooltipPrimitive.Positioner
+        positionMethod={positionMethod}
         align={align}
         alignOffset={alignOffset}
         side={side}
