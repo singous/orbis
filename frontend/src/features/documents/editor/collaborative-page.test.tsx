@@ -350,6 +350,6 @@ it("honors a document editing grant from the regular workspace route without ena
   act(() => authStore.setState({ workspace: { ...session.workspace, role: "viewer" } }));
   const view = open();
   expect(await within(view.container).findByRole("button", { name: "模拟协作编辑" })).toBeEnabled();
-  expect(within(view.container).queryByRole("button", { name: "分享", exact: true })).not.toBeInTheDocument();
+  expect(within(view.container).queryByRole("button", { name: "分享" })).not.toBeInTheDocument();
   expect(within(view.container).queryByRole("button", { name: "更多文档操作" })).not.toBeInTheDocument();
 });

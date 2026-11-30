@@ -364,6 +364,7 @@ test("document table blocks are created and edited in place without rewriting do
   );
   const docPath = workspacePath(session, `/documents/${doc.id}`);
   await openWithSession(page, session, `/documents/${doc.id}`);
+  await expect(page.locator(".ProseMirror[contenteditable=true]")).toBeVisible();
   await page.getByRole("button", { name: "插入内容", exact: true, disabled: false }).click();
   await page.getByRole("option", { name: "数据表", exact: true }).click();
   const embedded = page.locator(".sheet-embed-editor");
@@ -395,6 +396,8 @@ test("document table blocks are created and edited in place without rewriting do
   expect(list.items).toHaveLength(1);
   const table = list.items[0];
   expect(table.document_id).toBe(doc.id);
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
+  await expect(page.locator(".document-save-state")).toHaveText("已保存");
   await expect
     .poll(async () =>
       JSON.stringify(
