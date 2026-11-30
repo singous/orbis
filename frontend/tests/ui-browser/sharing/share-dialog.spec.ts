@@ -23,6 +23,7 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test.des
     await mountDocumentSurface(page, "sharing");
     await page.getByRole("button", { name: "分享", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "分享在线文档" });
+    await dialog.getByRole("button", { name: "公开分享", exact: true }).click();
     await expect(dialog.getByRole("button", { name: "复制链接（已有分享）" })).toBeVisible();
     expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(width);
     await expect(dialog).toHaveCSS("opacity", "1");
@@ -65,7 +66,7 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test.des
     await captureDialogEvidence(page, "sharing-created", theme, width);
     expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
     expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    const firstAction = dialog.getByRole("textbox", { name: "公开链接", exact: true });
+    const firstAction = dialog.getByRole("button", { name: "添加协作者", exact: true });
     const lastAction = dialog.getByRole("button").last();
     await lastAction.focus();
     await page.keyboard.press("Tab");
@@ -90,6 +91,7 @@ for (const theme of ["light", "dark"]) test(`short viewport keeps the long share
   const trigger = page.getByRole("button", { name: "分享", exact: true });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "分享在线文档" });
+  await dialog.getByRole("button", { name: "公开分享", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "复制链接（已有分享）" })).toHaveCount(20);
   await expect(dialog).toHaveCSS("opacity", "1");
   const box = (await dialog.boundingBox())!;

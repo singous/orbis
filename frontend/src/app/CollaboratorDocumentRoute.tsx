@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { DocumentAccessContext, useAuthRequest } from "../shared/auth/use-auth-request";
 import { getCollaboratorAccess } from "../features/sharing/collaborators-api";
-import { DocumentRoute } from "./DocumentRoute";
+import { lazy } from "react";
+
+const DocumentRoute = lazy(() => import("./DocumentRoute").then(module => ({ default: module.DocumentRoute })));
 
 export function CollaboratorDocumentRoute() {
   const { noteId = "" } = useParams();
