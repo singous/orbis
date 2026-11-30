@@ -9,7 +9,7 @@ test("board creation entries stay hidden while table embeds remain available", a
   const doc = await createDocument(request, session, collection.id, "组件编辑");
   await openWithSession(page, session, `/documents/${doc.id}`);
   const insert = async (name: string) => {
-    await page.getByRole("button", { name: "插入内容", exact: true }).click();
+    await page.getByRole("button", { name: "插入内容", exact: true, disabled: false }).click();
     await page.getByRole("option", { name, exact: true }).click();
   };
   await page.getByRole("button", { name: "创建内容", exact: true }).click();
@@ -17,7 +17,7 @@ test("board creation entries stay hidden while table embeds remain available", a
   await expect(page.getByRole("menuitem", { name: "数据表", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "画板", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "插入内容", exact: true }).click();
+  await page.getByRole("button", { name: "插入内容", exact: true, disabled: false }).click();
   await expect(page.getByRole("option", { name: "段落", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "画板", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");

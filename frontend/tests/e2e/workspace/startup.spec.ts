@@ -36,15 +36,23 @@ test("cold startup reserves workspace geometry and later routes preserve the mou
   await navigation.evaluate(node => node.setAttribute("data-instance", "retained"));
   let releasePage!: () => void;
   const destination = new Promise<void>(resolve => { releasePage = resolve; });
-  await page.route(/\/assets\/DocumentOverviewPage-[^/]+\.js$/, async route => { await destination; await route.continue(); });
+  let pageRequested = false;
+  await page.route(/\/assets\/DocumentOverviewPage-[^/]+\.js$/, async route => {
+    pageRequested = true;
+    await destination;
+    await route.continue();
+  });
   try {
     await page.getByRole("link", { name: "在线文档", exact: true }).click();
-    await expect(page.getByRole("status", { name: "正在打开在线文档…" })).toBeVisible();
+    await expect.poll(() => pageRequested).toBe(true);
+    const shelf = page.getByRole("status", { name: "正在加载笔记本…", exact: true });
+    await expect(shelf).toBeVisible();
+    await expect(shelf.locator("[data-boneyard-bone]").first()).toBeVisible();
     await expect(navigation).toHaveAttribute("data-instance", "retained");
     await expect(page.getByRole("navigation", { name: "文档导航" })).toBeVisible();
     await expect(page.locator(".loading-layout--editor")).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("route-loading.png"), animations: "disabled" });
   } finally { releasePage(); }
-  await expect(page.getByRole("status", { name: "正在打开在线文档…" })).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "正在加载笔记本…", exact: true })).toHaveCount(0);
   await expect(navigation).toHaveAttribute("data-instance", "retained");
 });
