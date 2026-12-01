@@ -6,9 +6,9 @@ const meta = { title: "Brand/ToggleGroup", component: ToggleGroup } satisfies Me
 export default meta;
 
 export const VerticalSelection: StoryObj<typeof meta> = {
-  render: () => <ToggleGroup aria-label="展示方式" defaultValue={["list"]} orientation="vertical">
+  render: () => <ToggleGroup aria-label="展示方式" defaultValue={["list"]} orientation="vertical" size="sm" variant="outline">
     <ToggleGroupItem value="list">列表</ToggleGroupItem>
-    <ToggleGroupItem value="cards">卡片</ToggleGroupItem>
+    <ToggleGroupItem value="cards" size="lg" className={state => state.pressed ? "font-semibold" : undefined}>卡片</ToggleGroupItem>
   </ToggleGroup>,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -17,8 +17,11 @@ export const VerticalSelection: StoryObj<typeof meta> = {
     list.focus();
     await userEvent.keyboard("{ArrowDown}");
     await expect(cards).toHaveFocus();
+    await expect(cards).toHaveAttribute("data-size", "sm");
+    await expect(cards).toHaveAttribute("data-variant", "outline");
     await userEvent.keyboard(" ");
     await expect(cards).toHaveAttribute("aria-pressed", "true");
+    await expect(cards).toHaveClass("font-semibold");
     await expect(list).toHaveAttribute("aria-pressed", "false");
   },
 };
