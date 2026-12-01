@@ -81,7 +81,7 @@ export function BoardHistoryTools({ embedded, hidden, onUndo, onRedo, onHistory 
     <Toolbar className={cn(boardFloatingToolbarClassName, "board-history-controls left-3", embedded ? "bottom-[38px]" : "top-3", hidden && "hidden")} aria-label="画板历史操作">
       <ToolbarButton focusableWhenDisabled={false} disabled={!onUndo} render={<Button aria-label="撤销画板操作" onClick={onUndo} variant="ghost" size="icon"><Undo2 size={17} /></Button>} />
       <ToolbarButton focusableWhenDisabled={false} disabled={!onRedo} render={<Button aria-label="重做画板操作" onClick={onRedo} variant="ghost" size="icon"><Redo2 size={17} /></Button>} />
-      {releaseFeatures.documentCollaboration ? <ToolbarButton focusableWhenDisabled={false} disabled={!onHistory} render={<Button aria-label="查看画板历史" onClick={onHistory} variant="ghost" size="icon"><History size={16} /></Button>} /> : null}
+      {releaseFeatures.boardAndSheetCollaboration ? <ToolbarButton focusableWhenDisabled={false} disabled={!onHistory} render={<Button aria-label="查看画板历史" onClick={onHistory} variant="ghost" size="icon"><History size={16} /></Button>} /> : null}
     </Toolbar>
   );
 }

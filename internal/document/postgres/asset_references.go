@@ -25,6 +25,11 @@ func ReferencesAsset(ctx context.Context, tx *gorm.DB, did string, version int64
 
 // ReferencedAssetIDs checks a batch through the same renderer paths without N repeated body scans.
 func ReferencedAssetIDs(ctx context.Context, tx *gorm.DB, did string, version int64, ids []string) (map[string]bool, error) {
+	return referencedAssetIDsInRange(ctx, tx, did, version, version, ids)
+}
+
+// A retained block interval intersects at least one committed version in [first, last].
+func referencedAssetIDsInRange(ctx context.Context, tx *gorm.DB, did string, first, last int64, ids []string) (map[string]bool, error) {
 	result := map[string]bool{}
 	if len(ids) == 0 {
 		return result, nil
@@ -39,14 +44,14 @@ func ReferencedAssetIDs(ctx context.Context, tx *gorm.DB, did string, version in
 	}
 	var rows []struct{ ID string }
 	err = tx.WithContext(ctx).Raw(`WITH bodies AS (
-      SELECT payload FROM document_block_contents WHERE document_id=@document AND valid_from<=@version AND (valid_to IS NULL OR valid_to>@version)
+      SELECT payload FROM document_block_contents WHERE document_id=@document AND valid_from<=@last AND (valid_to IS NULL OR valid_to>@first)
     ), refs AS (
       SELECT payload->'props'->'source'->>'asset_id' AS id FROM bodies
        WHERE payload->>'type' IN ('image','audio','video','file','drawing') AND payload->'props'->'source'->>'type'='asset'
       UNION ALL SELECT substr(h.value,7) FROM bodies CROSS JOIN LATERAL jsonb_array_elements_text(jsonb_path_query_array(payload,'$.content[*].href')) h(value) WHERE starts_with(h.value,'asset:')
       UNION ALL SELECT substr(payload->'props'->>'href',7) FROM bodies WHERE payload->>'type'='card' AND starts_with(payload->'props'->>'href','asset:')
       UNION ALL SELECT substr(h.value,7) FROM bodies CROSS JOIN LATERAL jsonb_array_elements_text(jsonb_path_query_array(payload,'$.table.rows[*][*].content[*].href')) h(value) WHERE payload->>'type'='table' AND starts_with(h.value,'asset:')
-    ) SELECT DISTINCT id FROM refs WHERE jsonb_exists(CAST(@targets AS JSONB),id)`, sql.Named("document", did), sql.Named("version", version), sql.Named("targets", string(encoded))).Scan(&rows).Error
+    ) SELECT DISTINCT id FROM refs WHERE jsonb_exists(CAST(@targets AS JSONB),id)`, sql.Named("document", did), sql.Named("first", first), sql.Named("last", last), sql.Named("targets", string(encoded))).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}

@@ -73,3 +73,19 @@ it("restores the selected version through its UUID and reports persistence failu
   expect(request?.path).toContain(`/versions/${REVISION_ID}/restore`);
   expect(request?.body).toMatchObject({ expected_revision: 42, operation_id: expect.any(String) });
 });
+
+it("opens the commits between named versions and expands one author's changes", async () => {
+  http(url => {
+    if (url.pathname.endsWith("/versions")) return response(cursorPage([version]));
+    if (url.pathname.endsWith("/content")) return response({ version, dependencies: [], content: nativeSnapshot(37, "Fixed body") });
+    if (url.pathname.endsWith("/revisions")) return response({ items: [{ ...nativeSnapshot(37, "Fixed body").revision, author_name: "协作者" }], total: 1, after_revision: 36, through_revision: 37, next_before: null });
+    if (url.pathname.endsWith("/compare")) return response({ before_title: "产品计划", after_title: "产品计划", items: [{ block_id: NOTE_ID, change: "modified", content_changed: true, position_changed: false, before_text: "修改前的段落", after_text: "修改后的段落" }], next_after: null });
+    return response({ items: [], pagination: { page: 1, page_size: 20, total: 0, total_pages: 0, has_next: false, has_previous: false } });
+  });
+  const user = userEvent.setup(); show({ canManage: false }); await history(user);
+  await user.click(await screen.findByRole("button", { name: "查看版本 评审稿" }));
+  await user.click(await screen.findByRole("button", { name: "查看修改记录" }));
+  await user.click(await screen.findByRole("button", { name: /协作者.*修订 37/ }));
+  expect(await screen.findByText("修改前的段落")).toBeVisible();
+  expect(await screen.findByText("修改后的段落")).toBeVisible();
+});

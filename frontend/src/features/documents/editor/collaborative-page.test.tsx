@@ -61,6 +61,7 @@ class Server {
   version = 4;
   title = "产品计划";
   acknowledge = true;
+  grantEditor = false;
   rejectUpdates = false;
   loseTitleResponse = false;
   opening: Promise<void> = Promise.resolve();
@@ -74,9 +75,12 @@ class Server {
   }
   state(): CollaborationState { return { document_id: NOTE_ID, epoch, protocol_version: 1, content_version: this.version, state: encodeCollaborationUpdate(Y.encodeStateAsUpdate(this.doc)), updated_at_ms: 1 }; }
   receive(socket: Socket, value: Wire) {
-    if (value.type === "authenticate") { queueMicrotask(() => socket.message({ type: "state", data: this.state() })); return; }
+    if (value.type === "authenticate") { queueMicrotask(() => { socket.message({ type: "state", data: this.state() }); socket.message({ type: "ready", protocol_version: 1, private_commits: true }); }); return; }
     if (value.type !== "update") return;
     if (this.rejectUpdates) { queueMicrotask(() => socket.message({ type: "error", status: 409, code: "COLLABORATION_TARGET_REMOVED", message: "目标已被并发移动或删除" })); return; }
+    const title = value.title_change as { base: string; title: string } | undefined;
+    if (title && title.base !== this.title && title.title !== this.title) { queueMicrotask(() => socket.message({ type: "error", status: 409, code: "DOCUMENT_TITLE_CONFLICT", message: "标题已被其他作者修改，本机草稿仍保留" })); return; }
+    if (title) this.title = title.title;
     Y.applyUpdate(this.doc, decodeCollaborationUpdate(String(value.update)));
     this.version += 1;
     this.updates.push({ socket, message: value, version: this.version });
@@ -93,7 +97,7 @@ beforeEach(() => {
   vi.stubGlobal("IDBKeyRange", IDBKeyRange);
   vi.stubGlobal("WebSocket", class extends Socket { constructor(_url: string) { super(server); } });
   requests = http((url, init) => {
-    if (url.pathname.endsWith(`/documents/${NOTE_ID}`)) return response({ ...nativeDocument, title: server.title, content_version: server.version, collaboration_available: true, collaboration_preview_available: server.previewAvailable });
+    if (url.pathname.endsWith(`/documents/${NOTE_ID}`)) return response({ ...nativeDocument, ...(server.grantEditor ? { collaborator_access: { view: false, manage: false, can_edit: true } } : {}), title: server.title, content_version: server.version, collaboration_available: true, collaboration_preview_available: server.previewAvailable });
     if (url.pathname.endsWith("/children") && server.previewAvailable) {
       return response({ version: server.version, items: [{
         id: blockId, parent_id: null, position: 0, block_revision: server.version, child_count: 0,
@@ -127,24 +131,28 @@ afterEach(async () => {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
   server.doc.destroy();
   act(() => authStore.getState().clearSession());
-  localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals();
+  localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/documents/${NOTE_ID}`]}><Routes><Route path="/documents/:noteId" element={<DocumentRoute />} /></Routes></MemoryRouter><Toaster /></QueryClientProvider>), client };
 }
 
+async function submit(container: HTMLElement) {
+  const button = within(container).getByRole("button", { name: "提交更改" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+
 it("starts local draft checks while the snapshot is pending and waits before allowing edits", async () => {
   let release!: () => void;
   server.opening = new Promise<void>(resolve => { release = resolve; });
-  const laneWrites = vi.spyOn(Storage.prototype, "setItem");
+  const draftReads = vi.spyOn(indexedDB, "open");
   const view = open();
   try {
     await waitFor(() => {
       expect(requests.some(request => request.path.endsWith("/collaboration"))).toBe(true);
-      const keys = laneWrites.mock.calls.map(([key]) => key).filter(key => key.startsWith("orbis.draft-lane:"));
-      expect(keys).toHaveLength(2);
-      expect(keys.some(key => key.endsWith(":collaboration-metadata"))).toBe(true);
+      expect(draftReads.mock.calls.length).toBeGreaterThan(0);
     });
     expect(within(view.container).queryByRole("button", { name: "模拟协作编辑" })).not.toBeInTheDocument();
   } finally {
@@ -175,6 +183,8 @@ it("uses the CRDT body without native JSON paging and shows saved only after dur
   expect(requests.some(request => request.path.includes("/children"))).toBe(false);
   expect(requests.filter(request => request.path.endsWith("/collaboration")).map(request => request.method)).toEqual(["POST"]);
   fireEvent.click(edit);
+  expect(server.updates).toHaveLength(0);
+  await submit(view.container);
   await waitFor(() => expect(server.updates).toHaveLength(1));
   expect(within(view.container).queryByText("已保存")).not.toBeInTheDocument();
   expect(requests.some(request => request.method === "POST" && request.path.endsWith("/operations"))).toBe(false);
@@ -182,31 +192,31 @@ it("uses the CRDT body without native JSON paging and shows saved only after dur
   expect(await within(view.container).findByText("已保存")).toBeInTheDocument();
 });
 
-it("synchronizes two mounted pages and flushes pending content before navigation", async () => {
+it("keeps drafts private through navigation and shares them only on explicit commit", async () => {
   const first = open(), second = open();
   const edit = await within(first.container).findByRole("button", { name: "模拟协作编辑" });
   await within(second.container).findByRole("button", { name: "模拟协作编辑" });
-  server.acknowledge = false;
   fireEvent.click(edit);
-  let complete = false;
-  const pending = preparePendingNavigation().then(() => { complete = true; });
-  await waitFor(() => expect(server.updates.length).toBeGreaterThan(0));
-  expect(complete).toBe(false);
+  await act(async () => { await preparePendingNavigation(); });
+  expect(server.updates).toHaveLength(0);
+  expect(within(second.container).getByLabelText("正文")).not.toHaveTextContent("local");
+  fireEvent.click(within(first.container).getByRole("button", { name: "提交更改" }));
   await waitFor(() => expect(within(second.container).getByLabelText("正文")).toHaveTextContent("local 当前正文"));
-  await act(async () => { server.ack(); await pending; });
-  expect(complete).toBe(true);
+  expect(server.updates).toHaveLength(1);
 });
 
-it("saves titles with the durable body version and never sends body commands", async () => {
+it("commits title and body together without a separate metadata write", async () => {
   const view = open();
-  await within(view.container).findByRole("button", { name: "模拟协作编辑" });
-  fireEvent.click(within(view.container).getByRole("button", { name: "模拟协作编辑" }));
+  fireEvent.click(await within(view.container).findByRole("button", { name: "模拟协作编辑" }));
   fireEvent.change(within(view.container).getByRole("textbox", { name: "文档标题" }), { target: { value: "协作标题" } });
-  await waitFor(() => expect(server.title).toBe("协作标题"), { timeout: 3000 });
-  const write = requests.find(request => request.path.endsWith("/operations"))!;
-  expect(write.body?.expected_version).toBe(5);
-  expect(write.body?.operations).toEqual([{ type: "update_metadata", title: "协作标题" }]);
-  expect(requests.some(request => request.path.endsWith("/content") || request.path.includes("/children"))).toBe(false);
+  await act(async () => { await preparePendingNavigation(); });
+  expect(server.title).toBe("产品计划");
+  await submit(view.container);
+  await waitFor(() => expect(server.title).toBe("协作标题"));
+  expect(server.updates).toHaveLength(1);
+  expect(server.version).toBe(5);
+  expect(server.updates[0].message.title_change).toEqual({ base: "产品计划", title: "协作标题" });
+  expect(requests.some(request => request.path.endsWith("/operations"))).toBe(false);
 });
 
 it("reads existing collaboration for viewers without activation or writes", async () => {
@@ -266,73 +276,21 @@ it("adopts a directory rename cached before its socket version and ignores older
   expect(input).toHaveValue("本机未保存标题");
 });
 
-it("keeps a conflicting local title until the user explicitly loads the server title", async () => {
-  const view = open();
-  await within(view.container).findByRole("button", { name: "模拟协作编辑" });
-  fireEvent.change(within(view.container).getByRole("textbox", { name: "文档标题" }), { target: { value: "本机待保存标题" } });
-  server.version += 1; server.title = "已提交的远端标题";
-  expect(await within(view.container).findByText("标题版本冲突", {}, { timeout: 3000 })).toBeInTheDocument();
-  expect(within(view.container).getByRole("textbox", { name: "文档标题" })).toHaveValue("本机待保存标题");
-  expect(await screen.findByText("标题已被其他作者修改，本机标题仍保留。请载入服务端标题后再编辑。", { selector: '[data-slot="toast-title"]' })).toBeVisible();
-  expect(screen.getAllByText(/./, { selector: '[data-slot="toast-title"]' })).toHaveLength(1);
-  expect(requests.filter(request => request.path.endsWith("/operations"))).toHaveLength(0);
-  fireEvent.click(await screen.findByRole("button", { name: "本机修改" }));
-  fireEvent.click(await screen.findByRole("button", { name: "载入服务端标题" }));
-  fireEvent.click(screen.getByRole("button", { name: "替换本地标题" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "载入服务端标题" })).not.toBeInTheDocument());
-  if (screen.queryByRole("dialog", { name: "本机修改" })) fireEvent.click(screen.getByRole("button", { name: /^关闭$/ }));
-  await waitFor(() => expect(within(view.container).getByRole("textbox", { name: "文档标题" })).toHaveValue("已提交的远端标题"));
-  expect(requests.filter(request => request.path.endsWith("/operations"))).toHaveLength(0);
-});
-
-it("does not overwrite a peer title when its socket version arrives before metadata refresh", async () => {
+it.each([false, true])("preserves a local title when another author commits first (broadcast: %s)", async broadcast => {
   const view = open();
   await within(view.container).findByRole("button", { name: "模拟协作编辑" });
   const input = within(view.container).getByRole("textbox", { name: "文档标题" });
-  fireEvent.change(input, { target: { value: "本机待保存标题" } });
+  fireEvent.change(input, { target: { value: "本机待提交标题" } });
   act(() => {
-    server.title = "另一位作者已保存"; server.version += 1;
-    for (const socket of server.sockets) socket.message({ type: "state", data: server.state() });
+    server.title = "其他作者的标题"; server.version++;
+    if (broadcast) for (const socket of server.sockets) socket.message({ type: "state", data: server.state() });
   });
-  expect(await within(view.container).findByText("标题版本冲突", {}, { timeout: 3000 })).toBeInTheDocument();
-  expect(input).toHaveValue("本机待保存标题");
-  expect(server.title).toBe("另一位作者已保存");
-  expect(requests.filter(request => request.path.endsWith("/operations"))).toHaveLength(0);
-  fireEvent.click(await screen.findByRole("button", { name: "本机修改" }));
-  fireEvent.click(await screen.findByRole("button", { name: "载入服务端标题" }));
-  fireEvent.click(screen.getByRole("button", { name: "替换本地标题" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "载入服务端标题" })).not.toBeInTheDocument());
-  if (screen.queryByRole("dialog", { name: "本机修改" })) fireEvent.click(screen.getByRole("button", { name: /^关闭$/ }));
-  await waitFor(() => expect(input).toHaveValue(server.title));
-});
-
-it.each([false, true])("replays an uncertain title receipt before checking a newer metadata baseline (later input: %s)", async laterInput => {
-  const view = open();
-  await within(view.container).findByRole("button", { name: "模拟协作编辑" });
-  server.loseTitleResponse = true;
-  fireEvent.change(within(view.container).getByRole("textbox", { name: "文档标题" }), { target: { value: "结果不确定的标题" } });
-  await screen.findByText("网络异常，请稍后重试", { selector: '[data-slot="toast-title"]' }, { timeout: 3000 });
-  if (laterInput) fireEvent.change(within(view.container).getByRole("textbox", { name: "文档标题" }), { target: { value: "更晚的本机输入" } });
-  act(() => {
-    server.title = "随后提交的标题"; server.version += 1;
-    view.client.setQueryData(["note", NOTE_ID], { ...nativeDocument, title: server.title, content_version: server.version, collaboration_available: true });
-    for (const socket of server.sockets) socket.message({ type: "state", data: server.state() });
-  });
-  expect(within(view.container).getByRole("textbox", { name: "文档标题" })).toHaveValue(laterInput ? "更晚的本机输入" : "结果不确定的标题");
-  fireEvent.click(await screen.findByRole("button", { name: "本机修改" }));
-  fireEvent.click(screen.getByRole("button", { name: "重试保存" }));
-  if (screen.queryByRole("dialog", { name: "本机修改" })) fireEvent.click(screen.getByRole("button", { name: /^关闭$/ }));
-  await waitFor(() => expect(requests.filter(request => request.path.endsWith("/operations"))).toHaveLength(2));
-  const attempts = requests.filter(request => request.path.endsWith("/operations"));
-  expect(attempts[1].body).toEqual(attempts[0].body);
-  expect(server.title).toBe("随后提交的标题");
-  if (laterInput) {
-    expect(await within(view.container).findByText("标题版本冲突")).toBeInTheDocument();
-    expect(within(view.container).getByRole("textbox", { name: "文档标题" })).toHaveValue("更晚的本机输入");
-  } else {
-    await waitFor(() => expect(within(view.container).getByRole("textbox", { name: "文档标题" })).toHaveValue(server.title));
-    expect(await within(view.container).findByText("已保存")).toBeInTheDocument();
-  }
+  expect(input).toHaveValue("本机待提交标题");
+  await submit(view.container);
+  await within(view.container).findByText("本机草稿需要恢复");
+  expect(input).toHaveValue("本机待提交标题");
+  expect(server.title).toBe("其他作者的标题");
+  expect(server.updates).toHaveLength(0);
 });
 
 it("offers old JSON drafts without automatic writes and replays their original operation ID", async () => {
@@ -360,6 +318,7 @@ it("keeps rejected binary work exportable while opening a fresh editable server 
   const view = open();
   await within(view.container).findByRole("button", { name: "模拟协作编辑" });
   fireEvent.click(within(view.container).getByRole("button", { name: "模拟协作编辑" }));
+  await submit(view.container);
   fireEvent.click(await screen.findByRole("button", { name: "本机修改" }));
   const load = await screen.findByRole("button", { name: "保留本机草稿并载入服务端" });
   expect(within(view.container).getByLabelText("正文")).toHaveTextContent("local 当前正文");
@@ -380,7 +339,17 @@ it("keeps rejected binary work exportable while opening a fresh editable server 
   expect(recovered).toContain("local 当前正文");
   fireEvent.click(screen.getByRole("button", { name: /^关闭$/ }));
   fireEvent.click(within(view.container).getByRole("button", { name: "模拟协作编辑" }));
+  await submit(view.container);
   await waitFor(() => expect(server.version).toBe(5));
   fireEvent.click(await screen.findByRole("button", { name: "本机修改" }));
   expect(screen.getByRole("button", { name: /下载草稿 Markdown/ })).toBeInTheDocument();
+});
+
+it("honors a document editing grant from the regular workspace route without enabling workspace management", async () => {
+  server.grantEditor = true;
+  act(() => authStore.setState({ workspace: { ...session.workspace, role: "viewer" } }));
+  const view = open();
+  expect(await within(view.container).findByRole("button", { name: "模拟协作编辑" })).toBeEnabled();
+  expect(within(view.container).queryByRole("button", { name: "分享" })).not.toBeInTheDocument();
+  expect(within(view.container).queryByRole("button", { name: "更多文档操作" })).not.toBeInTheDocument();
 });

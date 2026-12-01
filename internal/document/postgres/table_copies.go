@@ -15,6 +15,9 @@ import (
 )
 
 func copySourceMetadata(ctx context.Context, tx *gorm.DB, actor string, source document.TableCopySource) (table.Metadata, error) {
+	if workspace.DocumentAccess(ctx).ID != "" {
+		ctx = workspace.WithDocumentAccess(ctx, source.DocumentID, workspace.Read)
+	}
 	role, err := wsstore.New(tx).Role(ctx, source.WorkspaceID, actor)
 	if err != nil {
 		return table.Metadata{}, err

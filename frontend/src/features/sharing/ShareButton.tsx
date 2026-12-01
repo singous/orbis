@@ -1,7 +1,7 @@
 import { Spinner } from "@orbis/ui/spinner";
 import { showToast } from "../../shared/ui/Toast";
 import { withRequestFeedback, reportError } from "../../shared/api/request-feedback";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Share2 } from "@orbis/ui/icons";
 import { useAuthRequest } from "../../shared/auth/use-auth-request";
@@ -10,7 +10,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { createShare, listShares, revokeShare, type ShareTarget } from "./api";
 import { Input } from "@orbis/ui/input";
 
-export function ShareButton(target: ShareTarget) {
+const CollaboratorManagement = lazy(() => import("./CollaboratorManagement").then(module => ({ default: module.CollaboratorManagement })));
+
+type ShareOptions = ShareTarget & { collaborators?: boolean; publicSharing?: boolean };
+
+export function ShareButton(target: ShareOptions) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -32,8 +36,11 @@ export function ShareDialog({
   open = true,
   onClose,
   finalFocus,
+  collaborators = true, publicSharing = true,
   ...target
-}: ShareTarget & { open?: boolean; onClose: () => void; finalFocus?: RefObject<HTMLButtonElement | null> }) {
+}: ShareOptions & { open?: boolean; onClose: () => void; finalFocus?: RefObject<HTMLButtonElement | null> }) {
+  const [mode, setMode] = useState<"collaborators" | "public">(target.noteId && collaborators ? "collaborators" : "public");
+  useEffect(() => { setMode(target.noteId && collaborators ? "collaborators" : "public"); }, [target.noteId, collaborators]);
   const auth = useAuthRequest();
   const client = useQueryClient();
   const [created, setCreated] = useState<{ id: string; url: string } | null>(
@@ -51,7 +58,7 @@ export function ShareDialog({
     queryFn: () => listShares(target, auth),
     retry: false,
     staleTime: 0,
-    enabled: open,
+    enabled: open && mode === "public",
   });
   const create = useMutation({
     mutationFn: () => createShare(target, auth),
@@ -100,8 +107,10 @@ export function ShareDialog({
     >
       <DialogContent
         finalFocus={finalFocus}
-      ><DialogHeader><DialogTitle>{"分享在线文档"}</DialogTitle><DialogDescription>{`公开范围：${target.title}${target.noteId ? "及其全部下级文档" : "中的全部文档"}`}</DialogDescription></DialogHeader>
-        <div data-ui="share-management" className="contents">
+        className="max-h-[90dvh] overflow-y-auto"
+      ><DialogHeader><DialogTitle>{"分享在线文档"}</DialogTitle><DialogDescription>{mode === "collaborators" ? "邀请指定用户访问这份文档。" : `公开范围：${target.title}${target.noteId ? "及其全部下级文档" : "中的全部文档"}`}</DialogDescription></DialogHeader>
+        {target.noteId && collaborators && publicSharing ? <div className="flex gap-2"><Button variant={mode === "collaborators" ? "default" : "secondary"} onClick={() => setMode("collaborators")}>添加协作者</Button><Button variant={mode === "public" ? "default" : "secondary"} onClick={() => setMode("public")}>公开分享</Button></div> : null}
+        {mode === "collaborators" && target.noteId ? <Suspense fallback={<p role="status">正在读取协作者…</p>}><CollaboratorManagement key={target.noteId} noteId={target.noteId} /></Suspense> : <div data-ui="share-management" className="contents">
           <div className="my-4 grid gap-3 rounded-lg border bg-muted p-4 text-sm text-foreground">
             <strong>链接持有人无需登录即可阅读</strong>
             <p>
@@ -186,7 +195,7 @@ export function ShareDialog({
               </ul>
             )}
           </section>
-        </div>
+        </div>}
       </DialogContent>
     </Dialog>
   );

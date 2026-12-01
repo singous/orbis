@@ -61,12 +61,19 @@ type CollaborationState struct {
 	Updates         [][]byte `json:"updates,omitempty"`
 }
 
+type CollaborationTitleChange struct {
+	Base  string `json:"base"`
+	Title string `json:"title"`
+}
+
 type CollaborationUpdate struct {
-	OperationID string                `json:"operation_id"`
-	Epoch       string                `json:"epoch"`
-	Update      []byte                `json:"update"`
-	TableCopies []TableCopy           `json:"table_copies,omitempty"`
-	Targets     []CollaborationTarget `json:"targets,omitempty"`
+	Commit      bool                      `json:"commit,omitempty"`
+	TitleChange *CollaborationTitleChange `json:"title_change,omitempty"`
+	OperationID string                    `json:"operation_id"`
+	Epoch       string                    `json:"epoch"`
+	Update      []byte                    `json:"update"`
+	TableCopies []TableCopy               `json:"table_copies,omitempty"`
+	Targets     []CollaborationTarget     `json:"targets,omitempty"`
 }
 
 type CollaborationCommit struct {
@@ -182,6 +189,13 @@ func (s *Service) ApplyCollaboration(ctx context.Context, scope DirectoryScope, 
 			if err != nil || len(decoded) != 32 || strings.ToLower(target.ContentHash) != target.ContentHash {
 				return CollaborationResult{}, fault.Field("body.targets", "修改目标内容校验值无效")
 			}
+		}
+	}
+	if input.TitleChange != nil {
+		var err error
+		input.TitleChange.Title, err = title(input.TitleChange.Title, 240)
+		if err != nil {
+			return CollaborationResult{}, err
 		}
 	}
 	r, ok := s.repo.(CollaborationRepository)

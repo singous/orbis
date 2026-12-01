@@ -56,7 +56,7 @@ class FakeServer {
     this.messages.push(message);
     if (message.type === "authenticate") {
       if (this.requiredToken && message.token !== this.requiredToken) { queueMicrotask(() => socket.message({ type: "error", status: 401 })); return; }
-      if (!this.blackholeAuthentication) queueMicrotask(() => socket.message(this.readyOnly ? { type: "ready", protocol_version: 1 } : { type: "state", data: this.state() }));
+      if (!this.blackholeAuthentication) queueMicrotask(() => { socket.message(this.readyOnly ? { type: "ready", protocol_version: 1, private_commits: true } : { type: "state", data: this.state() }); if (message.observe_presence) socket.message({ type: "ready", protocol_version: 1, private_commits: true }); });
       return;
     }
     if (message.type !== "update") return;
@@ -669,4 +669,74 @@ it("atomically merges shared-browser state and outboxes without resurrecting ack
   await second.write(stored, [], []);
   expect((await first.read(scope))[0].pending.map(operation => operation.operation_id)).toEqual(["b"]);
   await first.close(); await second.close(); left.destroy(); right.destroy(); merged.destroy();
+});
+
+
+describe("private document commits", () => {
+  it("keeps idle edits private and combines them into one explicit commit", async () => {
+    const { provider, server } = await setup({ manualCommit: true, debounceMs: 1 });
+    provider.doc.getText("text").insert(6, " first");
+    await vi.waitFor(() => expect(provider.getSnapshot().draftSaved).toBe(true));
+    provider.doc.getText("text").insert(12, " second");
+    await provider.saveDraft();
+    expect(server.updates()).toHaveLength(0);
+    expect(server.doc.getText("text").toString()).toBe("server");
+    expect(provider.getSnapshot().isSaved).toBe(false);
+    await expect(provider.flush()).resolves.toBe(2);
+    expect(server.updates()).toHaveLength(1);
+    expect(server.updates()[0].commit).toBe(true);
+    expect(server.doc.getText("text").toString()).toBe("server first second");
+  });
+
+  it("restores an unsubmitted draft after reload without publishing it", async () => {
+    const first = await setup({ manualCommit: true });
+    first.provider.doc.getText("text").insert(6, " private");
+    await first.provider.saveDraft();
+    await first.provider.dispose();
+    const { provider } = await setup({ manualCommit: true }, first.server, first.factory);
+    expect(provider.doc.getText("text").toString()).toBe("server private");
+    expect(first.server.updates()).toHaveLength(0);
+    await provider.flush();
+    expect(first.server.updates()).toHaveLength(1);
+  });
+
+  it("keeps edits after an uncertain submission in a new private draft", async () => {
+    const { provider, server } = await setup({ manualCommit: true });
+    server.acknowledge = false;
+    provider.doc.getText("text").insert(6, " first");
+    const committing = provider.flush();
+    await vi.waitFor(() => expect(server.updates()).toHaveLength(1));
+    provider.doc.getText("text").insert(12, " second");
+    await provider.saveDraft();
+    const original = server.updates()[0];
+    server.sockets[0].message({ type: "ack", epoch, operation_id: original.operation_id, content_version: 2 });
+    await committing;
+    expect(server.updates()).toHaveLength(1);
+    expect(provider.getSnapshot().isSaved).toBe(false);
+    server.acknowledge = true;
+    await provider.flush();
+    expect(server.updates()).toHaveLength(2);
+    expect(server.updates()[1].operation_id).not.toBe(original.operation_id);
+  });
+
+  it("keeps a title draft private and sends it with the body commit", async () => {
+    const { provider, server } = await setup({ manualCommit: true });
+    provider.stageTitle("New title", "Old title");
+    provider.doc.getText("text").insert(6, " body");
+    await provider.saveDraft();
+    expect(server.updates()).toHaveLength(0);
+    await provider.flush();
+    expect(server.updates()).toHaveLength(1);
+    expect(server.updates()[0].title_change).toEqual({ base: "Old title", title: "New title" });
+  });
+
+  it("sends only a shared block anchor in presence, without private text", async () => {
+    const { provider, server } = await setup({ manualCommit: true });
+    provider.doc.getText("text").insert(6, " confidential draft");
+    provider.setEditingPosition(["new-private-block"]);
+    await vi.waitFor(() => expect(server.messages.some(message => message.type === "presence")).toBe(true));
+    const message = server.messages.find(message => message.type === "presence");
+    expect(message).toEqual({ type: "presence", presence: { block_id: null, editing: true } });
+    expect(server.updates()).toHaveLength(0);
+  });
 });

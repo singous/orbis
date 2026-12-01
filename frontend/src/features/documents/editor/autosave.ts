@@ -2,6 +2,7 @@ export type AutosaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 
 type AutosaveOptions<T> = {
   delayMs: number;
+  manualCommit?: boolean;
   /**
    * Minimum time between two saves. Bursts separated by short pauses coalesce
    * into one save — keeps full-document saves from scaling with keystroke
@@ -24,6 +25,7 @@ function isConflict(error: unknown): boolean {
 }
 
 export class AutosaveCoordinator<T> {
+  readonly manualCommit: boolean;
   readonly #delayMs: number;
   readonly #minIntervalMs: number;
   readonly #maxDelayMs: number | null;
@@ -45,6 +47,7 @@ export class AutosaveCoordinator<T> {
   #lastFlushAt = Number.NEGATIVE_INFINITY;
 
   constructor(options: AutosaveOptions<T>) {
+    this.manualCommit = options.manualCommit ?? false;
     this.#delayMs = options.delayMs;
     this.#minIntervalMs = options.minIntervalMs ?? 0;
     this.#maxDelayMs = options.maxDelayMs ?? null;
@@ -209,14 +212,14 @@ export class AutosaveCoordinator<T> {
   dispose(flush = false): void {
     this.#disposed=true;
     this.#clearTimer();
-    if (flush) {
+    if (flush && !this.manualCommit) {
       void this.flush();
     }
   }
 
   #schedule(): void {
     this.#clearTimer();
-    if(this.#disposed)return;
+    if(this.#disposed || this.manualCommit)return;
     if (this.#external) return;
     const now = Date.now();
     // Quiet period coalesces keystrokes; the min interval rate-limits

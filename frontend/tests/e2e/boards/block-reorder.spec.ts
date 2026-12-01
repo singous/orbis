@@ -36,6 +36,7 @@ for (const grouped of [false, true]) test(`same-parent movement of ${grouped ? "
   expect((await responseData(await request.get(path, { headers }))).blocks[0].id).toBe(root.id);
   await moveDown();
   await page.getByRole("button", { name: "放弃并继续", exact: true }).click();
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
   await expect.poll(async () => (await responseData(await request.get(path, { headers }))).blocks.at(-1).id).toBe(root.id);
   await expect(page.locator(".board-save-state")).toHaveCount(0);
 });

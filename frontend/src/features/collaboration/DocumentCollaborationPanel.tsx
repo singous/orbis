@@ -22,8 +22,9 @@ import { Textarea } from "@orbis/ui/textarea";
 
 import { Sheet, SheetContent, SheetTitle } from "@orbis/ui/sheet";
 import { History, MessageSquare, X } from "../../shared/ui/icons";
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 import type { NoteContent } from "../../shared/api/schemas";
+import { DocumentAccessContext } from "../../shared/auth/use-auth-request";
 import { RevisionContent } from "./RevisionContent";
 import { useComments, useCreateComment, useRevision, useRevisions, useRestoreRevision, useUpdateComment } from "./queries";
 import { DocumentVersions } from "./DocumentVersions";
@@ -56,7 +57,9 @@ function CommentItem({ comment, parent, canManage, currentUserId, onChanged }: {
   const [mode, setMode] = useState<"edit" | "reply" | null>(null);
   const update = useUpdateComment(comment.note_id);
   const create = useCreateComment(comment.note_id);
-  const isAuthor = currentUserId === comment.author_id;
+  const invited = useContext(DocumentAccessContext);
+  const canComment = !invited || invited.role !== "viewer";
+  const isAuthor = canComment && currentUserId === comment.author_id;
   async function toggleResolved() {
     try { onChanged(await update.mutateAsync({ commentId: comment.id,expected_version:comment.version, is_resolved: !comment.is_resolved })); }
     catch (cause) { reportError(cause); }
@@ -66,7 +69,7 @@ function CommentItem({ comment, parent, canManage, currentUserId, onChanged }: {
     <header className="flex flex-wrap items-baseline gap-2 text-xs"><strong>{comment.author_name}</strong><time className="text-xs text-(--muted-foreground)" dateTime={new Date(comment.created_at_ms).toISOString()} title="UTC+8">{timestamp.format(comment.created_at_ms)}</time>{comment.is_resolved ? <Badge variant="secondary">已解决</Badge> : null}</header>
     {mode === "edit" ? <CommentForm label="编辑评论正文" submitLabel="保存评论" initialBody={comment.body} onCancel={() => setMode(null)} onSubmit={async (body) => { onChanged(await update.mutateAsync({ commentId: comment.id,expected_version:editingVersion??comment.version, body })); setMode(null); }} /> : <p className="mt-3 mb-1.75 whitespace-pre-wrap wrap-anywhere text-sm">{comment.body}</p>}
     <div className={collaborationActionsClassName}>
-      <Button size="sm" type="button" aria-label="回复评论" onClick={() => setMode(mode === "reply" ? null : "reply")} disabled={create.isPending || update.isPending} variant="link">回复</Button>
+      {canComment ? <Button size="sm" type="button" aria-label="回复评论" onClick={() => setMode(mode === "reply" ? null : "reply")} disabled={create.isPending || update.isPending} variant="link">回复</Button> : null}
       {isAuthor ? <Button size="sm" type="button" aria-label="编辑评论" disabled={update.isPending || create.isPending} onClick={() => {setEditingVersion(comment.version);setMode("edit");}} variant="link">编辑</Button> : null}
       {isAuthor || canManage ? <Button size="sm" type="button" disabled={update.isPending || create.isPending} onClick={toggleResolved} variant="link">{comment.is_resolved ? "重新打开讨论" : "解决讨论"}</Button> : null}
     </div>
@@ -82,6 +85,7 @@ export function DocumentComments({ noteId, canManage, currentUserId }: Pick<Prop
   const loadedIds = new Set(loaded.map((comment) => comment.id));
   // Newly posted comments can fall after unloaded pages. Keep the successful
   // server response visible until pagination reaches it, without duplication.
+  const invited = useContext(DocumentAccessContext);
   const comments = [...loaded, ...recentComments.filter((comment) => !loadedIds.has(comment.id))];
   function rememberComment(comment: DocumentComment) {
     setRecentComments((current) => [...current.filter((item) => item.id !== comment.id), comment]);
@@ -89,7 +93,7 @@ export function DocumentComments({ noteId, canManage, currentUserId }: Pick<Prop
   const byId = new Map(comments.map((comment) => [comment.id, comment]));
   return <section aria-label="文档评论" className="grid gap-5">
     <p className={collaborationHintClassName}>在这里讨论整篇文档，所有空间成员都可参与。</p>
-    <CommentForm label="新评论" submitLabel="发表评论" onSubmit={async (body) => { rememberComment(await create.mutateAsync({ body })); }} />
+    {!invited || invited.role !== "viewer" ? <CommentForm label="新评论" submitLabel="发表评论" onSubmit={async (body) => { rememberComment(await create.mutateAsync({ body })); }} /> : null}
     {query.isPending ? <LoadingState label="正在加载评论…" compact /> : null}
 
     {query.isError ? <Button variant="secondary" type="button" onClick={() => void query.refetch()}>重试加载评论</Button> : null}
@@ -129,7 +133,7 @@ function Revisions({ noteId, canManage, onRestore, onBusyChange }: Pick<Props, "
       {detail.isPending ? <LoadingState label="正在加载版本正文…" variant="editor" /> : null}
 
       {detail.isError ? <Button variant="secondary" type="button" onClick={() => void detail.refetch()}>重试加载正文</Button> : null}
-      {detail.data ? <><h3 className={collaborationPreviewTitleClassName}>保存记录预览</h3><RevisionContent noteId={noteId} version={detail.data.content_version} blocks={detail.data.blocks}/>{canManage ? <div className={collaborationRestoreClassName}><p className={collaborationHintClassName}>恢复会先保存当前草稿，再将此正文保存为新版本。标题也会恢复至该版本；未记录标题的旧版本保留当前标题。</p><Button variant="default" type="button" onClick={restoreSelected} disabled={pending}>{pending ? "正在保存草稿并恢复…" : "恢复此版本"}</Button></div> : null}</> : null}
+      {detail.data ? <><h3 className={collaborationPreviewTitleClassName}>保存记录预览</h3><RevisionContent noteId={noteId} version={detail.data.content_version} blocks={detail.data.blocks}/>{canManage ? <div className={collaborationRestoreClassName}><p className={collaborationHintClassName}>请先提交当前草稿。恢复会将此正文保存为新版本。标题也会恢复至该版本；未记录标题的旧版本保留当前标题。</p><Button variant="default" type="button" onClick={restoreSelected} disabled={pending}>{pending ? "正在保存草稿并恢复…" : "恢复此版本"}</Button></div> : null}</> : null}
 
     </div> : null}
   </section>;

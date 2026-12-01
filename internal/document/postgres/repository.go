@@ -335,6 +335,11 @@ func (r *Repository) Commit(ctx context.Context, c document.Commit) (int64, erro
 		for _, reference := range c.AssetReferences {
 			ids = append(ids, reference.ID)
 		}
+		if c.RestoreVersion == nil {
+			if err := requireGuestReferences(ctx, tx, document.DirectoryScope{WorkspaceID: c.WorkspaceID, DocumentID: c.DocumentID, ActorID: c.ActorID}, ids, c.BoardReferences, c.SheetReferences); err != nil {
+				return err
+			}
+		}
 		media, err := assetstore.RequireFiles(ctx, tx, c.WorkspaceID, ids)
 		if err != nil {
 			return err

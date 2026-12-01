@@ -54,6 +54,7 @@ test("an initialized table duplicates atomically after a lost response and edits
     });
   }
   await page.getByRole("menuitem",{name:"创建副本",exact:true}).click();
+  await page.getByRole("button",{name:"提交更改",exact:true}).click();
   if(collaborative){
     await expect.poll(()=>lostAcknowledgement).toBe(true);
     await expect.poll(()=>copies.length).toBe(2);
@@ -87,6 +88,7 @@ test("an initialized table duplicates atomically after a lost response and edits
   await expect(page.locator(".ProseMirror")).toBeVisible();
   await page.locator(".ProseMirror").click();
   await page.keyboard.press("ControlOrMeta+V");
+  await page.getByRole("button",{name:"提交更改",exact:true}).click();
   await expect(page.getByRole("textbox",{name:"标题",exact:true})).toHaveValue("复制前尚未自动保存的内容");
   const pasted=await responseData(await request.get(workspacePath(session,`/documents/${destination.id}/content`),{headers}));
   const pastedTable=pasted.blocks.find((block:any)=>block.type==="data_table");

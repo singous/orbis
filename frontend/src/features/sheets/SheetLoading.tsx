@@ -35,7 +35,7 @@ export function SheetLoading({ title = "数据表", notebookId, notebookTitle, d
       sectionTitle={<DocumentBreadcrumb notebookId={notebookId} notebookTitle={notebookTitle} title={title} />}
       toolbar={<div className="sheet-header-actions flex items-center gap-2">
         <DocumentSaveStatus state={onRetry ? "error" : "loading"} label={onRetry ? "读取失败" : undefined} />
-        {releaseFeatures.documentCollaboration ? <Button disabled variant="ghost" size="sm" aria-label="评论"><MessageSquare size={16} /><span>评论</span></Button> : null}
+        {releaseFeatures.boardAndSheetCollaboration ? <Button disabled variant="ghost" size="sm" aria-label="评论"><MessageSquare size={16} /><span>评论</span></Button> : null}
         <Button disabled variant="ghost" size="icon" aria-label="更多文档操作"><MoreHorizontal size={18} /></Button>
       </div>}
     >{records}</WorkspaceShell>

@@ -169,7 +169,13 @@ const OrbisComponent = Node.create({
   addAttributes() { return { orbisId: blockIdentity, orbisProps: { ...hidden, parseHTML: (element: HTMLElement) => parseClipboardProps(element), renderHTML: (attributes: Record<string, unknown>) => clipboardPropsAttribute(attributes.orbisProps) }, orbisOriginal: hidden, orbisSignature: hidden, kind: { default: "callout", parseHTML: () => null, rendered: false } }; },
   parseHTML() { return [{ tag: "section[data-document-component]", getAttrs: (element) => { const kind = (element as HTMLElement).dataset.documentComponent; return kind && documentBlockDefinition(kind) ? { kind } : false; } }]; },
   renderHTML({ node, HTMLAttributes }) { return ["section", mergeAttributes(HTMLAttributes, { "data-document-component": node.attrs.kind }), 0]; },
-  addNodeView() { return ReactNodeViewRenderer(ComponentNodeView); },
+  addNodeView() {
+    const standard = ReactNodeViewRenderer(ComponentNodeView);
+    const embedded = ReactNodeViewRenderer(ComponentNodeView, {
+      stopEvent: ({ event }) => event.target instanceof Element && Boolean(event.target.closest("[data-orbis-embedded-editor]")),
+    });
+    return props => props.node.attrs.kind === "dataTable" ? embedded(props) : standard(props);
+  },
 });
 
 const imagePlaceholderClassName = "flex min-h-[122px] w-full flex-col items-center justify-center gap-2 rounded-sm border border-(--ob-document-media-border) bg-(--ob-document-media-surface) py-3 text-(--ob-document-block-ink)";

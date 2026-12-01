@@ -8,5 +8,5 @@ import { AuthenticatedFileContent } from "../files/FileContent";
 export function RevisionContent({ noteId, version, blocks }: { noteId: string; version: number; blocks: NoteBlocks }) {
   const auth = useAuthRequest();
   const host = useMemo<TableHost>(() => ({ noteId, auth, readOnly: true, draftScope: "", documentVersion: () => version }), [noteId, auth, version]);
-  return <TableHostContext.Provider value={host}><AuthenticatedFileContent><ContentRenderer blocks={blocks} /></AuthenticatedFileContent></TableHostContext.Provider>;
+  return <TableHostContext.Provider value={host}><AuthenticatedFileContent version={version}><ContentRenderer blocks={blocks} /></AuthenticatedFileContent></TableHostContext.Provider>;
 }

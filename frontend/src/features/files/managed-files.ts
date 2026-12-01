@@ -20,7 +20,9 @@ export type ManagedFilePath = "/assets" | "/quick-note-assets";
 export async function uploadManagedFile(file: File, auth: AuthRequestOptions, signal?: AbortSignal, path: ManagedFilePath = "/assets"): Promise<string> {
   const body = new FormData();
   body.append("file", file);
-  const uploaded = uploadSchema.parse(await apiRequest(workspacePath(auth, path), { method: "POST", body, signal, ...authRequestOptions(auth) }));
+  const documentId = auth.documentId ?? auth.uploadDocumentId;
+  const uploadPath = path === "/assets" && documentId ? `/documents/${documentId}/assets` : path;
+  const uploaded = uploadSchema.parse(await apiRequest(workspacePath(auth, uploadPath), { method: "POST", body, signal, ...authRequestOptions(auth) }));
   return fileReference(uploaded.id);
 }
 
@@ -50,7 +52,7 @@ export function createObjectURLCache() {
 }
 
 /** One editor or preview owns this cache; no private object URLs survive disposal. */
-export function createManagedFiles(getAuth: () => AuthRequestOptions | null, path: ManagedFilePath = "/assets") {
+export function createManagedFiles(getAuth: () => AuthRequestOptions | null, path: ManagedFilePath = "/assets", version?: number) {
   const cache = createObjectURLCache();
   const abort = new AbortController();
   let disposed = false;
@@ -76,7 +78,7 @@ export function createManagedFiles(getAuth: () => AuthRequestOptions | null, pat
       }
       const auth = getAuth();
       if (!auth) throw new Error("请先登录后读取文件");
-      return cache.resolve(id, () => apiBlobRequest(workspacePath(auth, `${path}/${id}/content`), { signal: abort.signal, ...authRequestOptions(auth) }), () => {
+      return cache.resolve(id, () => apiBlobRequest(workspacePath(auth, `${auth.documentId && path === "/assets" ? `/documents/${auth.documentId}/assets` : path}/${id}/content${auth.documentId && version ? `?version=${version}` : ""}`), { signal: abort.signal, ...authRequestOptions(auth) }), () => {
         ensureActive();
         if (!getAuth()) throw new DOMException("File session changed", "AbortError");
       });

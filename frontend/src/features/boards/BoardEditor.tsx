@@ -326,12 +326,12 @@ export function BoardEditor({ id, embed, document }: { id: string; embed?: Embed
   const actions = (
     <>
       {!embed ? pendingActions : null}
-      {releaseFeatures.documentSharing && <ShareButton
+      {releaseFeatures.boardAndSheetSharing && <ShareButton
         notebookId={board.collection_id}
         noteId={board.document_id}
         title={board.title}
       />}
-      {releaseFeatures.documentCollaboration && <Button
+      {releaseFeatures.boardAndSheetCollaboration && <Button
                     className={boardHeaderActionClassName}
         aria-label="画板评论"
         title="评论"
@@ -340,7 +340,7 @@ export function BoardEditor({ id, embed, document }: { id: string; embed?: Embed
       >
         <MessageSquare size={17} />
       </Button>}
-      {releaseFeatures.documentCollaboration && <Button
+      {releaseFeatures.boardAndSheetCollaboration && <Button
                     className={boardHeaderActionClassName}
         aria-label="画板历史"
         title="历史版本"
@@ -661,7 +661,7 @@ export function BoardEditor({ id, embed, document }: { id: string; embed?: Embed
               </Button>
             </header>
             <Suspense fallback={<p>正在读取评论…</p>}>
-              {releaseFeatures.documentCollaboration && <DocumentComments
+              {releaseFeatures.boardAndSheetCollaboration && <DocumentComments
                 noteId={board.document_id}
                 currentUserId={user ?? ""}
                 canManage={canEdit}

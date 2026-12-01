@@ -137,6 +137,15 @@ func (h *handler) document(c *gin.Context) {
 		return
 	}
 	result := h.documentResponse(item)
+	result.PrivateCommits = item.BoardID == nil && item.SheetID == nil
+	if result.PrivateCommits && h.deps.Collaborators != nil {
+		rights, err := h.deps.Collaborators.Permissions(c.Request.Context(), collaboratorScope(c))
+		if err != nil {
+			h.fail(c, err)
+			return
+		}
+		result.CollaboratorAccess = &rights
+	}
 	result.CollaborationAvailable = h.deps.Documents.CollaborationAvailable()
 	if result.CollaborationAvailable && item.BoardID == nil && item.SheetID == nil {
 		preview, err := h.deps.Documents.HasCollaborationPreview(c.Request.Context(), directoryScope(c), item.ContentVersion)

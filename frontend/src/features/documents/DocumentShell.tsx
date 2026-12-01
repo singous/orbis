@@ -1,7 +1,9 @@
 import { Button } from "@orbis/ui/button";
 import type { ReactNode } from "react";
 import { PanelRightClose } from "../../shared/ui/icons";
-import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { DocumentAccessContext } from "../../shared/auth/use-auth-request";
+import { useContext, useEffect, useState } from "react";
 import { useStore } from "zustand";
 
 import { authStore } from "../../shared/auth/auth-store";
@@ -27,6 +29,7 @@ type DocumentShellProps = {
 };
 
 export function DocumentShell({ children, loading = false, toolbar, breadcrumb, editorLayout = false, pendingFormat, contextPanel, contextOpen, onOpenContext, notebookId, activeNoteId, createAction }: DocumentShellProps) {
+  const invited = useContext(DocumentAccessContext);
   const workspaceId = useStore(authStore, (state) => state.workspace?.id);
   const [storedContextOpen, setStoredContextOpen] = useState(() => workspaceId ? readDocumentContextOpen(workspaceId) : true);
   const isContextOpen = contextOpen ?? storedContextOpen;
@@ -40,6 +43,10 @@ export function DocumentShell({ children, loading = false, toolbar, breadcrumb, 
     setStoredContextOpen(next);
   }
 
+  if (invited) return <main className="flex h-dvh flex-col bg-background text-foreground">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b p-3"><Link to="/collaborating-documents">与我协作</Link>{toolbar}</header>
+    {editorLayout ? <EditorToolbarFrame pendingFormat={pendingFormat}>{children}</EditorToolbarFrame> : children}
+  </main>;
   return (
     <WorkspaceShell
       loading={loading}

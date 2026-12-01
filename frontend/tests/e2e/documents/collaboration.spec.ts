@@ -1,5 +1,4 @@
 import { notification } from "../helpers/notifications";
-import { releaseFeatures } from "../../../src/shared/release-features";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 import { createCollection, createDocument, openWithSession, ownerSession, responseData, sessionHeaders, workspacePath, type TestSession } from "../helpers/api-fixtures";
 import { settleNativeEditorSelection } from "../helpers/editor-selection";
@@ -32,6 +31,10 @@ async function openPair(browser: Browser, session: TestSession, id: string) {
   await Promise.all([expect(a.locator(".ProseMirror")).toBeVisible(), expect(b.locator(".ProseMirror")).toBeVisible()]);
   await Promise.all([expect(a.locator(".document-save-state")).toHaveText("已保存"), expect(b.locator(".document-save-state")).toHaveText("已保存")]);
   return { a, b, first, second, close: async () => { await Promise.all([first.close(), second.close()]); } };
+}
+async function commit(page: Page) {
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
+  await expect(page.locator(".document-save-state")).toHaveText("已保存", { timeout: 30_000 });
 }
 async function append(page: Page, id: string, value: string) {
   const block = page.locator(`.ProseMirror [data-orbis-block-id="${id}"]`).first();
@@ -77,7 +80,6 @@ async function localOperations(page: Page, id: string): Promise<string[]> {
 // Real WebSocket transport, persisted Yjs state, Go transactions and the actual
 // editor are all exercised here; only disposable synthetic accounts are used.
 test("named document versions fix content and restore into an editable collaboration session", async ({ page, request }, testInfo) => {
-  test.skip(!releaseFeatures.documentCollaboration, "Version-history entry points are deferred in this release; API and restoration coverage remains active.");
   const { session, document, blocks } = await fixture(request, "文档版本管理", ["Version baseline"]);
   await openWithSession(page, session, `/documents/${document.id}`);
   await expect(page.locator(".ProseMirror")).toBeVisible();
@@ -99,6 +101,7 @@ test("named document versions fix content and restore into an editable collabora
   await saveNamed("评审稿");
   await page.getByRole("button", { name: "关闭评论与历史", exact: true }).click();
   await append(page, blocks[0].id, " revised");
+  await commit(page);
   await expect.poll(async () => text((await content(request, session, document.id)).blocks[0])).toBe("Version baseline revised");
   await openVersions();
   await saveNamed("修订稿");
@@ -126,6 +129,7 @@ test("named document versions fix content and restore into an editable collabora
   await page.getByRole("button", { name: "关闭评论与历史", exact: true }).click();
   await expect(page.locator(".ProseMirror")).toHaveText("Version baseline");
   await append(page, blocks[0].id, " after restore");
+  await commit(page);
   await expect.poll(async () => text((await content(request, session, document.id)).blocks[0])).toBe("Version baseline after restore");
   await expect(page.locator(".document-save-state")).toHaveText("已保存");
 });
@@ -141,6 +145,7 @@ test("same-paragraph offline text and formatting converge in two real editors", 
     await lineBoundary(pair.b, "start"); await pair.b.keyboard.press("ControlOrMeta+B"); await pair.b.keyboard.type("B-bold "); await pair.b.keyboard.press("ControlOrMeta+B");
     await expect(pair.b.locator(".ProseMirror strong")).toHaveText("B-bold ");
     await Promise.all([pair.first.setOffline(false), pair.second.setOffline(false)]);
+    await Promise.all([commit(pair.a), commit(pair.b)]);
     await expect.poll(async () => text((await content(request, session, document.id)).blocks[0]), { timeout: 30000 }).toBe("B-bold Shared base A-tail");
     await expect(pair.a.locator(".ProseMirror")).toHaveText("B-bold Shared base A-tail");
     await expect(pair.b.locator(".ProseMirror")).toHaveText("B-bold Shared base A-tail");
@@ -156,6 +161,7 @@ test("different paragraphs merge with native API updates and offline reload reco
   const pair = await openPair(browser, session, document.id);
   try {
     await Promise.all([append(pair.a, blocks[0].id, " A"), append(pair.b, blocks[1].id, " B")]);
+    await Promise.all([commit(pair.a), commit(pair.b)]);
     await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text)).toEqual(["Alpha A", "Beta B", "Gamma"]);
     await pair.first.setOffline(true);
     await append(pair.a, blocks[0].id, " offline");
@@ -167,6 +173,7 @@ test("different paragraphs merge with native API updates and offline reload reco
       operations: [{ type: "update_block", block_id: blocks[2].id, block: { type: "paragraph", props: {}, content: [{ text: "Gamma from native API", marks: [], href: null }] } }],
     } }));
     await pair.first.setOffline(false);
+    await commit(pair.a);
     await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text), { timeout: 30000 }).toEqual(["Alpha A offline", "Beta B", "Gamma from native API"]);
     await pair.a.reload();
     await expect(pair.a.locator(".ProseMirror")).toContainText("Alpha A offline");
@@ -181,8 +188,10 @@ test("two first-open editors create one paragraph in a blank document", async ({
   try {
     expect((await content(request, session, document.id)).blocks).toHaveLength(0);
     await pair.a.locator(".ProseMirror").click(); await pair.a.keyboard.type("First paragraph");
+    await commit(pair.a);
     await expect(pair.b.locator(".ProseMirror")).toContainText("First paragraph");
     await pair.b.locator(".ProseMirror").click(); await lineBoundary(pair.b, "end"); await pair.b.keyboard.type(" from peer");
+    await commit(pair.b);
     await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text)).toEqual(["First paragraph from peer"]);
     await expect(pair.a.locator(".ProseMirror p")).toHaveCount(1);
     await expect(pair.b.locator(".ProseMirror p")).toHaveCount(1);
@@ -201,14 +210,18 @@ test("a 5,500-block Markdown paste renders, saves completely and undoes once", a
   await expect(page.locator(".ProseMirror h1")).toHaveText("Long document");
   await expect(page.locator(".ProseMirror table")).toHaveCount(1);
   await expect(page.locator(".ProseMirror pre code")).toContainText('fmt.Println("hello")');
+  await commit(page);
   await expect.poll(async () => { const value = await content(request, session, document.id); return { count: value.blocks.length, tail: value.blocks.length ? text(value.blocks.at(-1)!) : "" }; }, { timeout: 120000 }).toEqual({ count: 5500, tail: "Paragraph 5494 with marked text." });
   await expect(page.locator(".document-save-state")).toHaveText("已保存");
   await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.length, { timeout: 60000 }).toBe(0);
   await page.getByRole("button", { name: "重做", exact: true }).click();
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.length, { timeout: 120000 }).toBe(5500);
   const restored = await content(request, session, document.id), tail = restored.blocks.at(-1)!;
   await append(page, tail.id, " continued after redo");
+  await commit(page);
   await expect.poll(async () => {
     const next = await content(request, session, document.id);
     return { newer: next.revision.version > restored.revision.version, tail: text(next.blocks.at(-1)!) };
@@ -229,8 +242,10 @@ test("paste as plain text preserves inline Markdown markers through save and und
   await expect(editor).toHaveAttribute("data-native-paste-trusted", "true");
   await expect(page.locator(".ProseMirror")).toHaveText(source);
   await expect(page.locator(".ProseMirror strong, .ProseMirror code")).toHaveCount(0);
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text)).toEqual([source]);
   await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.length).toBe(0);
 });
 
@@ -255,6 +270,7 @@ test("a committed update retries its original operation ID after a dropped WebSo
   await expect(page.locator(".ProseMirror")).toBeVisible();
   const before = await content(request, session, document.id);
   await append(page, blocks[0].id, " durable");
+  await commit(page);
   await expect.poll(() => operationIds.length, { timeout: 30000 }).toBeGreaterThanOrEqual(2);
   await expect(page.locator(".document-save-state")).toHaveText("已保存");
   expect(new Set(operationIds).size).toBe(1);
@@ -264,12 +280,12 @@ test("a committed update retries its original operation ID after a dropped WebSo
 });
 
 test("explicit history restore opens the new epoch and remains editable", async ({ page, request }) => {
-  test.skip(!releaseFeatures.documentCollaboration, "The history-panel entry is deferred; external restore and recovery journeys remain active.");
   const { session, document, blocks } = await fixture(request, "恢复历史协作", ["Historical body"]);
   const source = await content(request, session, document.id);
   await openWithSession(page, session, `/documents/${document.id}`);
   await expect(page.locator(".ProseMirror")).toBeVisible();
   await append(page, blocks[0].id, " current");
+  await commit(page);
   await expect.poll(async () => text((await content(request, session, document.id)).blocks[0])).toBe("Historical body current");
   await page.getByRole("button", { name: "评论与历史", exact: true }).click();
   await page.getByRole("tab", { name: "历史版本", exact: true }).click();
@@ -280,6 +296,7 @@ test("explicit history restore opens the new epoch and remains editable", async 
   await page.getByRole("button", { name: "关闭评论与历史", exact: true }).click();
   await expect(page.locator(".ProseMirror")).toHaveText("Historical body");
   await append(page, blocks[0].id, " after restore");
+  await commit(page);
   await expect.poll(async () => text((await content(request, session, document.id)).blocks[0])).toBe("Historical body after restore");
   await expect(page.locator(".document-save-state")).toHaveText("已保存");
 });
@@ -291,6 +308,7 @@ test("an external restore preserves offline edits for explicit recovery across r
   pair.b.on("dialog", dialog => { void dialog.accept(); });
   try {
     await append(pair.a, blocks[0].id, " committed");
+    await commit(pair.a);
     await expect.poll(async () => text((await content(request, session, document.id)).blocks[0])).toBe("Original committed");
     await pair.second.setOffline(true);
     await append(pair.b, blocks[0].id, " offline-preserved");
@@ -343,6 +361,7 @@ test("an offline outbox survives a full page reload and resumes with its origina
     operations: [{ type: "update_block", block_id: blocks[1].id, block: { type: "paragraph", props: {}, content: [{ text: "Native while offline", marks: [], href: null }] } }],
   } }));
   online = true;
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text), { timeout: 30000 }).toEqual(["Offline base retained", "Native while offline"]);
   await expect(page.locator(".document-save-state")).toHaveText("已保存");
   expect(new Set(sent)).toEqual(new Set(original));
@@ -386,6 +405,7 @@ test("a rejected target edit stays exportable after opening a fresh server lane"
   expect(Buffer.concat(chunks).toString()).toContain("Target original retained");
   await page.getByRole("dialog", { name: "本机修改", exact: true }).getByRole("button", { name: "关闭", exact: true }).click();
   await append(page, blocks[1].id, " continued");
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text)).toEqual(["Other block continued"]);
   await expect(page.locator(".document-save-state")).toHaveText("已保存");
   await page.reload();
@@ -405,16 +425,20 @@ test("paragraph split undo redo and continued typing retain stable saved blocks"
   for (let index = 0; index < 5; index += 1) await page.keyboard.press("ArrowRight");
   await expect.poll(() => caret(page)).toEqual({ dom: 5, editor: 5 });
   await page.keyboard.press("Enter");
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text)).toEqual(["Split", "Here"]);
   await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text)).toEqual(["SplitHere"]);
   await page.getByRole("button", { name: "重做", exact: true }).click();
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text)).toEqual(["Split", "Here"]);
   const split = await content(request, session, document.id);
   expect(split.blocks[0].id).toBe(blocks[0].id);
   expect(split.blocks[1].id).not.toBe(blocks[0].id);
   await page.locator(`.ProseMirror [data-orbis-block-id="${split.blocks[1].id}"]`).click();
   await lineBoundary(page, "start"); await page.keyboard.type("Next ");
+  await commit(page);
   await expect.poll(async () => (await content(request, session, document.id)).blocks.map(text)).toEqual(["Split", "Next Here"]);
   await expect(page.locator(".document-save-state")).toHaveText("已保存");
   await page.reload();

@@ -58,7 +58,17 @@ func (r *Repository) Role(ctx context.Context, wid, actor string) (string, error
 	var m MemberRow
 	err := r.db.WithContext(ctx).Select("workspace_members.*").Joins("JOIN workspaces w ON w.id=workspace_members.workspace_id AND w.is_active").Joins("JOIN users u ON u.id=workspace_members.user_id AND u.is_active").Where("workspace_members.workspace_id = ? AND workspace_members.user_id = ?", wid, actor).Take(&m).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", fault.Missing()
+		return documentRole(ctx, r.db, wid, actor, false)
+	}
+	if err == nil && m.Role == "viewer" && workspace.DocumentAccess(ctx).ID != "" {
+		role, grantErr := documentRole(ctx, r.db, wid, actor, false)
+		if grantErr == nil && role == "editor" {
+			return role, nil
+		}
+		var business *fault.Error
+		if grantErr != nil && (!errors.As(grantErr, &business) || (business.Kind != fault.NotFound && business.Kind != fault.Forbidden)) {
+			return "", grantErr
+		}
 	}
 	return m.Role, err
 }
@@ -72,12 +82,22 @@ func RequireLocked(ctx context.Context, tx *gorm.DB, wid, actor string, permissi
 		actor,
 	).Take(&m).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return fault.Missing()
+		m.Role, err = documentRole(ctx, tx, wid, actor, true)
 	}
 	if err != nil {
 		return err
 	}
 	if !workspace.Allowed(m.Role, permission) {
+		if permission == workspace.Edit && workspace.DocumentAccess(ctx).ID != "" {
+			role, err := documentRole(ctx, tx, wid, actor, true)
+			if err == nil && workspace.Allowed(role, permission) {
+				return nil
+			}
+			var business *fault.Error
+			if err != nil && (!errors.As(err, &business) || (business.Kind != fault.NotFound && business.Kind != fault.Forbidden)) {
+				return err
+			}
+		}
 		return fault.Denied()
 	}
 	return nil

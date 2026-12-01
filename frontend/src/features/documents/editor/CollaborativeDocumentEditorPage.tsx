@@ -1,10 +1,11 @@
+import { CollaborationMembers } from "./CollaborationMembers";
 
 import { documentHeaderActionsClassName, editorCanvasClassName } from "./document-chrome";
 import { releaseFeatures } from "../../../shared/release-features";
 import { ConfirmAction } from "../../../shared/ui/ConfirmAction";
 import { reportError, reportRequestError } from "../../../shared/api/request-feedback";
 import { DraftActions } from "../../../shared/ui/DraftActions";
-import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "zustand";
@@ -22,9 +23,8 @@ import { LoadingState } from "../../../shared/ui/LoadingState";
 import { Archive, Download, MessageSquare, MoreHorizontal, RefreshCw } from "../../../shared/ui/icons";
 import { ApiError } from "../../../shared/api/api-client";
 import { authStore } from "../../../shared/auth/auth-store";
-import { useOptionalAuthRequest } from "../../../shared/auth/use-auth-request";
+import { DocumentAccessContext, useOptionalAuthRequest } from "../../../shared/auth/use-auth-request";
 import { registerPendingNavigation } from "../../../shared/navigation/pending-navigation";
-import { newUUID } from "../../../shared/ids";
 import type { NoteChildrenPage } from "../../../shared/api/schemas";
 import { canMutateWorkspaceContent } from "../../workspace/capabilities";
 import { ShareButton } from "../../sharing/ShareButton";
@@ -34,7 +34,7 @@ import { v2ToMarkdown, type NoteBlocksV2 } from "../../content/blocks";
 import { ContentRenderer } from "../../content/ContentRenderer";
 import { DocumentShell } from "../DocumentShell";
 import { cacheDocumentCommit } from "../document-cache";
-import { getNote, getNoteChildrenPage, saveNoteBlockChanges } from "../api";
+import { getNote, getNoteChildrenPage } from "../api";
 import { useArchiveNote, useNote, useNotebook, useSaveNoteContent } from "../queries";
 import { DocumentCopyContext, type DocumentCopyPort } from "./blocks/block-copy-context";
 import { indexBlocks } from "./blocks/block-tree";
@@ -50,8 +50,8 @@ import { collaborationSnapshotCache } from "./collaboration-snapshot-cache";
 import type { CollaborationCheckpoint } from "./collaboration-persistence";
 import { checkpointRecoveryIssue, draftScopeKey, type DraftCheckpoint } from "./draft-checkpoints";
 import { useDraftCheckpoints } from "./use-draft-checkpoints";
-import { DocumentWriter, type PendingDocumentWrite } from "./document-writer";
-import { createEditorDraftFingerprint, type EditorDraft } from "./editor-draft";
+import { DocumentWriter } from "./document-writer";
+import { createEditorDraftFingerprint } from "./editor-draft";
 import { createBlockChanges } from "./block-changes";
 import { hasPendingContent } from "./content-window";
 import { resolveTableCopies, type TableCopyIntent } from "./table-copy";
@@ -60,9 +60,9 @@ const DocumentCollaborationPanel = lazy(() => import("../../collaboration/Docume
 const EMPTY_SNAPSHOT: CollaborationProviderSnapshot = { status: "initializing", contentVersion: 0, pendingCount: 0, isSaved: false, readOnly: true, error: null, recoveries: [] };
 const emptySnapshot = () => EMPTY_SNAPSHOT;
 const noSubscribe = () => () => {};
-const TITLE_SAVE_DELAY_MS = 750;
+const METADATA_REFRESH_DELAY_MS = 750;
 const OPENING_PREVIEW_DELAY_MS = 250;
-type TitleStatus = "saved" | "dirty" | "saving" | "error" | "conflict";
+type TitleStatus = "saved" | "dirty" | "saving";
 type Recovery = { record: DraftCheckpoint; source: "legacy" | "metadata"; owned: boolean };
 const normalizedTitle = (value: string) => value.trim() || "未命名文档";
 function message(error: unknown, fallback: string) { return error instanceof Error ? error.message : fallback; }
@@ -88,14 +88,17 @@ export default function CollaborativeDocumentEditorPage() {
   const [searchParams] = useSearchParams();
   const workspace = useStore(authStore, state => state.workspace);
   const userId = useStore(authStore, state => state.user?.id ?? "");
-  const canEdit = canMutateWorkspaceContent(workspace);
+  const invited = useContext(DocumentAccessContext);
+  const workspaceId = invited?.workspaceId ?? workspace?.id;
+  const noteQuery = useNote(noteId);
+  const workspaceEditor = !invited && canMutateWorkspaceContent(workspace);
+  const canEdit = noteQuery.data?.collaborator_access?.can_edit ?? (invited ? invited.role !== "viewer" : workspaceEditor);
   const auth = useOptionalAuthRequest();
   const authRef = useRef(auth); authRef.current = auth;
-  const noteQuery = useNote(noteId);
-  const notebook = useNotebook(noteQuery.data?.notebook_id).data;
+  const notebook = useNotebook(invited ? undefined : noteQuery.data?.notebook_id).data;
   const archiveNote = useArchiveNote();
   const legacySave = useSaveNoteContent();
-  const draftKey = draftScopeKey({ origin: new URL(import.meta.env.VITE_API_BASE_URL || "/api", window.location.origin).href, userId, workspaceId: workspace?.id ?? "", noteId });
+  const draftKey = draftScopeKey({ origin: new URL(import.meta.env.VITE_API_BASE_URL || "/api", window.location.origin).href, userId, workspaceId: workspaceId ?? "", noteId });
   const legacyDrafts = useDraftCheckpoints(draftKey);
   const metadataDrafts = useDraftCheckpoints(`${draftKey}:collaboration-metadata`);
   const [recoveries, setRecoveries] = useState<Recovery[]>([]);
@@ -105,6 +108,7 @@ export default function CollaborativeDocumentEditorPage() {
   const providerRef = useRef<DocumentCollaborationProvider | null>(null);
   const sessionRef = useRef<object | null>(null);
   const state = useSyncExternalStore(provider?.subscribe ?? noSubscribe, provider?.getSnapshot ?? emptySnapshot, emptySnapshot);
+  const peers = useMemo(() => (state.members ?? []).filter(member => member.user_id !== userId), [state.members, userId]);
   const [editor, setEditor] = useState<{ Component: Awaited<ReturnType<typeof loadDocumentEditor>>["default"]; blocks: NoteBlocksV2 } | null>(null);
   const [preview, setPreview] = useState<NoteChildrenPage | null>(null);
   const bodyRef = useRef<HTMLElement>(null);
@@ -126,16 +130,10 @@ export default function CollaborativeDocumentEditorPage() {
   const outlineStore = useMemo(() => new EditorOutlineStore(), [noteId]);
   const tableWriters = useMemo(() => new Map<string, PendingTableWriter>(), [draftKey]);
   const copies = useMemo(() => new Map<string, TableCopyIntent>(), [draftKey]);
-  const titlePending = useRef<PendingDocumentWrite | null>(null);
-  const titleTask = useRef<Promise<void> | null>(null);
-  const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const metadataRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nativeQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const flushRef = useRef<() => Promise<number>>(async () => 0);
-  const saveTitleRef = useRef<() => Promise<void>>(async () => {});
   const editability = useRef(canEdit); editability.current = canEdit;
   const readOnly = !canEdit || state.readOnly || busy;
-  const metadataRecovery = recoveries.some(item => item.source === "metadata" && item.owned);
 
   function bodySnapshot(): NoteBlocksV2 {
     const current = providerRef.current;
@@ -166,26 +164,17 @@ export default function CollaborativeDocumentEditorPage() {
     await current.synchronize(fresh);
     return fresh.content_version;
   }
-  function checkpointTitle() {
-    const current = providerRef.current;
-    if (!current || metadataRecovery) return;
-    const blocks = bodySnapshot(), version = titlePending.current?.expected_version ?? current.getSnapshot().contentVersion;
-    const saved = { title: savedTitle.current, blocks, version }, desired = { title: titleRef.current, blocks, version }, pending = titlePending.current;
-    metadataDrafts.controller.schedule(() => ({ saved, current: desired, window: null, descriptors: [], pending }));
-  }
-
   useEffect(() => {
     const identity = {}; sessionRef.current = identity;
     const abort = new AbortController();
     let current: DocumentCollaborationProvider | null = null;
     setProvider(null); setEditor(null); setError(null); setFallback(false); setRecoveries([]);
     openingScroll.current = null;
-    titlePending.current = null; titleTask.current = null;
     metadataVersion.current = noteQuery.data?.content_version ?? 0;
     nativeQueue.current = Promise.resolve();
     const credentials = authRef.current;
     const startingFresh = freshLaneRequested.current;
-    if (!credentials || !workspace?.id || !userId) return;
+    if (!credentials || !workspaceId || !userId) return;
     const cache = collaborationSnapshotCache();
     void (async () => {
       try {
@@ -200,7 +189,7 @@ export default function CollaborativeDocumentEditorPage() {
         );
         const initial = await initialRequest;
         if (abort.signal.aborted) return;
-        current = new DocumentCollaborationProvider({ documentId: noteId, workspaceId: workspace.id, userId, initialState: initial, readOnly: !canEdit,
+        current = new DocumentCollaborationProvider({ documentId: noteId, workspaceId, userId, initialState: initial, manualCommit: true, readOnly: !canEdit,
           laneOptions: startingFresh ? { storage: { getItem: () => null, setItem: (key, value) => window.sessionStorage.setItem(key, value) } } : undefined,
           token: () => authStore.getState().accessToken ?? "",
           refreshToken: async signal => {
@@ -209,7 +198,7 @@ export default function CollaborativeDocumentEditorPage() {
             await getNote(noteId, latest, signal);
             return authStore.getState().accessToken;
           },
-          onForbidden: () => { void noteQuery.refetch(); },
+          onForbidden: () => { void noteQuery.refetch(); if (invited) void queryClient.invalidateQueries({ queryKey: ["collaborator-access", noteId] }); },
           onError: error => { if (!abort.signal.aborted) reportRequestError(error); },
         });
         freshLaneRequested.current = false;
@@ -235,7 +224,9 @@ export default function CollaborativeDocumentEditorPage() {
           openingScroll.current = body.closest(".document-scroll-region")?.scrollTop ?? null;
         }
         const initialTitle = noteQuery.data?.title ?? "未命名文档";
-        savedTitle.current = titleRef.current = initialTitle; setTitle(initialTitle); setTitleStatus("saved");
+        const titleDraft = current.getTitleChange();
+        savedTitle.current = titleDraft?.base ?? initialTitle;
+        titleRef.current = titleDraft?.title ?? initialTitle; setTitle(titleRef.current); setTitleStatus(titleDraft ? "dirty" : "saved");
         providerRef.current = current; setEditor({ Component, blocks }); outlineStore.reset(); outlineStore.update(blocks); setProvider(current);
         if (initial.state) await cache.write(draftKey, { ...initial, state: initial.state }).catch(() => {});
       } catch (cause) {
@@ -259,13 +250,31 @@ export default function CollaborativeDocumentEditorPage() {
     return () => {
       abort.abort();
       if (sessionRef.current === identity) sessionRef.current = null;
-      if (titleTimer.current !== null) { clearTimeout(titleTimer.current); titleTimer.current = null; }
       if (metadataRefreshTimer.current !== null) { clearTimeout(metadataRefreshTimer.current); metadataRefreshTimer.current = null; }
       if (providerRef.current === current) providerRef.current = null;
       contentHandle.current = null;
       if (current) void current.dispose().catch(() => {});
     };
   }, [draftKey, noteId, canEdit, sessionGeneration, legacyDrafts.controller, metadataDrafts.controller]);
+
+  // 首位查看者可以先读原生正文，作者初始化协作状态后自动加入同一会话。
+  useEffect(() => {
+    if (!fallback || canEdit) return;
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function check() {
+      const credentials = authRef.current;
+      if (!credentials || abort.signal.aborted) return;
+      try {
+        await getDocumentCollaboration(noteId, { ...credentials, feedback: { error: false } }, { signal: abort.signal });
+        if (!abort.signal.aborted) setSessionGeneration(value => value + 1);
+      } catch (cause) {
+        if (!abort.signal.aborted && cause instanceof ApiError && cause.code === "COLLABORATION_NOT_ENABLED") timer = setTimeout(() => void check(), 3000);
+      }
+    }
+    timer = setTimeout(() => void check(), 3000);
+    return () => { abort.abort(); clearTimeout(timer); };
+  }, [fallback, canEdit, noteId]);
 
   const previewVersion = noteQuery.data?.content_version;
   const previewAvailable = noteQuery.data?.collaboration_preview_available === true;
@@ -306,7 +315,7 @@ export default function CollaborativeDocumentEditorPage() {
     const note = noteQuery.data;
     if (!provider || !note || note.content_version < Math.max(metadataVersion.current, state.contentVersion)) return;
     metadataVersion.current = note.content_version;
-    if (!titlePending.current && normalizedTitle(titleRef.current) === normalizedTitle(savedTitle.current)) {
+    if (normalizedTitle(titleRef.current) === normalizedTitle(savedTitle.current)) {
       savedTitle.current = titleRef.current = note.title; setTitle(note.title);
     }
   }, [provider, noteQuery.data?.title, noteQuery.data?.content_version, state.contentVersion]);
@@ -324,103 +333,47 @@ export default function CollaborativeDocumentEditorPage() {
         queryClient.setQueryData<NonNullable<typeof noteQuery.data>>(["note", noteId], previous =>
           previous && previous.content_version > note.content_version ? previous : note);
       }).catch(() => {});
-    }, TITLE_SAVE_DELAY_MS);
+    }, METADATA_REFRESH_DELAY_MS);
   }, [provider, state.contentVersion, noteQuery.data?.content_version, noteId]);
-  async function saveTitleNow() {
-    if (titleTask.current) return titleTask.current;
-    const current = providerRef.current;
-    if (!current || !editability.current || current.getSnapshot().readOnly) throw new Error("当前文档无法保存标题，本机草稿仍保留。");
-    const identity = sessionRef.current;
-    const task = serializeNative(async () => {
-      do {
-        await current.flush(); assertSession(current);
-        const credentials = authRef.current;
-        if (!credentials) throw new Error("请重新登录后继续保存标题。");
-        if (!titlePending.current && normalizedTitle(titleRef.current) === normalizedTitle(savedTitle.current)) { await synchronize(current); setTitleStatus("saved"); return; }
-        if (!titlePending.current) {
-          // A peer's socket version can arrive before its metadata projection.
-          // Check the title baseline before assigning this new write a version.
-          const fresh = await getNote(noteId, credentials); assertSession(current);
-          if (normalizedTitle(fresh.title) !== normalizedTitle(savedTitle.current) && normalizedTitle(fresh.title) !== normalizedTitle(titleRef.current)) {
-            throw new ApiError(409, "标题已被其他作者修改，本机标题仍保留。请载入服务端标题后再编辑。", "DOCUMENT_VERSION_CONFLICT");
-          }
-          const version = fresh.content_version, blocks = bodySnapshot();
-          titlePending.current = { format_version: 1, document_id: noteId, operation_id: newUUID(), expected_version: version, kind: "commands", operations: [{ type: "update_metadata", title: normalizedTitle(titleRef.current) }], submitted: { title: titleRef.current, blocks, version }, uncertain: false };
-        }
-        const pending = titlePending.current;
-        const base: EditorDraft = { ...pending.submitted, title: savedTitle.current };
-        await metadataDrafts.controller.checkpoint({ saved: base, current: pending.submitted, window: null, descriptors: [], pending }).catch(() => {});
-        const checkpointSequence = metadataDrafts.controller.sequence;
-        setTitleStatus("saving");
-        const result = await saveNoteBlockChanges({ noteId, operationId: pending.operation_id, expectedVersion: pending.expected_version, operations: pending.operations }, credentials);
-        assertSession(current);
-        savedTitle.current = result.title;
-        cacheDocumentCommit(queryClient, { document_id: noteId, content_version: result.content_version, title: result.title });
-        await synchronize(current);
-        // An idempotent receipt can confirm an earlier title after a peer has
-        // already renamed the document. Keep later local input dirty; otherwise
-        // display the current server title after confirming the original write.
-        const fresh = await getNote(noteId, credentials); assertSession(current);
-        const cached = queryClient.getQueryData<NonNullable<typeof noteQuery.data>>(["note", noteId]);
-        const latest = cached && cached.content_version > fresh.content_version ? cached : fresh;
-        queryClient.setQueryData(["note", noteId], latest);
-        if (normalizedTitle(titleRef.current) === normalizedTitle(pending.submitted.title)) {
-          metadataVersion.current = Math.max(metadataVersion.current, latest.content_version);
-          savedTitle.current = titleRef.current = latest.title; setTitle(latest.title);
-        }
-        titlePending.current = null;
-        await metadataDrafts.controller.acknowledge(checkpointSequence).catch(() => {});
-      } while (normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current));
-      setTitleStatus("saved"); setError(null);
-    }).catch(cause => {
-      if (sessionRef.current === identity) {
-        reportRequestError(cause);
-        if (titlePending.current) titlePending.current.uncertain ||= !(cause instanceof ApiError) || cause.status >= 500;
-        setTitleStatus(cause instanceof ApiError && cause.isConflict ? "conflict" : "error");
-        setError(message(cause, "标题尚未保存，本机草稿仍保留。"));
-        checkpointTitle();
-      }
-      throw cause;
-    }).finally(() => { if (titleTask.current === task) titleTask.current = null; });
-    titleTask.current = task;
-    return task;
-  }
-  saveTitleRef.current = saveTitleNow;
   function changeTitle(value: string) {
-    if (readOnly || metadataRecovery) return;
-    titleRef.current = value; setTitle(value); setTitleStatus("dirty"); checkpointTitle();
-    if (titleTimer.current !== null) clearTimeout(titleTimer.current);
-    titleTimer.current = setTimeout(() => { titleTimer.current = null; void saveTitleRef.current().catch(() => {}); }, TITLE_SAVE_DELAY_MS);
+    if (readOnly) return;
+    titleRef.current = value; setTitle(value); setTitleStatus("dirty");
+    providerRef.current?.stageTitle(normalizedTitle(value), normalizedTitle(savedTitle.current));
   }
-  async function flushEverything() {
+  async function commitDraft() {
     const current = providerRef.current;
     if (!current) throw new Error("正文尚未准备好，请稍后重试。");
     if (editorError) throw new Error(editorError);
+    if (!current.getTitleChange() && normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current)) current.stageTitle(normalizedTitle(titleRef.current), normalizedTitle(savedTitle.current));
+    setTitleStatus("saving");
     await current.flush(); assertSession(current);
-    if (normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current) || titlePending.current || titleStatus === "error" || titleStatus === "conflict") await saveTitleRef.current();
+    savedTitle.current = normalizedTitle(titleRef.current);
+    setTitleStatus("saved");
+    const fresh = await noteQuery.refetch({ throwOnError: true });
+    assertSession(current);
+    if (fresh.data) cacheDocumentCommit(queryClient, { document_id: noteId, content_version: fresh.data.content_version, title: fresh.data.title });
+    await queryClient.invalidateQueries({ queryKey: ["document-versions", noteId] });
     for (const writer of [...tableWriters.values()]) if (writer.hasPending()) await writer.flush();
-    const version = await current.flush(); assertSession(current);
+    const version = current.getSnapshot().contentVersion;
     if (copies.size) {
       await synchronize(current);
       completeTableCopies(bodySnapshot());
       if (copies.size) throw new Error("表格复制结果尚未同步，请重试。当前草稿仍保留。");
     }
-    if (!current.getSnapshot().isSaved || titlePending.current || normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current) || [...tableWriters.values()].some(writer => writer.hasPending())) throw new Error("当前草稿尚未成功保存，请等待同步完成。本机草稿仍保留。");
+    if (!current.getSnapshot().isSaved || normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current) || [...tableWriters.values()].some(writer => writer.hasPending())) throw new Error("当前草稿尚未成功保存，请等待同步完成。本机草稿仍保留。");
     return Math.max(version, current.getSnapshot().contentVersion);
   }
-  flushRef.current = flushEverything;
   useEffect(() => registerPendingNavigation(async () => {
     if (busyRef.current) throw new Error("当前文档正在恢复或归档，请稍后再打开其他内容。");
     if (!providerRef.current) return;
-    await flushRef.current();
+    await providerRef.current.saveDraft();
   }), [draftKey]);
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       const current = providerRef.current;
-      if (busyRef.current || (current && !current.getSnapshot().isSaved) || titlePending.current || normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current)) {
+      if (busyRef.current || (current && !current.getSnapshot().isSaved) || normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current)) {
         event.preventDefault();
-        void metadataDrafts.controller.flush().catch(() => {});
-        if (current) void current.flush().catch(() => {});
+        if (current) void current.saveDraft().catch(() => {});
       }
     };
     window.addEventListener("beforeunload", beforeUnload);
@@ -434,13 +387,16 @@ export default function CollaborativeDocumentEditorPage() {
     catch (cause) { reportRequestError(cause); setError(message(cause, "操作未完成，本机草稿仍保留。")); throw cause; }
     finally { busyRef.current = false; setBusy(false); }
   }
+  function requireSubmittedDraft() {
+    if (!providerRef.current?.getSnapshot().isSaved || normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current)) throw new Error("请先提交当前草稿，再执行此操作。");
+  }
   async function restoreSavedRevision(restore: RestoreSavedRevision) {
     if (readOnly) throw new Error("当前无法恢复文档。");
     await performBusy(async () => {
-      await flushEverything();
+      requireSubmittedDraft();
       await serializeNative(async () => {
         const current = providerRef.current!;
-        const version = await current.flush();
+        const version = current.getSnapshot().contentVersion;
         const restored = await restore(version); assertSession(current);
         if (restored.title !== null) { savedTitle.current = titleRef.current = restored.title; setTitle(restored.title); }
         cacheDocumentCommit(queryClient, { document_id: noteId, content_version: restored.content_version, title: restored.title });
@@ -454,7 +410,7 @@ export default function CollaborativeDocumentEditorPage() {
   async function archive() {
     if (readOnly || !noteQuery.data) return;
     await performBusy(async () => {
-      await flushEverything();
+      requireSubmittedDraft();
       if (!notebook) throw new Error("目录版本尚未载入，请重新载入。");
       await archiveNote.mutateAsync({ id: noteId, archived: true, expected_directory_version: notebook.directory_version });
       navigate(`/collections/${noteQuery.data!.notebook_id}`, { replace: true });
@@ -465,7 +421,7 @@ export default function CollaborativeDocumentEditorPage() {
     const issue = checkpointRecoveryIssue(entry.record, noteId);
     if (issue) { reportError(issue); setError(issue); return; }
     await performBusy(async () => {
-      await flushEverything();
+      requireSubmittedDraft();
       const controller = entry.source === "legacy" ? legacyDrafts.controller : metadataDrafts.controller;
       let saved = entry.record.saved;
       let desired = entry.record.current;
@@ -524,37 +480,27 @@ export default function CollaborativeDocumentEditorPage() {
       setSessionGeneration(value => value + 1);
     });
   }
-  async function reloadServerTitle() {
-    if (titleStatus !== "conflict" || titlePending.current?.uncertain) return;
-    await performBusy(async () => {
-      const current = providerRef.current, credentials = authRef.current;
-      if (!current || !credentials) throw new Error("请重新登录后载入标题。");
-      await current.flush();
-      const note = await getNote(noteId, credentials); assertSession(current);
-      savedTitle.current = titleRef.current = note.title; titlePending.current = null;
-      setTitle(note.title); setTitleStatus("saved");
-      queryClient.setQueryData(["note", noteId], note);
-      await metadataDrafts.controller.acknowledge(metadataDrafts.controller.sequence);
-    });
-  }
-
   const tableHost = useMemo<TableHost>(() => ({ noteId, auth, readOnly, canRecoverDraft: canEdit, draftScope: draftKey,
     registerWriter: (id, writer) => { tableWriters.set(id, writer); return () => { if (tableWriters.get(id) === writer) tableWriters.delete(id); }; },
     isCopyPending: id => copies.has(id),
     documentVersion: () => providerRef.current?.getSnapshot().contentVersion,
-    reload: async () => { const current = providerRef.current; if (current) { await current.flush(); await synchronize(current); } },
+    reload: async () => { const current = providerRef.current; if (current) { await synchronize(current); } },
     transact: perform => serializeNative(async () => {
       const current = providerRef.current;
       if (!current || !editability.current || current.getSnapshot().readOnly) throw new Error("当前无法编辑表格。");
-      const version = await current.flush();
+      if (!current.getSnapshot().isSaved) throw new Error("请先提交正文，再修改独立数据表。");
+      const version = current.getSnapshot().contentVersion;
       const result = await perform(version); assertSession(current);
       await synchronize(current);
       return result;
     }),
   }), [noteId, auth, readOnly, canEdit, draftKey, tableWriters, copies]);
   const copyPort = useMemo<DocumentCopyPort>(() => ({
-    origin: () => { const current = providerRef.current; return workspace && current ? { workspace_id: workspace.id, document_id: noteId, document_version: current.getSnapshot().contentVersion } : null; },
-    prepare: async () => { await flushRef.current(); },
+    origin: () => { const current = providerRef.current; return workspaceId && current ? { workspace_id: workspaceId, document_id: noteId, document_version: current.getSnapshot().contentVersion } : null; },
+    prepare: async () => {
+      await providerRef.current?.saveDraft();
+      for (const writer of tableWriters.values()) if (writer.hasPending()) await writer.flush();
+    },
     stage: values => {
       const current = providerRef.current;
       if (!current || !editability.current || current.getSnapshot().readOnly) throw new Error("当前无法复制表格。");
@@ -563,31 +509,33 @@ export default function CollaborativeDocumentEditorPage() {
       for (const value of values) copies.set(value.block_id, value);
       return () => { rollback(); values.forEach((value, index) => { const before = previous[index]; if (before) copies.set(value.block_id, before); else copies.delete(value.block_id); }); };
     },
-    commit: async () => { await flushRef.current(); },
-  }), [workspace?.id, noteId, copies]);
+    commit: async () => { await providerRef.current?.saveDraft(); },
+  }), [workspaceId, noteId, copies, tableWriters]);
 
   if (fallback) return <LegacyDocumentEditorPage />;
   const saved = state.isSaved && titleStatus === "saved";
-  const saveError = titleStatus === "error" || Boolean(editorError || state.error);
-  const saveState = !canEdit ? "readonly" : titleStatus === "conflict" ? "conflict" : state.status === "offline" ? "offline" : state.status === "recovery" ? "recovery" : saveError ? "error" : saved ? "saved" : "saving";
+  const saveError = Boolean(editorError || state.error);
+  const saveState = !canEdit ? "readonly" : state.status === "offline" ? "offline" : state.status === "recovery" ? "recovery" : saveError ? "error" : busy || state.submitting || titleStatus === "saving" ? "saving" : saved ? "saved" : "dirty";
   const displayTitle = provider ? title : noteQuery.data?.title ?? title;
   const breadcrumb = <DocumentBreadcrumb notebookId={noteQuery.data?.notebook_id} notebookTitle={notebook?.title} title={displayTitle || "未命名文档"} />;
   const toolbar = <div className={documentHeaderActionsClassName}>{(provider && recoveries.length) || (provider && (state.recoveries.length || state.status === "recovery")) || (provider && (error || editorError || state.error)) || (metadataDrafts.status.status === "failed") ? <DraftActions>{provider && recoveries.length ? <section><h3 className="mb-2 text-sm font-semibold">其他草稿</h3><div className="mt-3 flex flex-wrap gap-2">{recoveries.map(entry => <div key={entry.record.scopeKey} className="flex flex-wrap items-center gap-2"><span>“{entry.record.current.title || "未命名文档"}”（基础版本 {entry.record.saved.version}）</span><Button size="sm" disabled={readOnly || recoveries.some(other => other.source === entry.source && other.owned && other.record.scopeKey !== entry.record.scopeKey)} onClick={() => void recover(entry).catch(() => {})}>恢复草稿</Button><Button size="sm" variant="secondary" onClick={() => download(`orbis-local-draft-${noteId}.json`, JSON.stringify(entry.record))}>下载完整草稿</Button><Button size="sm" variant="secondary" onClick={() => downloadLegacyMarkdown(entry)}>下载 Markdown</Button>{entry.owned ? <ConfirmAction title="放弃此草稿" description="这份本机草稿将被清除。需要保留时，请先下载完整草稿。" confirmLabel="确认放弃" disabled={busy} onConfirm={() => discardRecovery(entry)}><Button size="sm" variant="ghost" disabled={busy}>放弃此草稿</Button></ConfirmAction> : <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discardRecovery(entry).catch(reportError)}>稍后处理</Button>}</div>)}</div></section> : null}
 {provider && (state.recoveries.length || state.status === "recovery") ? <section><h3 className="mb-2 text-sm font-semibold">保留的协作副本</h3><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" onClick={() => download(`orbis-collaboration-recovery-${noteId}.json`, provider.exportRecovery())}>下载本机草稿</Button>{state.recoveries.map((checkpoint, index) => <Button key={checkpoint.epoch + "-" + index} variant="secondary" onClick={() => downloadCollaborationMarkdown(checkpoint)}>下载草稿 Markdown（版本 {checkpoint.contentVersion}）</Button>)}{canEdit && state.status === "recovery" ? <Button variant="secondary" disabled={busy} onClick={() => void openServerKeepingRecovery().catch(() => {})}>保留本机草稿并载入服务端</Button> : !canEdit ? <Button variant="ghost" onClick={() => window.location.reload()}>重新载入</Button> : null}</div></section> : null}
-{provider && (error || editorError || state.error) ? <section><h3 className="mb-2 text-sm font-semibold">当前修改</h3><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary"  disabled={state.readOnly || busy} onClick={() => void flushEverything().then(() => setError(null)).catch(cause => setError(message(cause, "保存确认尚未收到。")))}><RefreshCw aria-hidden="true" size={14} />重试保存</Button>{titleStatus === "conflict" ? <ConfirmAction title="载入服务端标题" description="当前未保存的标题将被服务端标题替换，正文不受影响。" confirmLabel="替换本地标题" disabled={busy} onConfirm={reloadServerTitle}><Button variant="secondary" disabled={busy}>载入服务端标题</Button></ConfirmAction> : null}<Button variant="secondary"  onClick={() => download(`${normalizedTitle(title)}.md`, v2ToMarkdown(bodySnapshot().blocks), "text/markdown")}><Download aria-hidden="true" size={14} />下载本地 Markdown</Button><Button variant="ghost" onClick={() => download(`orbis-collaboration-recovery-${noteId}.json`, provider.exportRecovery())}>下载完整恢复副本</Button></div></section> : null}
+{provider && (error || editorError || state.error) ? <section><h3 className="mb-2 text-sm font-semibold">当前修改</h3><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary"  disabled={state.readOnly || busy} onClick={() => void commitDraft().then(() => setError(null)).catch(cause => setError(message(cause, "保存确认尚未收到。")))}><RefreshCw aria-hidden="true" size={14} />重试保存</Button><Button variant="secondary"  onClick={() => download(`${normalizedTitle(title)}.md`, v2ToMarkdown(bodySnapshot().blocks), "text/markdown")}><Download aria-hidden="true" size={14} />下载本地 Markdown</Button><Button variant="ghost" onClick={() => download(`orbis-collaboration-recovery-${noteId}.json`, provider.exportRecovery())}>下载完整恢复副本</Button></div></section> : null}
 {metadataDrafts.status.status === "failed" ? <section><h3 className="mb-2 text-sm font-semibold">保存标题副本</h3><Button variant="ghost" onClick={() => void metadataDrafts.controller.flush().catch(() => {})}>重试保存到本机</Button></section> : null}</DraftActions> : null}<DocumentSaveStatus
     state={provider && editor ? saveState : error ? "error" : "loading"}
-    label={!provider && error ? "读取失败" : saveState === "conflict" ? "标题版本冲突" : saveState === "offline" ? "离线，本机草稿已保留" : undefined}
-  />{canEdit && noteQuery.data ? (releaseFeatures.documentSharing ? <ShareButton notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={title || noteQuery.data.title} /> : null) : null}{releaseFeatures.documentCollaboration && <Button ref={collaborationTrigger} type="button" size="icon" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={collaborationOpen} disabled={!provider || busy} onClick={() => { setCollaborationMounted(true); setCollaborationSession(value => value + 1); setCollaborationOpen(true); }} variant="secondary"><MessageSquare aria-hidden="true" size={16} /></Button>}{canEdit ? <DropdownMenu><DropdownMenuTrigger disabled={!provider || busy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} /><DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作"><DropdownMenuItem label="归档文档" disabled={!provider || busy} onClick={() => { void archive().catch(() => {}); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem></DropdownMenuContent></DropdownMenu> : null}</div>;
+    label={state.status === "recovery" ? "本机草稿需要恢复" : !provider && error ? "读取失败" : state.submitting ? "正在提交…" : state.pendingCount ? (state.draftSaved ? "草稿已存本机 · 待提交" : "正在保存草稿…") : saveState === "offline" ? "离线，本机草稿已保留" : undefined}
+  />{provider ? <CollaborationMembers members={state.members ?? []} userId={userId} /> : null}
+    {canEdit ? <Button size="sm" disabled={!provider || readOnly || (state.isSaved && normalizedTitle(title) === normalizedTitle(savedTitle.current))} onClick={() => void performBusy(async () => { await commitDraft(); }).catch(() => {})}>{busy || state.submitting ? "正在提交…" : "提交更改"}</Button> : null}
+    {noteQuery.data && (workspaceEditor || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={workspaceEditor} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={title || noteQuery.data.title} /> : null) : null}{releaseFeatures.documentCollaboration && <Button ref={collaborationTrigger} type="button" size="icon" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={collaborationOpen} disabled={!provider || busy} onClick={() => { setCollaborationMounted(true); setCollaborationSession(value => value + 1); setCollaborationOpen(true); }} variant="secondary"><MessageSquare aria-hidden="true" size={16} /></Button>}{workspaceEditor ? <DropdownMenu><DropdownMenuTrigger disabled={!provider || busy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} /><DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作"><DropdownMenuItem label="归档文档" disabled={!provider || busy} onClick={() => { void archive().catch(() => {}); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem></DropdownMenuContent></DropdownMenu> : null}</div>;
   return <DocumentShell editorLayout pendingFormat={canEdit && !error ? <DocumentFormatToolbar /> : undefined} breadcrumb={breadcrumb} toolbar={toolbar} notebookId={noteQuery.data?.notebook_id} activeNoteId={noteId}>
     <EditorLayout outlineStore={outlineStore} pending={(!provider || !editor) && !error}>
       <article ref={bodyRef} className={editorCanvasClassName}>
         <DocumentEditorHeading title={displayTitle} updatedAt={noteQuery.data?.updated_at_ms}
-          description={canEdit ? "修改自动同步，多人实时协作" : "只读访问"}
-          readOnly={!provider || !editor || readOnly || metadataRecovery} onTitleChange={changeTitle}
+          description={canEdit ? "草稿自动保存到本机，提交后协作者可见" : "只读访问"}
+          readOnly={!provider || !editor || readOnly} onTitleChange={changeTitle}
         />
         {provider && editor ? (
-          <DocumentCopyContext.Provider value={copyPort}><TableHostContext.Provider value={tableHost}><EditorBoundary key={draftKey}><editor.Component noteId={noteId} blocks={editor.blocks} collaborationDoc={provider.doc} readOnly={readOnly} onContentReady={editorContentReady} onError={setEditorError} onChange={({ blocks }) => { completeTableCopies(blocks); outlineStore.update(blocks); }} /></EditorBoundary></TableHostContext.Provider></DocumentCopyContext.Provider>
+          <DocumentCopyContext.Provider value={copyPort}><TableHostContext.Provider value={tableHost}><EditorBoundary key={draftKey}><editor.Component noteId={noteId} blocks={editor.blocks} collaborationDoc={provider.doc} presenceMembers={peers} onEditingPosition={(ids, cursor) => provider.setEditingPosition(ids, cursor)} readOnly={readOnly} onContentReady={editorContentReady} onError={setEditorError} onChange={({ blocks }) => { completeTableCopies(blocks); outlineStore.update(blocks); }} /></EditorBoundary></TableHostContext.Provider></DocumentCopyContext.Provider>
         ) : error ? (
           <p role="alert" className="py-5 text-sm text-muted-foreground">{error}</p>
         ) : preview?.note_id === noteId && preview.content_version === previewVersion ? (
@@ -600,6 +548,6 @@ export default function CollaborativeDocumentEditorPage() {
         )}
       </article>
     </EditorLayout>
-    {collaborationMounted ? <Suspense fallback={collaborationOpen ? <LoadingState label="正在加载评论与历史…" compact /> : null}>{releaseFeatures.documentCollaboration && <DocumentCollaborationPanel key={`${noteId}:${collaborationSession}`} open={collaborationOpen} noteId={noteId} currentUserId={userId} canManage={canEdit && !state.readOnly} onClose={() => { if (!busyRef.current) { setCollaborationOpen(false); collaborationTrigger.current?.focus(); } }} onRestore={restoreSavedRevision} onPrepareVersion={async () => { let revision = 0; await performBusy(async () => { revision = await flushEverything(); }); return revision; }} />}</Suspense> : null}
+    {collaborationMounted ? <Suspense fallback={collaborationOpen ? <LoadingState label="正在加载评论与历史…" compact /> : null}>{releaseFeatures.documentCollaboration && <DocumentCollaborationPanel key={`${noteId}:${collaborationSession}`} open={collaborationOpen} noteId={noteId} currentUserId={userId} canManage={canEdit && !state.readOnly} onClose={() => { if (!busyRef.current) { setCollaborationOpen(false); collaborationTrigger.current?.focus(); } }} onRestore={restoreSavedRevision} onPrepareVersion={async () => { if (!provider) throw new Error("文档仍在加载。"); return provider.getSnapshot().contentVersion; }} />}</Suspense> : null}
   </DocumentShell>;
 }

@@ -190,3 +190,24 @@
     contain: layout style paint;
   }
 }
+
+.orbis-tiptap .orbis-collaborator-marker {
+  position: relative;
+  margin-left: -1px;
+  border-left: 2px solid var(--primary);
+  pointer-events: none;
+  user-select: none;
+}
+.orbis-tiptap .orbis-collaborator-marker > span {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  z-index: 2;
+  padding: 1px 5px;
+  border-radius: 3px 3px 3px 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}

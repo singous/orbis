@@ -15,6 +15,7 @@ import (
 	"orbis.local/orbis/api"
 	"orbis.local/orbis/internal/asset"
 	"orbis.local/orbis/internal/board"
+	"orbis.local/orbis/internal/collaborator"
 	"orbis.local/orbis/internal/document"
 	"orbis.local/orbis/internal/identity"
 	"orbis.local/orbis/internal/integration"
@@ -34,6 +35,7 @@ type SetupService interface {
 }
 
 type Dependencies struct {
+	Collaborators         *collaborator.Service
 	CollaborationSockets  *CollaborationSockets
 	Imports               *integration.Imports
 	Versions              *document.Versions
@@ -98,7 +100,7 @@ func New(deps Dependencies) (*gin.Engine, error) {
 	})
 	r.GET("/openapi.json", func(c *gin.Context) { c.Data(http.StatusOK, "application/json", api.Contract) })
 	v1 := r.Group("/api/v1")
-	v1.GET("/workspaces/:workspace_id/documents/:document_id/collaboration/socket", h.pathIDs(), h.documentCollaborationSocket)
+	v1.GET("/workspaces/:workspace_id/documents/:document_id/collaboration/socket", h.pathIDs(), h.documentAccessScope(), h.documentCollaborationSocket)
 	v1.GET("/workspaces/:workspace_id/boards/:board_id/sync", h.pathIDs(), h.boardSocket)
 
 	r.GET("/s/:slug", h.publicResponseLimit(true), h.siteWeb)
@@ -200,7 +202,19 @@ func New(deps Dependencies) (*gin.Engine, error) {
 	private.POST("/auth/logout", h.logout)
 	private.GET("/workspaces", h.workspaces)
 	private.POST("/workspaces", h.createWorkspace)
+	private.GET("/collaborating-documents", h.collaboratingDocuments)
+	private.GET("/collaborating-documents/:document_id", h.collaboratingDocument)
+	private.POST("/document-invitations/:token/join", h.joinDocument)
 	scope := private.Group("/workspaces/:workspace_id", h.pathIDs())
+	docAccess := scope.Group("/documents/:document_id", h.documentAccessScope())
+	docAccess.GET("/assets/:asset_id/content", h.documentAssetContent)
+	docAccess.POST("/assets", h.uploadAsset)
+	docAccess.GET("/collaborators", h.documentCollaborators)
+	scope.GET("/documents/:document_id/collaborator-users", h.collaboratorUsers)
+	scope.PUT("/documents/:document_id/collaborators/:user_id", h.addCollaborator)
+	scope.DELETE("/documents/:document_id/collaborators/:user_id", h.removeCollaborator)
+	scope.PUT("/documents/:document_id/invitation-link", h.saveInvitationLink)
+	scope.POST("/documents/:document_id/join-requests/:user_id/decision", h.decideDocumentRequest)
 
 	scope.GET("/sheets", h.listSheets)
 	scope.POST("/sheets", h.createSheet)
@@ -287,42 +301,44 @@ func New(deps Dependencies) (*gin.Engine, error) {
 	scope.PUT("/collections/:collection_id/archive", h.archiveCollection)
 	scope.GET("/collections/:collection_id/documents", h.documents)
 	scope.POST("/collections/:collection_id/documents", h.createDocument)
-	scope.POST("/documents/:document_id/tables", h.createTable)
-	scope.GET("/documents/:document_id/tables/:table_id", h.tableMetadata)
-	scope.GET("/documents/:document_id/tables/:table_id/records", h.tableRecords)
-	scope.POST("/documents/:document_id/tables/:table_id/changes", h.changeTable)
-	scope.GET("/documents/:document_id/tables/:table_id/export", h.exportTable)
-	scope.HEAD("/documents/:document_id/tables/:table_id/export", h.exportTable)
-	scope.GET("/documents/:document_id", h.document)
-	scope.GET("/documents/:document_id/comments", h.comments)
-	scope.POST("/documents/:document_id/comments", h.createComment)
-	scope.PATCH("/documents/:document_id/comments/:comment_id", h.updateComment)
+	docAccess.POST("/tables", h.createTable)
+	docAccess.GET("/tables/:table_id", h.tableMetadata)
+	docAccess.GET("/tables/:table_id/records", h.tableRecords)
+	docAccess.POST("/tables/:table_id/changes", h.changeTable)
+	docAccess.GET("/tables/:table_id/export", h.exportTable)
+	docAccess.HEAD("/tables/:table_id/export", h.exportTable)
+	docAccess.GET("", h.document)
+	docAccess.GET("/comments", h.comments)
+	docAccess.POST("/comments", h.createComment)
+	docAccess.PATCH("/comments/:comment_id", h.updateComment)
 	scope.GET("/documents", h.workspaceDocuments)
 	scope.GET("/documents/archive", h.archivedDocuments)
 	scope.PATCH("/documents/:document_id/location", h.moveDocument)
 	scope.PUT("/documents/:document_id/archive", h.archiveDocument)
-	scope.GET("/documents/:document_id/content", h.content)
-	scope.PUT("/documents/:document_id/content", h.writeContent)
-	scope.GET("/documents/:document_id/revisions", h.revisions)
-	scope.GET("/documents/:document_id/versions", h.documentVersions)
-	scope.POST("/documents/:document_id/versions", h.createDocumentVersion)
-	scope.GET("/documents/:document_id/versions/:version_id", h.documentVersion)
-	scope.PUT("/documents/:document_id/versions/:version_id", h.editDocumentVersion)
-	scope.GET("/documents/:document_id/versions/:version_id/content", h.documentVersionContent)
-	scope.GET("/documents/:document_id/versions/:version_id/compare", h.compareDocumentVersions)
-	scope.POST("/documents/:document_id/versions/:version_id/restore", h.restoreDocumentVersion)
-	scope.POST("/documents/:document_id/restore", h.restore)
-	scope.GET("/documents/:document_id/blocks", h.blocks)
-	scope.GET("/documents/:document_id/blocks/:block_id", h.readDocumentBlock)
-	scope.GET("/documents/:document_id/children", h.childrenBlocks)
-	scope.GET("/documents/:document_id/outline", h.documentOutline)
+	docAccess.GET("/content", h.content)
+	docAccess.PUT("/content", h.writeContent)
+	docAccess.GET("/revisions", h.revisions)
+	docAccess.GET("/revisions/:revision/compare", h.compareRevision)
+	docAccess.GET("/versions/:version_id/revisions", h.versionRevisions)
+	docAccess.GET("/versions", h.documentVersions)
+	docAccess.POST("/versions", h.createDocumentVersion)
+	docAccess.GET("/versions/:version_id", h.documentVersion)
+	docAccess.PUT("/versions/:version_id", h.editDocumentVersion)
+	docAccess.GET("/versions/:version_id/content", h.documentVersionContent)
+	docAccess.GET("/versions/:version_id/compare", h.compareDocumentVersions)
+	docAccess.POST("/versions/:version_id/restore", h.restoreDocumentVersion)
+	docAccess.POST("/restore", h.restore)
+	docAccess.GET("/blocks", h.blocks)
+	docAccess.GET("/blocks/:block_id", h.readDocumentBlock)
+	docAccess.GET("/children", h.childrenBlocks)
+	docAccess.GET("/outline", h.documentOutline)
 	scope.GET("/documents/:document_id/changes", h.documentChanges)
-	scope.POST("/documents/:document_id/operations", h.applyDocumentCommands)
+	docAccess.POST("/operations", h.applyDocumentCommands)
 	scope.POST("/documents/:document_id/operations/preview", h.previewDocumentCommands)
-	scope.GET("/documents/:document_id/operations/:operation_id", h.documentCommandReceipt)
-	scope.POST("/documents/:document_id/collaboration", h.enableDocumentCollaboration)
-	scope.GET("/documents/:document_id/collaboration", h.documentCollaboration)
-	scope.POST("/documents/:document_id/collaboration/updates", h.updateDocumentCollaboration)
+	docAccess.GET("/operations/:operation_id", h.documentCommandReceipt)
+	docAccess.POST("/collaboration", h.enableDocumentCollaboration)
+	docAccess.GET("/collaboration", h.documentCollaboration)
+	docAccess.POST("/collaboration/updates", h.updateDocumentCollaboration)
 	return r, nil
 }
 

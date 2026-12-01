@@ -1,3 +1,4 @@
+import { z } from "zod";
 import * as Y from "yjs";
 import { collaborationScope, createCollaborationPersistence, type CollaborationCheckpoint, type CollaborationPersistence, type PendingCollaborationUpdate, type CollaborationTarget } from "./collaboration-persistence";
 import { validTableCopies, type TableCopyIntent } from "./table-copy";
@@ -16,7 +17,16 @@ export type CollaborationState = {
   updates?: string[];
   updated_at_ms: number;
 };
+const presenceMembersSchema = z.array(z.object({
+  session_id: z.string().uuid(), user_id: z.string().uuid(), user_name: z.string(),
+  block_id: z.string().uuid().nullable(), editing: z.boolean(),
+  cursor: z.string().regex(/^[it]:\d{1,10}:\d{1,16}:(0|-1)$/).optional(),
+}));
+export type DocumentPresence = z.infer<typeof presenceMembersSchema>[number];
 export type CollaborationProviderSnapshot = {
+  members?: DocumentPresence[];
+  draftSaved?: boolean;
+  submitting?: boolean;
   status: "initializing" | "connecting" | "online" | "offline" | "read_only" | "recovery" | "error" | "disposed";
   contentVersion: number;
   pendingCount: number;
@@ -28,6 +38,7 @@ export type CollaborationProviderSnapshot = {
 type Socket = Pick<WebSocket, "readyState" | "send" | "close" | "onopen" | "onmessage" | "onerror" | "onclose">;
 export type CollaborationNetwork = { online(): boolean; subscribe(listener: (online: boolean) => void): () => void };
 export type CollaborationProviderOptions = {
+  manualCommit?: boolean;
   documentId: string;
   workspaceId: string;
   userId: string;
@@ -126,10 +137,16 @@ export class DocumentCollaborationProvider {
   private readonly persisted = new Set<string>();
   private readonly transmitted = new Set<string>();
   private buffered: Uint8Array[] = [];
+  private draftTitle: { base: string; title: string } | undefined;
+  private sharedBlockIds: Set<string> | null = null;
+  private lastPresence = "";
+  private presence: { block_id: string | null; cursor?: string; editing: boolean } = { block_id: null, editing: false };
+  private presenceTimer: ReturnType<typeof setTimeout> | null = null;
   private bufferedTargets: CollaborationTarget[] = [];
   private stagedCopies: TableCopyIntent[] = [];
   private socket: Socket | null = null;
   private transportReady = false;
+  private capabilitiesConfirmed = false;
   private disposed = false;
   private started = false;
   private terminal = false;
@@ -156,6 +173,7 @@ export class DocumentCollaborationProvider {
     this.syncedVersion = options.initialState.content_version;
     this.contentVersion = options.initialState.content_version;
     this.snapshot = { status: "initializing", contentVersion: options.initialState.content_version, pendingCount: 0, isSaved: false, readOnly: options.readOnly ?? false, error: null, recoveries: [] };
+    this.intentBaseline.on("update", () => { this.sharedBlockIds = null; });
     this.doc.on("update", this.localUpdate);
   }
 
@@ -173,8 +191,8 @@ export class DocumentCollaborationProvider {
   }
 
   private notify(change: Partial<CollaborationProviderSnapshot> = {}) {
-    const pendingCount = this.pending.size + (this.buffered.length ? 1 : 0);
-    const next = { ...this.snapshot, ...change, contentVersion: this.contentVersion, pendingCount, isSaved: this.started && pendingCount === 0 && !this.terminal && !this.disposed };
+    const pendingCount = this.pending.size + (this.buffered.length || this.draftTitle ? 1 : 0);
+    const next = { ...this.snapshot, ...change, contentVersion: this.contentVersion, pendingCount, draftSaved: this.buffered.length === 0 && !this.draftTitle && [...this.pending.keys()].every(id => this.persisted.has(id)), submitting: !this.terminal && [...this.pending.values()].some(item => item.submitted === true), isSaved: this.started && pendingCount === 0 && !this.terminal && !this.disposed };
     if ((Object.keys(next) as Array<keyof CollaborationProviderSnapshot>).every(key => next[key] === this.snapshot[key])) return;
     this.snapshot = next;
     for (const listener of this.listeners) listener();
@@ -185,7 +203,7 @@ export class DocumentCollaborationProvider {
     const updates = (state.updates ?? []).map(decodeCollaborationUpdate);
     if (state.state) updates.unshift(typeof state.state === "string" ? decodeCollaborationUpdate(state.state) : state.state);
     const targets = [...this.bufferedTargets, ...[...this.pending.values()].flatMap(operation => operation.targets ?? [])];
-    if (targets.length) {
+    if (targets.length && updates.length) {
       const preview = new Y.Doc({ gc: false });
       try {
         Y.applyUpdate(preview, Y.encodeStateAsUpdate(this.doc));
@@ -210,9 +228,9 @@ export class DocumentCollaborationProvider {
   private checkpoint(): CollaborationCheckpoint {
     return { scope: this.scope, epoch: this.epoch, lane: this.lane, updatedAtMs: Date.now(), state: Y.encodeStateAsUpdate(this.doc), contentVersion: this.contentVersion, pending: [...this.pending.values()] };
   }
-  private persist(added: PendingCollaborationUpdate[] = [], acknowledged: string[] = []): Promise<void> {
-    if (this.buffered.length) {
-      const unsent = [...this.pending.values()].find(operation => !this.transmitted.has(operation.operation_id));
+  private persist(added: PendingCollaborationUpdate[] = [], acknowledged: string[] = [], submit = false): Promise<void> {
+    if (this.buffered.length || this.draftTitle) {
+      const unsent = [...this.pending.values()].find(operation => !this.transmitted.has(operation.operation_id) && (!this.options.manualCommit || operation.submitted === false));
       const update = Y.mergeUpdates([...(unsent ? [decodeCollaborationUpdate(unsent.update)] : []), ...this.buffered]);
       const targets = new Map<string, CollaborationTarget>();
       for (const target of [...(unsent?.targets ?? []), ...this.bufferedTargets]) {
@@ -222,7 +240,8 @@ export class DocumentCollaborationProvider {
       const allCopies = [...(unsent?.table_copies ?? []), ...this.stagedCopies];
       const visible = allCopies.length ? liveBlocks(this.doc) : null;
       const copies = allCopies.filter(copy => visible!.has(copy.block_id));
-      const operation: PendingCollaborationUpdate = { operation_id: unsent?.operation_id ?? newUUID(), sequence: unsent?.sequence ?? ++this.sequence, update: encodeCollaborationUpdate(update), targets: [...targets.values()], ...(copies.length ? { table_copies: copies } : {}) };
+      const operation: PendingCollaborationUpdate = { ...(this.options.manualCommit ? { submitted: false } : {}), ...((this.draftTitle ?? unsent?.title_change) ? { title_change: this.draftTitle ?? unsent?.title_change } : {}), operation_id: unsent?.operation_id ?? newUUID(), sequence: unsent?.sequence ?? ++this.sequence, update: encodeCollaborationUpdate(update), targets: [...targets.values()], ...(copies.length ? { table_copies: copies } : {}) };
+      this.draftTitle = undefined;
       this.buffered = [];
       this.bufferedTargets = [];
       this.stagedCopies = [];
@@ -231,10 +250,20 @@ export class DocumentCollaborationProvider {
       added = [...added, operation];
       this.notify();
     }
+    if (submit) {
+      for (const item of this.pending.values()) {
+        if (item.submitted !== false) continue;
+        const sealed = { ...item, submitted: true };
+        this.pending.set(item.operation_id, sealed);
+        this.persisted.delete(item.operation_id);
+        added = [...added.filter(entry => entry.operation_id !== item.operation_id), sealed];
+      }
+      this.notify();
+    }
     const checkpoint = this.checkpoint();
     const overBudget = this.pending.size > MAX_PENDING_OPERATIONS || [...this.pending.values()].some(operation => operation.table_copies && !validTableCopies(operation.table_copies)) || [...this.pending.values()].reduce((size, operation) => size + Math.ceil(operation.update.length * 3 / 4), 0) > MAX_PENDING_BYTES;
     if (overBudget) this.stop("recovery", "待保存的本机修改已达到离线缓存上限。内容仍已保留，请下载草稿并恢复连接后重新打开文档。");
-    const write = this.persistenceQueue.then(() => this.persistence.write(checkpoint, added, acknowledged)).then(() => { for (const operation of added) if (this.pending.get(operation.operation_id) === operation) this.persisted.add(operation.operation_id); this.sendNext(); });
+    const write = this.persistenceQueue.then(() => this.persistence.write(checkpoint, added, acknowledged)).then(() => { for (const operation of added) if (this.pending.get(operation.operation_id) === operation) this.persisted.add(operation.operation_id); this.notify(); this.sendNext(); });
     this.persistenceQueue = write.catch(error => { this.stop("error", error instanceof Error ? error : "本地协作草稿保存失败。"); });
     return write;
   }
@@ -249,7 +278,10 @@ export class DocumentCollaborationProvider {
           const id = type.getAttribute("orbisId") ?? type._map.get("orbisId")?.content.getContent()[0];
           const atomicOwner = typeof id === "string" && atomic;
           if (typeof id === "string") atomic = false;
-          if (typeof id === "string" && type._item.id.clock < (transaction.beforeState.get(type._item.id.client) ?? 0)) {
+          const item = type._item.id;
+          const existed = item.clock < (transaction.beforeState.get(item.client) ?? 0);
+          const shared = !this.options.manualCommit || item.clock < Y.getState(this.intentBaseline.store, item.client);
+          if (typeof id === "string" && existed && shared) {
             const key = `${type._item.id.client}:${type._item.id.clock}`;
             let contentHash: string | undefined;
             if (structural || atomicOwner) {
@@ -284,11 +316,15 @@ export class DocumentCollaborationProvider {
     this.bufferedTargets.push(...targets.values());
     this.buffered.push(update);
     this.notify();
-    if (this.bufferTimer === null) this.bufferTimer = setTimeout(() => { this.bufferTimer = null; void this.flushBuffered().catch(() => {}); }, this.options.debounceMs ?? (this.inFlight || !this.transportReady ? BACKPRESSURE_DELAY_MS : UPDATE_DELAY_MS));
+    this.schedulePresence();
+    this.scheduleDraftWrite();
   };
+  private scheduleDraftWrite() {
+    if (this.bufferTimer === null) this.bufferTimer = setTimeout(() => { this.bufferTimer = null; void this.flushBuffered().catch(() => {}); }, this.options.debounceMs ?? (this.inFlight || !this.transportReady ? BACKPRESSURE_DELAY_MS : UPDATE_DELAY_MS));
+  }
   private async flushBuffered(): Promise<void> {
     if (this.bufferTimer !== null) { clearTimeout(this.bufferTimer); this.bufferTimer = null; }
-    if (!this.buffered.length) { await this.persistenceQueue; return; }
+    if (!this.buffered.length && !this.draftTitle) { await this.persistenceQueue; return; }
     await this.persist();
     this.sendNext();
   }
@@ -299,19 +335,20 @@ export class DocumentCollaborationProvider {
   private async initialize() {
     try {
       this.laneClaim = await resolveDraftLane("collaboration:" + this.scope, { ...this.options.laneOptions, signal: this.startAbort.signal });
-      this.lane = this.laneClaim.laneId;
+      // 老版本客户端只会自动发送其原来的 lane，无法将新草稿作为旧的待发送记录重放。
+      this.lane = this.options.manualCommit ? `draft-${this.laneClaim.laneId}` : this.laneClaim.laneId;
       if (this.disposed) { this.laneClaim.release(); return; }
       const checkpoints = await this.persistence.read(this.scope);
       if (this.disposed) return;
       this.notify({ recoveries: checkpoints.filter(checkpoint => checkpoint.pending.length > 0) });
-      const local = this.options.readOnly || this.laneClaim.ownership !== "confirmed" ? [] : checkpoints.filter(checkpoint => checkpoint.epoch === this.epoch && checkpoint.lane === this.lane && checkpoint.pending.length > 0);
+      const local = this.options.readOnly || this.laneClaim.ownership !== "confirmed" ? [] : checkpoints.filter(checkpoint => checkpoint.epoch === this.epoch && (checkpoint.lane === this.lane || checkpoint.lane === this.laneClaim?.laneId) && checkpoint.pending.length > 0);
       for (const [index, checkpoint] of local.entries()) {
         if (index === 0) Y.applyUpdate(this.doc, checkpoint.state, REMOTE_ORIGIN);
         else {
           try { this.applyState({ ...this.options.initialState, state: encodeCollaborationUpdate(checkpoint.state) }); }
           catch (error) { this.stop("recovery", error instanceof Error ? error : "多个本机草稿需要人工恢复。"); throw error; }
         }
-        for (const operation of checkpoint.pending) { this.pending.set(operation.operation_id, operation); this.persisted.add(operation.operation_id); this.transmitted.add(operation.operation_id); }
+        for (const operation of checkpoint.pending) { this.pending.set(operation.operation_id, operation); this.persisted.add(operation.operation_id); if (!this.options.manualCommit || operation.submitted !== false) this.transmitted.add(operation.operation_id); }
       }
       const ordered = [...this.pending.values()].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
       this.pending.clear();
@@ -322,7 +359,7 @@ export class DocumentCollaborationProvider {
         this.stop("recovery", error instanceof Error ? error : "本机草稿与当前文档需要人工恢复。");
         throw error;
       }
-      for (const operation of this.pending.values()) Y.applyUpdate(this.intentBaseline, decodeCollaborationUpdate(operation.update), REMOTE_ORIGIN);
+      for (const operation of this.pending.values()) if (!this.options.manualCommit || operation.submitted !== false) Y.applyUpdate(this.intentBaseline, decodeCollaborationUpdate(operation.update), REMOTE_ORIGIN);
       this.started = true;
       this.notify({ recoveries: checkpoints.filter(checkpoint => (checkpoint.epoch !== this.epoch || this.options.readOnly || !local.includes(checkpoint)) && checkpoint.pending.length > 0) });
       await this.persist();
@@ -356,7 +393,9 @@ export class DocumentCollaborationProvider {
     }
   };
   private notifyOffline(error?: string) {
-    this.notify({ status: "offline", error: error ?? (this.pending.size || this.buffered.length ? "网络已断开，修改保留在本机，恢复连接后继续保存。" : null) });
+    const hasDraft = this.pending.size || this.buffered.length || this.draftTitle;
+    const detail = this.options.manualCommit ? "网络已断开，草稿保留在本机。" : "网络已断开，修改保留在本机，恢复连接后继续保存。";
+    this.notify({ status: "offline", error: error ?? (hasDraft ? detail : null) });
   }
   private connect() {
     if (this.disposed || this.terminal || this.socket || this.refreshing) return;
@@ -375,7 +414,7 @@ export class DocumentCollaborationProvider {
     socket.onopen = () => {
       void Promise.resolve(this.refreshedToken ?? this.options.token()).then(token => {
         if (this.socket !== socket || this.disposed || this.terminal) return;
-        socket.send(JSON.stringify({ type: "authenticate", token, protocol_version: 1, after_version: this.syncedVersion }));
+        socket.send(JSON.stringify({ type: "authenticate", token, protocol_version: 1, after_version: this.syncedVersion, observe_presence: Boolean(this.options.manualCommit) }));
       }).catch(() => this.stop("read_only", "登录状态已失效，本机修改仍已保留。"));
     };
     socket.onmessage = event => {
@@ -388,6 +427,8 @@ export class DocumentCollaborationProvider {
       if (this.socket !== socket) return;
       this.socket = null;
       this.transportReady = false;
+      this.capabilitiesConfirmed = false;
+      this.notify({ members: [] });
       this.inFlight = null;
       this.clearAckTimer();
       this.clearConnectionTimer();
@@ -395,13 +436,20 @@ export class DocumentCollaborationProvider {
     };
   }
   private receive(message: Record<string, unknown>) {
-    if (message.type === "ready") {
+    if (message.type === "presence") {
+      const parsed = presenceMembersSchema.safeParse(message.members);
+      if (parsed.success) this.notify({ members: parsed.data });
+    } else if (message.type === "ready") {
+      if (this.options.manualCommit && message.private_commits !== true) { this.stop("error", "服务端需要升级后才能提交个人草稿。"); return; }
       if (message.protocol_version !== undefined && message.protocol_version !== 1) throw new Error("协作协议版本不受支持。");
+      this.lastPresence = "";
+      this.capabilitiesConfirmed = true;
       this.transportReady = true;
       this.clearConnectionTimer();
       this.authRefreshAttempted = false;
       this.retryAttempt = 0;
       this.notify({ status: "online", error: null });
+      this.schedulePresence();
       this.sendNext();
     } else if (message.type === "state") {
       const state = message.data as CollaborationState;
@@ -420,6 +468,7 @@ export class DocumentCollaborationProvider {
       const id = message.operation_id;
       if (!this.pending.has(id)) return;
       this.pending.delete(id);
+      this.schedulePresence();
       this.persisted.delete(id);
       this.transmitted.delete(id);
       this.contentVersion = Math.max(this.contentVersion, Number(message.content_version));
@@ -441,8 +490,8 @@ export class DocumentCollaborationProvider {
     } else throw new Error("协作服务发送了不支持的消息类型。");
   }
   private sendNext() {
-    if (!this.transportReady || this.options.readOnly || this.terminal || this.disposed || this.inFlight || this.socket?.readyState !== 1) return;
-    const operation = this.pending.values().next().value as PendingCollaborationUpdate | undefined;
+    if ((this.options.manualCommit && !this.capabilitiesConfirmed) || !this.transportReady || this.options.readOnly || this.terminal || this.disposed || this.inFlight || this.socket?.readyState !== 1) return;
+    const operation = [...this.pending.values()].find(item => !this.options.manualCommit || item.submitted !== false);
     if (!operation || !this.persisted.has(operation.operation_id)) return;
     this.inFlight = operation.operation_id;
     if (!this.transmitted.has(operation.operation_id)) {
@@ -450,8 +499,8 @@ export class DocumentCollaborationProvider {
       Y.applyUpdate(this.intentBaseline, decodeCollaborationUpdate(operation.update), REMOTE_ORIGIN);
     }
     try {
-      const { targets, sequence: _sequence, ...wire } = operation;
-      this.socket.send(JSON.stringify({ type: "update", epoch: this.epoch, ...wire, ...(targets?.length ? { targets: targets.map(({ client, clock, content_hash }) => ({ client, clock, ...(content_hash ? { content_hash } : {}) })) } : {}) }));
+      const { targets, sequence: _sequence, submitted: _submitted, ...wire } = operation;
+      this.socket.send(JSON.stringify({ type: "update", epoch: this.epoch, ...(operation.submitted === true ? { commit: true } : {}), ...wire, ...(targets?.length ? { targets: targets.map(({ client, clock, content_hash }) => ({ client, clock, ...(content_hash ? { content_hash } : {}) })) } : {}) }));
       this.ackTimer = setTimeout(() => { this.ackTimer = null; this.socket?.close(); }, ACK_TIMEOUT_MS);
     } catch { this.socket.close(); }
   }
@@ -502,6 +551,9 @@ export class DocumentCollaborationProvider {
     this.clearAckTimer();
     this.clearConnectionTimer();
     this.transportReady = false;
+    this.capabilitiesConfirmed = false;
+    this.notify({ members: [] });
+    if (this.presenceTimer) { clearTimeout(this.presenceTimer); this.presenceTimer = null; }
     this.inFlight = null;
     const socket = this.socket;
     this.socket = null;
@@ -528,15 +580,57 @@ export class DocumentCollaborationProvider {
     }
   }
   async flush(options: { timeoutMs?: number } = {}): Promise<number> {
-    await this.start();
-    await this.flushBuffered();
+    if (!this.started) await this.start();
+    if (this.bufferTimer !== null) { clearTimeout(this.bufferTimer); this.bufferTimer = null; }
+    const write = this.options.manualCommit && (this.pending.size || this.buffered.length || this.draftTitle)
+      ? this.persist([], [], true) : this.flushBuffered();
+    // 只等待点击提交时已有的操作；等待磁盘或回执期间产生的新编辑仍是草稿。
+    const ids = new Set(this.pending.keys());
+    await write;
     if (this.terminal || this.disposed) throw new Error(this.snapshot.error ?? "协作编辑会话已关闭。");
-    if (!this.pending.size) return this.contentVersion;
+    if (![...ids].some(id => this.pending.has(id))) return this.contentVersion;
     return new Promise((resolve, reject) => {
-      const waiter = { ids: new Set(this.pending.keys()), resolve, reject, timer: setTimeout(() => { this.waiters.delete(waiter); reject(new Error("保存确认尚未收到，修改仍保留在本机，请恢复连接后重试。")); }, options.timeoutMs ?? ACK_TIMEOUT_MS) };
+      const waiter = { ids, resolve, reject, timer: setTimeout(() => { this.waiters.delete(waiter); reject(new Error("保存确认尚未收到，修改仍保留在本机，请恢复连接后重试。")); }, options.timeoutMs ?? ACK_TIMEOUT_MS) };
       this.waiters.add(waiter);
       this.sendNext();
     });
+  }
+  getTitleChange() {
+    return this.draftTitle ?? [...this.pending.values()].reverse().find(item => item.title_change)?.title_change;
+  }
+  stageTitle(title: string, base: string) {
+    const previous = this.getTitleChange();
+    const draft = [...this.pending.values()].find(item => item.submitted === false)?.title_change;
+    this.draftTitle = { base: this.draftTitle?.base ?? draft?.base ?? previous?.title ?? base, title };
+    this.notify();
+    this.scheduleDraftWrite();
+    this.schedulePresence();
+  }
+  saveDraft(): Promise<void> { return this.flushBuffered(); }
+
+  setEditingPosition(blockIds: Iterable<string>, relative?: Y.RelativePosition) {
+    this.sharedBlockIds ??= new Set(liveBlocks(this.intentBaseline).keys());
+    this.presence.block_id = null;
+    for (const id of blockIds) {
+      if (this.sharedBlockIds.has(id)) { this.presence.block_id = id; break; }
+    }
+    this.presence.cursor = undefined;
+    const anchor = relative?.item ?? relative?.type;
+    if (this.presence.block_id && relative && anchor && anchor.clock < Y.getState(this.intentBaseline.store, anchor.client)) {
+      this.presence.cursor = `${relative.item ? "i" : "t"}:${anchor.client}:${anchor.clock}:${relative.assoc < 0 ? -1 : 0}`;
+    }
+    this.schedulePresence();
+  }
+  private schedulePresence() {
+    if (!this.options.manualCommit || this.disposed || this.presenceTimer) return;
+    this.presenceTimer = setTimeout(() => {
+      this.presenceTimer = null;
+      if (!this.transportReady || this.socket?.readyState !== 1) return;
+      this.presence.editing = !this.options.readOnly && (this.pending.size > 0 || this.buffered.length > 0 || Boolean(this.draftTitle));
+      const frame = JSON.stringify({ type: "presence", presence: this.presence });
+      if (frame === this.lastPresence || !this.capabilitiesConfirmed) return;
+      try { this.socket.send(frame); this.lastPresence = frame; } catch { this.socket.close(); }
+    }, 200);
   }
   exportRecovery(): string {
     return JSON.stringify({ format: "orbis-collaboration-recovery-v1", document_id: this.options.documentId, epoch: this.epoch, content_version: this.contentVersion, state: encodeCollaborationUpdate(Y.encodeStateAsUpdate(this.doc)), pending: [...this.pending.values()], previous_epochs: this.snapshot.recoveries.map(checkpoint => ({ epoch: checkpoint.epoch, state: encodeCollaborationUpdate(checkpoint.state), pending: checkpoint.pending })) });

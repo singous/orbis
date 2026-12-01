@@ -73,6 +73,7 @@ test("embedded data tables preserve search, cell selection and edits when expand
     ],
   } }));
   await openWithSession(page, session, `/documents/${doc.id}`);
+  await expect(page.locator(".ProseMirror[contenteditable=true]")).toBeVisible();
   await page.getByRole("button", { name: "插入内容", exact: true, disabled: false }).click();
   await page.getByRole("option", { name: "数据表", exact: true }).click();
   const textField = { name: "文本" };
