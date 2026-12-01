@@ -29,10 +29,7 @@ async function findInvitation(directory: string, email: string): Promise<string 
   }
 }
 
-async function separateAccount(request: APIRequestContext, owner: TestSession): Promise<TestSession> {
-  const space = await responseData(
-    await request.post("/api/v1/workspaces", { headers: sessionHeaders(owner), data: { name: "独立账号测试空间" } }),
-  );
+async function inviteViewer(request: APIRequestContext, owner: TestSession, space: TestSession["workspace"]): Promise<TestSession> {
   const email = `collaborator-${crypto.randomUUID()}@example.com`;
   await responseData(
     await request.post(`/api/v1/workspaces/${space.id}/invitations`, {
@@ -52,7 +49,10 @@ async function separateAccount(request: APIRequestContext, owner: TestSession): 
 
 test("private drafts, shared presence, named history and document invitations", async ({ browser, request }) => {
   const owner = await ownerSession(request);
-  const guest = await separateAccount(request, owner);
+  const guestWorkspace = await responseData<TestSession["workspace"]>(
+    await request.post("/api/v1/workspaces", { headers: sessionHeaders(owner), data: { name: "独立账号测试空间" } }),
+  );
+  const guest = await inviteViewer(request, owner, guestWorkspace);
   const collection = await createCollection(request, owner, "提交与协作验收");
   const doc = await createDocument(request, owner, collection.id, "协作文档");
   const blockId = crypto.randomUUID();
@@ -166,4 +166,32 @@ test("private drafts, shared presence, named history and document invitations", 
     await authorContext.close();
     await guestContext.close();
   }
+});
+
+test("workspace viewers with a document editing grant upload attachments from the normal document route", async ({ page, request }) => {
+  const owner = await ownerSession(request);
+  const viewer = await inviteViewer(request, owner, owner.workspace);
+  const collection = await createCollection(request, owner, "单文档附件上传");
+  const doc = await createDocument(request, owner, collection.id, "附件测试");
+  const path = workspacePath(owner, `/documents/${doc.id}`);
+  await responseData(await request.put(`${path}/collaborators/${viewer.user.id}`, {
+    headers: sessionHeaders(owner), data: { role: "editor" },
+  }));
+
+  await openWithSession(page, viewer, `/documents/${doc.id}`);
+  const editor = page.getByRole("textbox", { name: "文档正文", exact: true });
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  const uploaded = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/assets"));
+  await page.getByLabel("选择上传文件", { exact: true }).setInputFiles({
+    name: "workspace-viewer.txt", mimeType: "text/plain", buffer: Buffer.from("document attachment"),
+  });
+  const result = await uploaded;
+  expect(new URL(result.url()).pathname).toBe(`${path}/assets`);
+  expect(result.status()).toBe(201);
+  await expect(editor).toContainText("workspace-viewer.txt");
+  await page.getByRole("button", { name: "提交更改", exact: true }).click();
+  await expect.poll(async () => {
+    const content = await responseData(await request.get(`${path}/content`, { headers: sessionHeaders(owner) }));
+    return content.blocks.some((block: { type: string }) => block.type === "file");
+  }).toBe(true);
 });

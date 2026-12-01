@@ -12,13 +12,13 @@ export function useManagedFiles(path: ManagedFilePath = "/assets", version?: num
   const queryClientRef = useRef(queryClient);
   queryClientRef.current = queryClient;
   const auth = useOptionalAuthRequest();
-  const authRef = useRef(auth);
-  authRef.current = auth;
   const sessionKey = useStore(authStore, getAuthSessionKey);
-  const cacheKey = [sessionKey, auth?.workspaceId, auth?.documentId, version].join("|");
+  const cacheKey = [sessionKey, auth?.workspaceId, auth?.documentId, auth?.uploadDocumentId, version].join("|");
+  const latest = useRef({ cacheKey, auth });
+  latest.current = { cacheKey, auth };
   const scope = useMemo(() => ({
     consumers: 0,
-    files: createManagedFiles(() => getAuthSessionKey(authStore.getState()) === sessionKey && authRef.current?.documentId === auth?.documentId ? authRef.current : null, path, version),
+    files: createManagedFiles(() => getAuthSessionKey(authStore.getState()) === sessionKey && latest.current.cacheKey === cacheKey ? latest.current.auth : null, path, version),
   }), [cacheKey, path]);
   const current = useRef(scope);
   current.current = scope;

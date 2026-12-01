@@ -20,7 +20,9 @@ export type ManagedFilePath = "/assets" | "/quick-note-assets";
 export async function uploadManagedFile(file: File, auth: AuthRequestOptions, signal?: AbortSignal, path: ManagedFilePath = "/assets"): Promise<string> {
   const body = new FormData();
   body.append("file", file);
-  const uploaded = uploadSchema.parse(await apiRequest(workspacePath(auth, auth.documentId && path === "/assets" ? `/documents/${auth.documentId}/assets` : path), { method: "POST", body, signal, ...authRequestOptions(auth) }));
+  const documentId = auth.documentId ?? auth.uploadDocumentId;
+  const uploadPath = path === "/assets" && documentId ? `/documents/${documentId}/assets` : path;
+  const uploaded = uploadSchema.parse(await apiRequest(workspacePath(auth, uploadPath), { method: "POST", body, signal, ...authRequestOptions(auth) }));
   return fileReference(uploaded.id);
 }
 
