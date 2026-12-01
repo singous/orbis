@@ -62,7 +62,8 @@ func requireGuestReferences(ctx context.Context, tx *gorm.DB, scope document.Dir
 	if err := tx.Where("id=? AND workspace_id=?", scope.DocumentID, scope.WorkspaceID).Take(&current).Error; err != nil {
 		return missing(err)
 	}
-	visible, err := ReferencedAssetIDs(ctx, tx, current.ID, current.ContentVersion, ids)
+	// Document guests can read renderer references from every retained committed version.
+	visible, err := referencedAssetIDsInRange(ctx, tx, current.ID, 1, current.ContentVersion, ids)
 	if err != nil {
 		return err
 	}

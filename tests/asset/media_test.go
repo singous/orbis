@@ -165,3 +165,43 @@ func TestMediaReferencesScopeHistoryAndIdempotency(t *testing.T) {
 		t.Fatal("invalid reference partially changed content")
 	}
 }
+
+func TestDocumentGuestReinsertsOnlyAssetsFromThisDocumentsHistory(t *testing.T) {
+	env := testenv.New(t)
+	owner, wid := env.Owner(t)
+	guest := env.AddUser(t, "history-editor@example.com")
+	base := "/api/v1/workspaces/" + wid
+	collection := testenv.Decode[struct{ ID string }](t, env.Call(t, "POST", base+"/collections", owner.AccessToken, map[string]any{"title": "Media history"}, 201))
+	newDocument := func(title string) string {
+		t.Helper()
+		doc := testenv.Decode[struct{ ID string }](t, env.Call(t, "POST", base+"/collections/"+collection.ID+"/documents", owner.AccessToken, map[string]any{"title": title}, 201))
+		return base + "/documents/" + doc.ID
+	}
+	image := func(id string) map[string]any {
+		return map[string]any{"id": uuid.NewString(), "type": "image", "props": map[string]any{"source": map[string]any{"type": "asset", "asset_id": id}}}
+	}
+	write := func(path, token string, version int, blocks []any, want int) {
+		t.Helper()
+		env.Call(t, "PUT", path+"/content", token, map[string]any{
+			"expected_version": version, "operation_id": uuid.NewString(), "title": "Media", "blocks": blocks,
+		}, want)
+	}
+
+	path := newDocument("Shared")
+	otherPath := newDocument("Other document")
+	retained := putFile(t, env, base+"/assets", owner.AccessToken, "retained.png", "image/png", imageBytes(t))
+	unrelated := putFile(t, env, base+"/assets", owner.AccessToken, "other.png", "image/png", imageBytes(t))
+	write(path, owner.AccessToken, 1, []any{image(retained.ID)}, 200)
+	write(otherPath, owner.AccessToken, 1, []any{image(unrelated.ID)}, 200)
+	env.Call(t, "PUT", path+"/collaborators/"+guest.User.ID, owner.AccessToken, map[string]any{"role": "editor"}, 200)
+
+	write(path, guest.AccessToken, 2, []any{}, 200)
+	assetPath := path + "/assets/" + retained.ID + "/content"
+	download(t, env, "GET", assetPath+"?version=2", guest.AccessToken, nil, 200)
+	download(t, env, "GET", assetPath, guest.AccessToken, nil, 404)
+	write(path, guest.AccessToken, 3, []any{image(unrelated.ID)}, 404)
+	write(path, guest.AccessToken, 3, []any{image(retained.ID)}, 200)
+	download(t, env, "GET", assetPath, guest.AccessToken, nil, 200)
+	env.Call(t, "PUT", path+"/collaborators/"+guest.User.ID, owner.AccessToken, map[string]any{"role": "viewer"}, 200)
+	write(path, guest.AccessToken, 4, []any{}, 403)
+}
