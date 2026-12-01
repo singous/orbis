@@ -390,7 +390,6 @@ export function ViewDialog({
                         value={filter.value}
                         readOnly={false}
                         onChange={(value) => setFilter(index, { value })}
-                        onCommit={() => {}}
                       />
                     )
                   ) : null}

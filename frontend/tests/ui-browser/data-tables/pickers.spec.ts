@@ -19,7 +19,7 @@ test("Enter commits at either boundary of a one-record grid without moving focus
   await expect(cell).toBeFocused();
 });
 
-test("single-choice stages selection and clearing until focus leaves the whole control", async ({ page }) => {
+test("single-choice changes its value immediately and requests a flush when focus leaves the whole control", async ({ page }) => {
   await installSession(page);
   await mountTableControl(page, "dt-single");
   const trigger = page.getByRole("combobox", { name: "状态" });
