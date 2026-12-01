@@ -10,29 +10,40 @@ import type { SiteBranding } from "../schemas";
 import type { NavigationNode, NavigationSection } from "./reader-model";
 import { pageHref } from "./reader-model";
 
-function branchContainsPage(branch: NavigationNode, slug?: string): boolean {
-  return branch.page.slug === slug || branch.children.some(child => branchContainsPage(child, slug));
-}
+type NavigationBranchProps = {
+  node: NavigationNode;
+  currentSlug?: string;
+  ancestorSlugs: ReadonlySet<string>;
+  basePath: string;
+  depth: number;
+  close: () => void;
+};
 
-function NavigationBranch({ node, currentSlug, basePath, depth, close }: { node: NavigationNode; currentSlug?: string; basePath: string; depth: number; close: () => void }) {
-  const containsCurrent = branchContainsPage(node, currentSlug);
-  const [open, setOpen] = useState(containsCurrent);
-  useEffect(() => setOpen(containsCurrent), [containsCurrent]);
+function NavigationBranch({ node, currentSlug, ancestorSlugs, basePath, depth, close }: NavigationBranchProps) {
+  const onCurrentPath = node.page.slug === currentSlug || ancestorSlugs.has(node.page.slug);
+  const [open, setOpen] = useState(onCurrentPath);
+  useEffect(() => setOpen(onCurrentPath), [onCurrentPath]);
   const link = <Link className={`block min-w-0 truncate rounded-[7px] py-[7px] pr-2.5 pl-[calc(10px+var(--ob-reader-tree-depth)*14px)] text-[length:var(--ob-prose-caption-size)] leading-[1.45] text-(--ob-reader-muted) hover:bg-(--ob-reader-surface-soft) hover:text-(--ob-reader-text) aria-[current=page]:bg-(--ob-reader-accent-soft) aria-[current=page]:font-[650] aria-[current=page]:text-(--ob-reader-accent) ${readerFocus}`} to={pageHref(basePath, node.page.slug)} aria-current={currentSlug === node.page.slug ? "page" : undefined} onClick={close}>{node.page.title}</Link>;
   if (!node.children.length) return <li className="site-reader-navigation-item min-w-0" style={{ "--ob-reader-tree-depth": depth } as React.CSSProperties}>{link}</li>;
   return <li className="site-reader-navigation-branch relative min-w-0" style={{ "--ob-reader-tree-depth": depth } as React.CSSProperties}>
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger aria-label={`${node.page.title} 的子页面`} className={`grid h-[calc(var(--ob-prose-caption-size)*1.45+14px)] w-full cursor-pointer grid-cols-[14px_minmax(0,1fr)] items-center aria-expanded:[&>svg]:rotate-90 ${readerFocus}`}><ChevronRight aria-hidden="true" size={14} className="text-(--ob-reader-muted) transition-transform duration-[140ms] ease-[ease] motion-reduce:transition-none" /></CollapsibleTrigger>
-      <CollapsibleContent keepMounted render={<ul />} className="m-0 ml-1.5 list-none border-l border-(--ob-reader-border) p-0">{node.children.map((child) => <NavigationBranch key={child.page.slug} node={child} currentSlug={currentSlug} basePath={basePath} depth={depth + 1} close={close} />)}</CollapsibleContent>
+      <CollapsibleContent keepMounted render={<ul />} className="m-0 ml-1.5 list-none border-l border-(--ob-reader-border) p-0">
+        {node.children.map(child => (
+          <NavigationBranch key={child.page.slug} node={child} currentSlug={currentSlug} ancestorSlugs={ancestorSlugs}
+            basePath={basePath} depth={depth + 1} close={close} />
+        ))}
+      </CollapsibleContent>
     </Collapsible>
     {/* 父文档链接与展开控件分开，收起分支时仍可打开父文档。 */}
     <span className="absolute top-0 right-0 left-3.5 [&>a]:pl-[calc(2px+var(--ob-reader-tree-depth)*14px)]">{link}</span>
   </li>;
 }
 
-export function Navigation({ sections, currentSlug, basePath, open, close, description, footerLinks, modal, returnFocusRef }: {
+export function Navigation({ sections, currentSlug, ancestorSlugs, basePath, open, close, description, footerLinks, modal, returnFocusRef }: {
   sections: NavigationSection[];
   currentSlug?: string;
+  ancestorSlugs: ReadonlySet<string>;
   basePath: string;
   open: boolean;
   close: () => void;
@@ -77,7 +88,12 @@ export function Navigation({ sections, currentSlug, basePath, open, close, descr
       <nav aria-label="站点导航">
         {sections.map((section, index) => <section className="mb-[25px]" key={`${section.label}-${index}`}>
           <h2 className="mx-2.5 mt-0 mb-[9px] text-[length:var(--text-sm)] font-[680] tracking-[.01em] text-(--ob-reader-text)">{section.label}</h2>
-          <ul className="m-0 list-none p-0">{section.nodes.map((node) => <NavigationBranch key={node.page.slug} node={node} currentSlug={currentSlug} basePath={basePath} depth={0} close={close} />)}</ul>
+          <ul className="m-0 list-none p-0">
+            {section.nodes.map(node => (
+              <NavigationBranch key={node.page.slug} node={node} currentSlug={currentSlug} ancestorSlugs={ancestorSlugs}
+                basePath={basePath} depth={0} close={close} />
+            ))}
+          </ul>
         </section>)}
       </nav>
       <footer className="site-reader-navigation-footer mt-auto flex flex-wrap gap-3 border-t border-(--ob-reader-border) px-2.5 pt-[25px] pb-0.5 text-[length:var(--ob-prose-caption-size)] text-(--ob-reader-muted)">

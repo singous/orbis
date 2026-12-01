@@ -242,6 +242,22 @@ describe("published site reader", () => {
     expect(screen.getByText("发布一个可供团队访问的站点。")).toBeInTheDocument();
   });
 
+  it("keeps a manual collapse until the current page leaves and re-enters the branch", async () => {
+    const user = userEvent.setup();
+    const reader = (slug: string) => <MemoryRouter><SiteReader snapshot={snapshot} basePath="/s/developer" pageSlug={slug} /></MemoryRouter>;
+    const view = renderTestingLibrary(reader("deploy"));
+    const branch = screen.getByRole("button", { name: "开始使用 的子页面" });
+    expect(branch).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(branch);
+    view.rerender(reader("start"));
+    expect(branch).toHaveAttribute("aria-expanded", "false");
+    view.rerender(reader("security"));
+    expect(branch).toHaveAttribute("aria-expanded", "false");
+    view.rerender(reader("deploy"));
+    expect(branch).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("redirects old published paths to their current page", () => {
     render(
       <MemoryRouter initialEntries={["/s/developer/old-deploy"]}>
