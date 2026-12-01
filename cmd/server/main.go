@@ -62,15 +62,17 @@ func run(args []string, logger *slog.Logger) error {
 		if err := config.ValidateDatabaseURL(databaseURL); err != nil {
 			return err
 		}
-		if err := migrations.Up(databaseURL); err != nil {
-			return err
-		}
-		logger.Info("Database migrations completed", "version", migrations.Version)
-		return nil
+		return migrateDatabase(databaseURL, logger)
 	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
+	}
+	if action == "serve" && cfg.AutoMigrate {
+		logger.Info("Applying database migrations before server startup", "target_version", migrations.Version)
+		if err := migrateDatabase(cfg.DatabaseURL, logger); err != nil {
+			return fmt.Errorf("migrate database before startup: %w", err)
+		}
 	}
 	if action != "serve" {
 		cfg.RedisURL = ""
@@ -143,6 +145,14 @@ func run(args []string, logger *slog.Logger) error {
 		serveErr = nil
 	}
 	return errors.Join(shutdownErr, serveErr, application.Close())
+}
+
+func migrateDatabase(databaseURL string, logger *slog.Logger) error {
+	if err := migrations.Up(databaseURL); err != nil {
+		return err
+	}
+	logger.Info("Database migrations completed", "version", migrations.Version)
+	return nil
 }
 
 func checkHealth() error {
