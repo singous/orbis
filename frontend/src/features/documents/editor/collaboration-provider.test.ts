@@ -700,6 +700,35 @@ describe("private document commits", () => {
     expect(first.server.updates()).toHaveLength(1);
   });
 
+  it.each([
+    { kind: "legacy autosave", manualCommit: false, commit: undefined },
+    { kind: "explicit commit", manualCommit: true, commit: true },
+  ])("replays a restored $kind while newer unpublished edits stay private", async ({ manualCommit, commit }) => {
+    const network = new FakeNetwork(false);
+    const server = new FakeServer();
+    const factory = new IDBFactory();
+    const first = await setup({ manualCommit, network }, server, factory, "offline");
+    first.provider.doc.getText("text").insert(6, " queued");
+    await expect(first.provider.flush({ timeoutMs: 5 })).rejects.toThrow("保存确认尚未收到");
+    const [queued] = JSON.parse(first.provider.exportRecovery()).pending;
+    expect(queued.submitted).toBe(commit);
+    await first.provider.dispose();
+
+    const { provider } = await setup({ manualCommit: true, network }, server, factory, "offline");
+    const text = provider.doc.getText("text");
+    text.insert(text.length, " private");
+    await provider.saveDraft();
+    network.set(true);
+
+    await vi.waitFor(() => expect(provider.getSnapshot().pendingCount).toBe(1));
+    expect(server.updates()).toHaveLength(1);
+    const [sent] = server.updates();
+    expect(sent).toMatchObject({ operation_id: queued.operation_id, update: queued.update });
+    expect(sent.commit).toBe(commit);
+    expect(server.doc.getText("text").toString()).toBe("server queued");
+    expect(text.toString()).toBe("server queued private");
+  });
+
   it("keeps edits after an uncertain submission in a new private draft", async () => {
     const { provider, server } = await setup({ manualCommit: true });
     server.acknowledge = false;
