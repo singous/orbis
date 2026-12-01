@@ -5,7 +5,7 @@ import { Input } from "@orbis/ui/input";
 import { Combobox } from "@orbis/ui/combobox";
 import { Checkbox } from "@orbis/ui/checkbox";
 import { ConfirmAction } from "../../shared/ui/ConfirmAction";
-import { useAuthRequest } from "../../shared/auth/use-auth-request";
+import { useAuthRequest, type AuthRequestOptions } from "../../shared/auth/use-auth-request";
 import { reportError } from "../../shared/api/request-feedback";
 import {
   addCollaborator,
@@ -20,6 +20,76 @@ const permissions = [
   { value: "viewer", label: "可查看" },
   { value: "editor", label: "可编辑" },
 ];
+
+function CollaboratorSearchForm({ noteId, auth, saving, onInvite }: {
+  noteId: string;
+  auth: AuthRequestOptions;
+  saving: boolean;
+  onInvite: (userId: string, role: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [role, setRole] = useState("viewer");
+  const [searched, setSearched] = useState(false);
+  const lookup = useQuery({
+    queryKey: ["document-collaborator-users", auth.workspaceId, noteId, search],
+    queryFn: ({ signal }) => findCollaboratorUsers(noteId, search, auth, signal),
+    enabled: false,
+    retry: false,
+    gcTime: 0,
+  });
+  const users = searched && lookup.isSuccess && !lookup.isFetching ? lookup.data : undefined;
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setSearched(true);
+        void lookup.refetch();
+      }}
+    >
+      <label className="grid gap-2 text-sm">
+        用户名或邮箱
+        <Input
+          value={search}
+          required
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setSearched(false);
+          }}
+        />
+      </label>
+      <Combobox
+        label="邀请权限"
+        value={role}
+        items={permissions}
+        onValueChange={(value) => {
+          if (value) setRole(value);
+        }}
+      />
+      <Button type="submit" variant="secondary" disabled={saving || lookup.isFetching}>
+        查找用户
+      </Button>
+      {users?.length === 0 ? <p>没有找到这个用户。</p> : null}
+      {users?.map((user) => (
+        <div key={user.id} className="flex items-center justify-between gap-3 text-sm">
+          <span>
+            {user.name}
+            <span className="block text-xs text-muted-foreground">{user.email}</span>
+          </span>
+          <Button
+            aria-label={`添加协作者 ${user.name}`}
+            type="button"
+            disabled={saving}
+            onClick={() => onInvite(user.id, role)}
+          >
+            添加协作者
+          </Button>
+        </div>
+      ))}
+    </form>
+  );
+}
+
 export function CollaboratorManagement({ noteId }: { noteId: string }) {
   const auth = useAuthRequest();
   const client = useQueryClient();
@@ -30,12 +100,8 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
     retry: false,
     refetchInterval: 10_000,
   });
-  const [search, setSearch] = useState("");
-  const [role, setRole] = useState("viewer");
   const [linkRole, setLinkRole] = useState<"viewer" | "editor">("viewer");
   const [approval, setApproval] = useState(false);
-  const [users, setUsers] = useState<Awaited<ReturnType<typeof findCollaboratorUsers>>>([]);
-  const [searched, setSearched] = useState(false);
   const write = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
     onSuccess: async () => {
@@ -72,57 +138,12 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
     );
   return (
     <div className="grid gap-5 py-4" aria-label="协作者管理">
-      <form
-        className="grid gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          write.mutate(async () => {
-            setUsers(await findCollaboratorUsers(noteId, search, auth));
-            setSearched(true);
-          });
-        }}
-      >
-        <label className="grid gap-2 text-sm">
-          用户名或邮箱
-          <Input
-            value={search}
-            required
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setSearched(false);
-              setUsers([]);
-            }}
-          />
-        </label>
-        <Combobox
-          label="邀请权限"
-          value={role}
-          items={permissions}
-          onValueChange={(value) => {
-            if (value) setRole(value);
-          }}
-        />
-        <Button type="submit" variant="secondary" disabled={write.isPending}>
-          查找用户
-        </Button>
-        {searched && !users.length ? <p>没有找到这个用户。</p> : null}
-        {users.map((user) => (
-          <div key={user.id} className="flex items-center justify-between gap-3 text-sm">
-            <span>
-              {user.name}
-              <span className="block text-xs text-muted-foreground">{user.email}</span>
-            </span>
-            <Button
-              aria-label={`添加协作者 ${user.name}`}
-              type="button"
-              disabled={write.isPending}
-              onClick={() => write.mutate(() => addCollaborator(noteId, user.id, role, auth))}
-            >
-              添加协作者
-            </Button>
-          </div>
-        ))}
-      </form>
+      <CollaboratorSearchForm
+        noteId={noteId}
+        auth={auth}
+        saving={write.isPending}
+        onInvite={(userId, role) => write.mutate(() => addCollaborator(noteId, userId, role, auth))}
+      />
       <section className="grid gap-3 border-t pt-4" aria-label="协作邀请链接">
         <h3 className="font-semibold">邀请链接</h3>
         <Combobox

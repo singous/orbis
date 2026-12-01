@@ -421,7 +421,7 @@ function DataTableEditor({
           onCell={(row, field, value) =>
             table.stage({ upserts: [{ id: row, values: { [field]: value } }] })
           }
-          onCommit={save}
+          onFlush={save}
           onRecord={setRecord}
           onField={setField}
         />
@@ -548,7 +548,7 @@ function DataTableEditor({
                         ],
                       })
                     }
-                    onCommit={save}
+                    onFlush={save}
                   />
                 </label>
               ))}

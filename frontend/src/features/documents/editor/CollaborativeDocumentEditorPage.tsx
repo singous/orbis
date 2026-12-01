@@ -26,7 +26,7 @@ import { authStore } from "../../../shared/auth/auth-store";
 import { DocumentAccessContext, useOptionalAuthRequest } from "../../../shared/auth/use-auth-request";
 import { registerPendingNavigation } from "../../../shared/navigation/pending-navigation";
 import type { NoteChildrenPage } from "../../../shared/api/schemas";
-import { canMutateWorkspaceContent } from "../../workspace/capabilities";
+import { resolveDocumentEditingAccess } from "../document-editing-access";
 import { ShareButton } from "../../sharing/ShareButton";
 import { TableHostContext, type PendingTableWriter, type TableHost } from "../../data-tables/context";
 import type { RestoreSavedRevision } from "../../collaboration/DocumentCollaborationPanel";
@@ -91,8 +91,7 @@ export default function CollaborativeDocumentEditorPage() {
   const invited = useContext(DocumentAccessContext);
   const workspaceId = invited?.workspaceId ?? workspace?.id;
   const noteQuery = useNote(noteId);
-  const workspaceEditor = !invited && canMutateWorkspaceContent(workspace);
-  const canEdit = noteQuery.data?.collaborator_access?.can_edit ?? (invited ? invited.role !== "viewer" : workspaceEditor);
+  const { canEdit, canUseWorkspaceActions } = resolveDocumentEditingAccess(noteQuery.data, workspace, invited);
   const auth = useOptionalAuthRequest();
   const authRef = useRef(auth); authRef.current = auth;
   const notebook = useNotebook(invited ? undefined : noteQuery.data?.notebook_id).data;
@@ -513,20 +512,149 @@ export default function CollaborativeDocumentEditorPage() {
   }), [workspaceId, noteId, copies, tableWriters]);
 
   if (fallback) return <LegacyDocumentEditorPage />;
-  const saved = state.isSaved && titleStatus === "saved";
-  const saveError = Boolean(editorError || state.error);
-  const saveState = !canEdit ? "readonly" : state.status === "offline" ? "offline" : state.status === "recovery" ? "recovery" : saveError ? "error" : busy || state.submitting || titleStatus === "saving" ? "saving" : saved ? "saved" : "dirty";
-  const displayTitle = provider ? title : noteQuery.data?.title ?? title;
-  const breadcrumb = <DocumentBreadcrumb notebookId={noteQuery.data?.notebook_id} notebookTitle={notebook?.title} title={displayTitle || "未命名文档"} />;
-  const toolbar = <div className={documentHeaderActionsClassName}>{(provider && recoveries.length) || (provider && (state.recoveries.length || state.status === "recovery")) || (provider && (error || editorError || state.error)) || (metadataDrafts.status.status === "failed") ? <DraftActions>{provider && recoveries.length ? <section><h3 className="mb-2 text-sm font-semibold">其他草稿</h3><div className="mt-3 flex flex-wrap gap-2">{recoveries.map(entry => <div key={entry.record.scopeKey} className="flex flex-wrap items-center gap-2"><span>“{entry.record.current.title || "未命名文档"}”（基础版本 {entry.record.saved.version}）</span><Button size="sm" disabled={readOnly || recoveries.some(other => other.source === entry.source && other.owned && other.record.scopeKey !== entry.record.scopeKey)} onClick={() => void recover(entry).catch(() => {})}>恢复草稿</Button><Button size="sm" variant="secondary" onClick={() => download(`orbis-local-draft-${noteId}.json`, JSON.stringify(entry.record))}>下载完整草稿</Button><Button size="sm" variant="secondary" onClick={() => downloadLegacyMarkdown(entry)}>下载 Markdown</Button>{entry.owned ? <ConfirmAction title="放弃此草稿" description="这份本机草稿将被清除。需要保留时，请先下载完整草稿。" confirmLabel="确认放弃" disabled={busy} onConfirm={() => discardRecovery(entry)}><Button size="sm" variant="ghost" disabled={busy}>放弃此草稿</Button></ConfirmAction> : <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discardRecovery(entry).catch(reportError)}>稍后处理</Button>}</div>)}</div></section> : null}
-{provider && (state.recoveries.length || state.status === "recovery") ? <section><h3 className="mb-2 text-sm font-semibold">保留的协作副本</h3><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary" onClick={() => download(`orbis-collaboration-recovery-${noteId}.json`, provider.exportRecovery())}>下载本机草稿</Button>{state.recoveries.map((checkpoint, index) => <Button key={checkpoint.epoch + "-" + index} variant="secondary" onClick={() => downloadCollaborationMarkdown(checkpoint)}>下载草稿 Markdown（版本 {checkpoint.contentVersion}）</Button>)}{canEdit && state.status === "recovery" ? <Button variant="secondary" disabled={busy} onClick={() => void openServerKeepingRecovery().catch(() => {})}>保留本机草稿并载入服务端</Button> : !canEdit ? <Button variant="ghost" onClick={() => window.location.reload()}>重新载入</Button> : null}</div></section> : null}
-{provider && (error || editorError || state.error) ? <section><h3 className="mb-2 text-sm font-semibold">当前修改</h3><div className="mt-3 flex flex-wrap gap-2"><Button variant="secondary"  disabled={state.readOnly || busy} onClick={() => void commitDraft().then(() => setError(null)).catch(cause => setError(message(cause, "保存确认尚未收到。")))}><RefreshCw aria-hidden="true" size={14} />重试保存</Button><Button variant="secondary"  onClick={() => download(`${normalizedTitle(title)}.md`, v2ToMarkdown(bodySnapshot().blocks), "text/markdown")}><Download aria-hidden="true" size={14} />下载本地 Markdown</Button><Button variant="ghost" onClick={() => download(`orbis-collaboration-recovery-${noteId}.json`, provider.exportRecovery())}>下载完整恢复副本</Button></div></section> : null}
-{metadataDrafts.status.status === "failed" ? <section><h3 className="mb-2 text-sm font-semibold">保存标题副本</h3><Button variant="ghost" onClick={() => void metadataDrafts.controller.flush().catch(() => {})}>重试保存到本机</Button></section> : null}</DraftActions> : null}<DocumentSaveStatus
-    state={provider && editor ? saveState : error ? "error" : "loading"}
-    label={state.status === "recovery" ? "本机草稿需要恢复" : !provider && error ? "读取失败" : state.submitting ? "正在提交…" : state.pendingCount ? (state.draftSaved ? "草稿已存本机 · 待提交" : "正在保存草稿…") : saveState === "offline" ? "离线，本机草稿已保留" : undefined}
-  />{provider ? <CollaborationMembers members={state.members ?? []} userId={userId} /> : null}
-    {canEdit ? <Button size="sm" disabled={!provider || readOnly || (state.isSaved && normalizedTitle(title) === normalizedTitle(savedTitle.current))} onClick={() => void performBusy(async () => { await commitDraft(); }).catch(() => {})}>{busy || state.submitting ? "正在提交…" : "提交更改"}</Button> : null}
-    {noteQuery.data && (workspaceEditor || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={workspaceEditor} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={title || noteQuery.data.title} /> : null) : null}{releaseFeatures.documentCollaboration && <Button ref={collaborationTrigger} type="button" size="icon" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={collaborationOpen} disabled={!provider || busy} onClick={() => { setCollaborationMounted(true); setCollaborationSession(value => value + 1); setCollaborationOpen(true); }} variant="secondary"><MessageSquare aria-hidden="true" size={16} /></Button>}{workspaceEditor ? <DropdownMenu><DropdownMenuTrigger disabled={!provider || busy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} /><DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作"><DropdownMenuItem label="归档文档" disabled={!provider || busy} onClick={() => { void archive().catch(() => {}); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem></DropdownMenuContent></DropdownMenu> : null}</div>;
+  const note = noteQuery.data;
+  const displayTitle = provider ? title : note?.title ?? title;
+  const needsRecovery = state.status === "recovery";
+  const submitting = busy || Boolean(state.submitting);
+  function editorSaveState() {
+    if (!canEdit) return "readonly";
+    if (state.status === "offline") return "offline";
+    if (needsRecovery) return "recovery";
+    if (editorError || state.error) return "error";
+    if (submitting || titleStatus === "saving") return "saving";
+    return state.isSaved && titleStatus === "saved" ? "saved" : "dirty";
+  }
+  const saveState = editorSaveState();
+  const openingStatus = error ? "error" : "loading";
+  let saveLabel: string | undefined;
+  if (needsRecovery) saveLabel = "本机草稿需要恢复";
+  else if (!provider && error) saveLabel = "读取失败";
+  else if (state.submitting) saveLabel = "正在提交…";
+  else if (state.pendingCount) saveLabel = state.draftSaved ? "草稿已存本机 · 待提交" : "正在保存草稿…";
+  else if (saveState === "offline") saveLabel = "离线，本机草稿已保留";
+
+  const hasOtherDrafts = provider !== null && recoveries.length > 0;
+  const hasCollaborationCopies = provider !== null && (state.recoveries.length > 0 || needsRecovery);
+  const hasFailedChanges = provider !== null && Boolean(error || editorError || state.error);
+  const titleCheckpointFailed = metadataDrafts.status.status === "failed";
+  const showDraftActions = hasOtherDrafts || hasCollaborationCopies || hasFailedChanges || titleCheckpointFailed;
+  const documentActionsDisabled = !provider || busy;
+  const submitDisabled = !provider || readOnly || (state.isSaved && normalizedTitle(title) === normalizedTitle(savedTitle.current));
+
+  function downloadCollaborationRecovery() {
+    if (provider) download(`orbis-collaboration-recovery-${noteId}.json`, provider.exportRecovery());
+  }
+  function retryCommit() {
+    void commitDraft().then(() => setError(null)).catch(cause => setError(message(cause, "保存确认尚未收到。")));
+  }
+
+  const breadcrumb = <DocumentBreadcrumb notebookId={note?.notebook_id} notebookTitle={notebook?.title} title={displayTitle || "未命名文档"} />;
+  const toolbar = (
+    <div className={documentHeaderActionsClassName}>
+      {showDraftActions ? (
+        <DraftActions>
+          {hasOtherDrafts ? (
+            <section>
+              <h3 className="mb-2 text-sm font-semibold">其他草稿</h3>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {recoveries.map(entry => {
+                  const restoreDisabled = readOnly || recoveries.some(other =>
+                    other.source === entry.source && other.owned && other.record.scopeKey !== entry.record.scopeKey,
+                  );
+                  return (
+                    <div key={entry.record.scopeKey} className="flex flex-wrap items-center gap-2">
+                      <span>“{entry.record.current.title || "未命名文档"}”（基础版本 {entry.record.saved.version}）</span>
+                      <Button size="sm" disabled={restoreDisabled} onClick={() => void recover(entry).catch(() => {})}>恢复草稿</Button>
+                      <Button size="sm" variant="secondary" onClick={() => download(`orbis-local-draft-${noteId}.json`, JSON.stringify(entry.record))}>下载完整草稿</Button>
+                      <Button size="sm" variant="secondary" onClick={() => downloadLegacyMarkdown(entry)}>下载 Markdown</Button>
+                      {entry.owned ? (
+                        <ConfirmAction title="放弃此草稿" description="这份本机草稿将被清除。需要保留时，请先下载完整草稿。" confirmLabel="确认放弃"
+                          disabled={busy} onConfirm={() => discardRecovery(entry)}>
+                          <Button size="sm" variant="ghost" disabled={busy}>放弃此草稿</Button>
+                        </ConfirmAction>
+                      ) : (
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discardRecovery(entry).catch(reportError)}>稍后处理</Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+          {hasCollaborationCopies ? (
+            <section>
+              <h3 className="mb-2 text-sm font-semibold">保留的协作副本</h3>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={downloadCollaborationRecovery}>下载本机草稿</Button>
+                {state.recoveries.map((checkpoint, index) => (
+                  <Button key={checkpoint.epoch + "-" + index} variant="secondary" onClick={() => downloadCollaborationMarkdown(checkpoint)}>
+                    下载草稿 Markdown（版本 {checkpoint.contentVersion}）
+                  </Button>
+                ))}
+                {canEdit && needsRecovery ? (
+                  <Button variant="secondary" disabled={busy} onClick={() => void openServerKeepingRecovery().catch(() => {})}>保留本机草稿并载入服务端</Button>
+                ) : null}
+                {!canEdit ? <Button variant="ghost" onClick={() => window.location.reload()}>重新载入</Button> : null}
+              </div>
+            </section>
+          ) : null}
+          {hasFailedChanges ? (
+            <section>
+              <h3 className="mb-2 text-sm font-semibold">当前修改</h3>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="secondary" disabled={state.readOnly || busy} onClick={retryCommit}>
+                  <RefreshCw aria-hidden="true" size={14} />重试保存
+                </Button>
+                <Button variant="secondary" onClick={() => download(`${normalizedTitle(title)}.md`, v2ToMarkdown(bodySnapshot().blocks), "text/markdown")}>
+                  <Download aria-hidden="true" size={14} />下载本地 Markdown
+                </Button>
+                <Button variant="ghost" onClick={downloadCollaborationRecovery}>下载完整恢复副本</Button>
+              </div>
+            </section>
+          ) : null}
+          {titleCheckpointFailed ? (
+            <section>
+              <h3 className="mb-2 text-sm font-semibold">保存标题副本</h3>
+              <Button variant="ghost" onClick={() => void metadataDrafts.controller.flush().catch(() => {})}>重试保存到本机</Button>
+            </section>
+          ) : null}
+        </DraftActions>
+      ) : null}
+      <DocumentSaveStatus state={provider && editor ? saveState : openingStatus} label={saveLabel} />
+      {provider ? <CollaborationMembers members={state.members ?? []} userId={userId} /> : null}
+      {canEdit ? (
+        <Button size="sm" disabled={submitDisabled} onClick={() => void performBusy(async () => { await commitDraft(); }).catch(() => {})}>
+          {submitting ? "正在提交…" : "提交更改"}
+        </Button>
+      ) : null}
+      {releaseFeatures.documentSharing && note && (canUseWorkspaceActions || note.collaborator_access?.view) ? (
+        <ShareButton collaborators={note.collaborator_access?.view} publicSharing={canUseWorkspaceActions} notebookId={note.notebook_id!} noteId={noteId} title={title || note.title} />
+      ) : null}
+      {releaseFeatures.documentCollaboration && (
+        <Button ref={collaborationTrigger} type="button" size="icon" variant="secondary" aria-label="评论与历史"
+          aria-haspopup="dialog" aria-expanded={collaborationOpen} disabled={documentActionsDisabled}
+          onClick={() => {
+            setCollaborationMounted(true);
+            setCollaborationSession(value => value + 1);
+            setCollaborationOpen(true);
+          }}>
+          <MessageSquare aria-hidden="true" size={16} />
+        </Button>
+      )}
+      {canUseWorkspaceActions ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger disabled={documentActionsDisabled} render={
+            <Button type="button" aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>
+          } />
+          <DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作">
+            <DropdownMenuItem label="归档文档" disabled={documentActionsDisabled} onClick={() => { void archive().catch(() => {}); }}>
+              <Archive aria-hidden="true" size={16} /><span>归档文档</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </div>
+  );
   return <DocumentShell editorLayout pendingFormat={canEdit && !error ? <DocumentFormatToolbar /> : undefined} breadcrumb={breadcrumb} toolbar={toolbar} notebookId={noteQuery.data?.notebook_id} activeNoteId={noteId}>
     <EditorLayout outlineStore={outlineStore} pending={(!provider || !editor) && !error}>
       <article ref={bodyRef} className={editorCanvasClassName}>

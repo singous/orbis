@@ -57,6 +57,17 @@ export type CollaborationProviderOptions = {
   network?: CollaborationNetwork;
   connectionTimeoutMs?: number;
 };
+type PersistOptions = {
+  added?: PendingCollaborationUpdate[];
+  acknowledged?: string[];
+  submitDrafts?: boolean;
+};
+
+// 旧版自动保存记录省略 submitted，显式提交写 true。两者都需要重发，false 标记仍待提交的草稿。
+function isPrivateDraft(operation: PendingCollaborationUpdate): boolean {
+  return operation.submitted === false;
+}
+
 const REMOTE_ORIGIN = Symbol("orbis-durable-collaboration");
 const UPDATE_DELAY_MS = 150, BACKPRESSURE_DELAY_MS = 750, RECONNECT_DELAY_MS = 500, MAX_RECONNECT_DELAY_MS = 15000, ACK_TIMEOUT_MS = 15000;
 const MAX_PENDING_OPERATIONS = 64, MAX_PENDING_BYTES = 16 << 20;
@@ -192,7 +203,15 @@ export class DocumentCollaborationProvider {
 
   private notify(change: Partial<CollaborationProviderSnapshot> = {}) {
     const pendingCount = this.pending.size + (this.buffered.length || this.draftTitle ? 1 : 0);
-    const next = { ...this.snapshot, ...change, contentVersion: this.contentVersion, pendingCount, draftSaved: this.buffered.length === 0 && !this.draftTitle && [...this.pending.keys()].every(id => this.persisted.has(id)), submitting: !this.terminal && [...this.pending.values()].some(item => item.submitted === true), isSaved: this.started && pendingCount === 0 && !this.terminal && !this.disposed };
+    const next = {
+      ...this.snapshot,
+      ...change,
+      contentVersion: this.contentVersion,
+      pendingCount,
+      draftSaved: this.buffered.length === 0 && !this.draftTitle && [...this.pending.keys()].every(id => this.persisted.has(id)),
+      submitting: !this.terminal && [...this.pending.values()].some(operation => operation.submitted === true),
+      isSaved: this.started && pendingCount === 0 && !this.terminal && !this.disposed,
+    };
     if ((Object.keys(next) as Array<keyof CollaborationProviderSnapshot>).every(key => next[key] === this.snapshot[key])) return;
     this.snapshot = next;
     for (const listener of this.listeners) listener();
@@ -228,42 +247,83 @@ export class DocumentCollaborationProvider {
   private checkpoint(): CollaborationCheckpoint {
     return { scope: this.scope, epoch: this.epoch, lane: this.lane, updatedAtMs: Date.now(), state: Y.encodeStateAsUpdate(this.doc), contentVersion: this.contentVersion, pending: [...this.pending.values()] };
   }
-  private persist(added: PendingCollaborationUpdate[] = [], acknowledged: string[] = [], submit = false): Promise<void> {
-    if (this.buffered.length || this.draftTitle) {
-      const unsent = [...this.pending.values()].find(operation => !this.transmitted.has(operation.operation_id) && (!this.options.manualCommit || operation.submitted === false));
-      const update = Y.mergeUpdates([...(unsent ? [decodeCollaborationUpdate(unsent.update)] : []), ...this.buffered]);
-      const targets = new Map<string, CollaborationTarget>();
-      for (const target of [...(unsent?.targets ?? []), ...this.bufferedTargets]) {
-        const key = `${target.client}:${target.clock}`, previous = targets.get(key);
-        targets.set(key, { ...previous, ...target, ...(previous?.content_hash ? { content_hash: previous.content_hash } : {}) });
-      }
-      const allCopies = [...(unsent?.table_copies ?? []), ...this.stagedCopies];
-      const visible = allCopies.length ? liveBlocks(this.doc) : null;
-      const copies = allCopies.filter(copy => visible!.has(copy.block_id));
-      const operation: PendingCollaborationUpdate = { ...(this.options.manualCommit ? { submitted: false } : {}), ...((this.draftTitle ?? unsent?.title_change) ? { title_change: this.draftTitle ?? unsent?.title_change } : {}), operation_id: unsent?.operation_id ?? newUUID(), sequence: unsent?.sequence ?? ++this.sequence, update: encodeCollaborationUpdate(update), targets: [...targets.values()], ...(copies.length ? { table_copies: copies } : {}) };
-      this.draftTitle = undefined;
-      this.buffered = [];
-      this.bufferedTargets = [];
-      this.stagedCopies = [];
-      this.pending.set(operation.operation_id, operation);
-      this.persisted.delete(operation.operation_id);
-      added = [...added, operation];
-      this.notify();
+  private isQueuedForDelivery(operation: PendingCollaborationUpdate): boolean {
+    return !this.options.manualCommit || !isPrivateDraft(operation);
+  }
+
+  private queueBufferedEdits(): PendingCollaborationUpdate | undefined {
+    if (!this.buffered.length && !this.draftTitle) return;
+    const unsent = [...this.pending.values()].find(operation =>
+      !this.transmitted.has(operation.operation_id) && (!this.options.manualCommit || isPrivateDraft(operation)),
+    );
+    const update = Y.mergeUpdates(unsent ? [decodeCollaborationUpdate(unsent.update), ...this.buffered] : this.buffered);
+    const targets = new Map<string, CollaborationTarget>();
+    for (const target of [...(unsent?.targets ?? []), ...this.bufferedTargets]) {
+      const key = `${target.client}:${target.clock}`;
+      const previous = targets.get(key);
+      targets.set(key, { ...previous, ...target, ...(previous?.content_hash ? { content_hash: previous.content_hash } : {}) });
     }
-    if (submit) {
-      for (const item of this.pending.values()) {
-        if (item.submitted !== false) continue;
-        const sealed = { ...item, submitted: true };
-        this.pending.set(item.operation_id, sealed);
-        this.persisted.delete(item.operation_id);
-        added = [...added.filter(entry => entry.operation_id !== item.operation_id), sealed];
-      }
-      this.notify();
+
+    const tableCopies = [...(unsent?.table_copies ?? []), ...this.stagedCopies];
+    let retainedCopies: TableCopyIntent[] = [];
+    if (tableCopies.length) {
+      const visible = liveBlocks(this.doc);
+      retainedCopies = tableCopies.filter(copy => visible.has(copy.block_id));
     }
+
+    const titleChange = this.draftTitle ?? unsent?.title_change;
+    const operation: PendingCollaborationUpdate = {
+      ...(this.options.manualCommit ? { submitted: false } : {}),
+      ...(titleChange ? { title_change: titleChange } : {}),
+      operation_id: unsent?.operation_id ?? newUUID(),
+      sequence: unsent?.sequence ?? ++this.sequence,
+      update: encodeCollaborationUpdate(update),
+      targets: [...targets.values()],
+      ...(retainedCopies.length ? { table_copies: retainedCopies } : {}),
+    };
+    this.draftTitle = undefined;
+    this.buffered = [];
+    this.bufferedTargets = [];
+    this.stagedCopies = [];
+    this.pending.set(operation.operation_id, operation);
+    this.persisted.delete(operation.operation_id);
+    this.notify();
+    return operation;
+  }
+
+  private sealDraftsForCommit(added: PendingCollaborationUpdate[]): PendingCollaborationUpdate[] {
+    for (const draft of this.pending.values()) {
+      if (!isPrivateDraft(draft)) continue;
+      const sealed = { ...draft, submitted: true };
+      this.pending.set(draft.operation_id, sealed);
+      this.persisted.delete(draft.operation_id);
+      added = [...added.filter(operation => operation.operation_id !== draft.operation_id), sealed];
+    }
+    this.notify();
+    return added;
+  }
+
+  private persist({ added = [], acknowledged = [], submitDrafts = false }: PersistOptions = {}): Promise<void> {
+    const buffered = this.queueBufferedEdits();
+    if (buffered) added = [...added, buffered];
+    if (submitDrafts) added = this.sealDraftsForCommit(added);
+
     const checkpoint = this.checkpoint();
-    const overBudget = this.pending.size > MAX_PENDING_OPERATIONS || [...this.pending.values()].some(operation => operation.table_copies && !validTableCopies(operation.table_copies)) || [...this.pending.values()].reduce((size, operation) => size + Math.ceil(operation.update.length * 3 / 4), 0) > MAX_PENDING_BYTES;
+    const pending = checkpoint.pending;
+    const overBudget =
+      pending.length > MAX_PENDING_OPERATIONS ||
+      pending.some(operation => operation.table_copies && !validTableCopies(operation.table_copies)) ||
+      pending.reduce((bytes, operation) => bytes + Math.ceil(operation.update.length * 3 / 4), 0) > MAX_PENDING_BYTES;
     if (overBudget) this.stop("recovery", "待保存的本机修改已达到离线缓存上限。内容仍已保留，请下载草稿并恢复连接后重新打开文档。");
-    const write = this.persistenceQueue.then(() => this.persistence.write(checkpoint, added, acknowledged)).then(() => { for (const operation of added) if (this.pending.get(operation.operation_id) === operation) this.persisted.add(operation.operation_id); this.notify(); this.sendNext(); });
+    const write = this.persistenceQueue
+      .then(() => this.persistence.write(checkpoint, added, acknowledged))
+      .then(() => {
+        for (const operation of added) {
+          if (this.pending.get(operation.operation_id) === operation) this.persisted.add(operation.operation_id);
+        }
+        this.notify();
+        this.sendNext();
+      });
     this.persistenceQueue = write.catch(error => { this.stop("error", error instanceof Error ? error : "本地协作草稿保存失败。"); });
     return write;
   }
@@ -348,7 +408,11 @@ export class DocumentCollaborationProvider {
           try { this.applyState({ ...this.options.initialState, state: encodeCollaborationUpdate(checkpoint.state) }); }
           catch (error) { this.stop("recovery", error instanceof Error ? error : "多个本机草稿需要人工恢复。"); throw error; }
         }
-        for (const operation of checkpoint.pending) { this.pending.set(operation.operation_id, operation); this.persisted.add(operation.operation_id); if (!this.options.manualCommit || operation.submitted !== false) this.transmitted.add(operation.operation_id); }
+        for (const operation of checkpoint.pending) {
+          this.pending.set(operation.operation_id, operation);
+          this.persisted.add(operation.operation_id);
+          if (this.isQueuedForDelivery(operation)) this.transmitted.add(operation.operation_id);
+        }
       }
       const ordered = [...this.pending.values()].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
       this.pending.clear();
@@ -359,7 +423,9 @@ export class DocumentCollaborationProvider {
         this.stop("recovery", error instanceof Error ? error : "本机草稿与当前文档需要人工恢复。");
         throw error;
       }
-      for (const operation of this.pending.values()) if (!this.options.manualCommit || operation.submitted !== false) Y.applyUpdate(this.intentBaseline, decodeCollaborationUpdate(operation.update), REMOTE_ORIGIN);
+      for (const operation of this.pending.values()) {
+        if (this.isQueuedForDelivery(operation)) Y.applyUpdate(this.intentBaseline, decodeCollaborationUpdate(operation.update), REMOTE_ORIGIN);
+      }
       this.started = true;
       this.notify({ recoveries: checkpoints.filter(checkpoint => (checkpoint.epoch !== this.epoch || this.options.readOnly || !local.includes(checkpoint)) && checkpoint.pending.length > 0) });
       await this.persist();
@@ -474,7 +540,7 @@ export class DocumentCollaborationProvider {
       this.contentVersion = Math.max(this.contentVersion, Number(message.content_version));
       if (this.inFlight === id) { this.inFlight = null; this.clearAckTimer(); }
       this.notify();
-      void this.persist([], [id]).then(() => {
+      void this.persist({ acknowledged: [id] }).then(() => {
         this.notify();
         this.settleWaiters();
         this.sendNext();
@@ -491,7 +557,7 @@ export class DocumentCollaborationProvider {
   }
   private sendNext() {
     if ((this.options.manualCommit && !this.capabilitiesConfirmed) || !this.transportReady || this.options.readOnly || this.terminal || this.disposed || this.inFlight || this.socket?.readyState !== 1) return;
-    const operation = [...this.pending.values()].find(item => !this.options.manualCommit || item.submitted !== false);
+    const operation = [...this.pending.values()].find(operation => this.isQueuedForDelivery(operation));
     if (!operation || !this.persisted.has(operation.operation_id)) return;
     this.inFlight = operation.operation_id;
     if (!this.transmitted.has(operation.operation_id)) {
@@ -499,8 +565,15 @@ export class DocumentCollaborationProvider {
       Y.applyUpdate(this.intentBaseline, decodeCollaborationUpdate(operation.update), REMOTE_ORIGIN);
     }
     try {
-      const { targets, sequence: _sequence, submitted: _submitted, ...wire } = operation;
-      this.socket.send(JSON.stringify({ type: "update", epoch: this.epoch, ...(operation.submitted === true ? { commit: true } : {}), ...wire, ...(targets?.length ? { targets: targets.map(({ client, clock, content_hash }) => ({ client, clock, ...(content_hash ? { content_hash } : {}) })) } : {}) }));
+      const { targets, sequence: _sequence, submitted, ...wire } = operation;
+      const proofs = targets?.map(({ client, clock, content_hash }) => ({ client, clock, ...(content_hash ? { content_hash } : {}) }));
+      this.socket.send(JSON.stringify({
+        type: "update",
+        epoch: this.epoch,
+        ...(submitted === true ? { commit: true } : {}),
+        ...wire,
+        ...(proofs?.length ? { targets: proofs } : {}),
+      }));
       this.ackTimer = setTimeout(() => { this.ackTimer = null; this.socket?.close(); }, ACK_TIMEOUT_MS);
     } catch { this.socket.close(); }
   }
@@ -583,7 +656,7 @@ export class DocumentCollaborationProvider {
     if (!this.started) await this.start();
     if (this.bufferTimer !== null) { clearTimeout(this.bufferTimer); this.bufferTimer = null; }
     const write = this.options.manualCommit && (this.pending.size || this.buffered.length || this.draftTitle)
-      ? this.persist([], [], true) : this.flushBuffered();
+      ? this.persist({ submitDrafts: true }) : this.flushBuffered();
     // 只等待点击提交时已有的操作；等待磁盘或回执期间产生的新编辑仍是草稿。
     const ids = new Set(this.pending.keys());
     await write;
@@ -600,7 +673,7 @@ export class DocumentCollaborationProvider {
   }
   stageTitle(title: string, base: string) {
     const previous = this.getTitleChange();
-    const draft = [...this.pending.values()].find(item => item.submitted === false)?.title_change;
+    const draft = [...this.pending.values()].find(isPrivateDraft)?.title_change;
     this.draftTitle = { base: this.draftTitle?.base ?? draft?.base ?? previous?.title ?? base, title };
     this.notify();
     this.scheduleDraftWrite();
@@ -638,7 +711,7 @@ export class DocumentCollaborationProvider {
   async saveRecovery(): Promise<void> {
     if (this.disposed) throw new Error("协作编辑会话已关闭。");
     await this.flushBuffered();
-    await this.persist([...this.pending.values()]);
+    await this.persist({ added: [...this.pending.values()] });
   }
   dispose(): Promise<void> { return this.disposePromise ??= this.disposeOwned(); }
   private async disposeOwned(): Promise<void> {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withRequestFeedback } from "../../shared/api/request-feedback";
 import { apiRequest, workspacePath } from "../../shared/api/api-client";
 import { authRequestOptions, type AuthRequestOptions } from "../../shared/auth/use-auth-request";
 
@@ -29,15 +30,13 @@ export const collaboratorPath = (id: string, auth: AuthRequestOptions) => worksp
 export async function getCollaborators(id: string, auth: AuthRequestOptions) {
   return management.parse(await apiRequest(`${collaboratorPath(id, auth)}/collaborators`, authRequestOptions(auth)));
 }
-export async function findCollaboratorUsers(id: string, query: string, auth: AuthRequestOptions) {
-  return z
-    .object({ items: z.array(user) })
-    .parse(
-      await apiRequest(
-        `${collaboratorPath(id, auth)}/collaborator-users?q=${encodeURIComponent(query)}`,
-        authRequestOptions(auth),
-      ),
-    ).items;
+export async function findCollaboratorUsers(id: string, query: string, auth: AuthRequestOptions, signal?: AbortSignal) {
+  return withRequestFeedback(auth, async context => {
+    const result = await apiRequest(`${collaboratorPath(id, context)}/collaborator-users?q=${encodeURIComponent(query)}`, {
+      ...authRequestOptions(context), signal,
+    });
+    return z.object({ items: z.array(user) }).parse(result).items;
+  });
 }
 export async function addCollaborator(id: string, user: string, role: string, auth: AuthRequestOptions) {
   await apiRequest(`${collaboratorPath(id, auth)}/collaborators/${user}`, {

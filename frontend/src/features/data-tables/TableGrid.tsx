@@ -20,7 +20,7 @@ export function TableGrid({
   records,
   readOnly,
   onCell,
-  onCommit,
+  onFlush,
   onRecord,
   onField,
 }: {
@@ -29,7 +29,7 @@ export function TableGrid({
   records: TableRecord[];
   readOnly: boolean;
   onCell: (id: string, field: string, value: CellValue) => void;
-  onCommit: () => void;
+  onFlush: () => void;
   onRecord: (record: TableRecord) => void;
   onField: (field: TableField) => void;
 }) {
@@ -124,7 +124,7 @@ export function TableGrid({
     // Tab leaves the grid at its edge. Enter still submits the current cell.
     if (!hasDestination && event.key === "Tab") return;
     event.preventDefault();
-    onCommit();
+    onFlush();
     if (!hasDestination) return;
     virtualRows.scrollToIndex(row, { align: "auto" });
     virtualColumns.scrollToIndex(column, { align: "auto" });
@@ -222,7 +222,8 @@ export function TableGrid({
                       value={record.values[field.id]}
                       readOnly={readOnly}
                       onChange={(value) => onCell(record.id, field.id, value)}
-                      onCommit={onCommit}
+                      onFlush={onFlush}
+                      enterKeyOwner="grid"
                     />
                   </div>
                 );
