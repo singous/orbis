@@ -15,7 +15,7 @@ import { DocumentShell } from "../features/documents/DocumentShell";
 import { DocumentPendingContent, documentPendingChrome } from "../features/documents/DocumentPending";
 import { isUnavailableResourceError } from "../features/documents/resource-errors";
 import { useNote, useNotebook } from "../features/documents/queries";
-import { canMutateWorkspaceContent } from "../features/workspace/capabilities";
+import { resolveDocumentEditingAccess } from "../features/documents/document-editing-access";
 import type { Note } from "../shared/api/schemas";
 import { authStore } from "../shared/auth/auth-store";
 import { DocumentAccessContext, DocumentUploadContext } from "../shared/auth/use-auth-request";
@@ -64,11 +64,10 @@ export function DocumentRoute() {
   const note = useNote(noteId);
   const invited = useContext(DocumentAccessContext);
   const workspace = useStore(authStore, state => state.workspace);
-  const workspaceEditor = canMutateWorkspaceContent(workspace);
-  const canEdit = note.data?.collaborator_access?.can_edit ?? (invited ? invited.role !== "viewer" : workspaceEditor);
+  const { canEdit, needsDocumentUploadScope } = resolveDocumentEditingAccess(note.data, workspace, invited);
   if (isUnavailableResourceError(note.error)) return <Navigate to={invited ? "/collaborating-documents" : "/documents"} replace state={unavailableDocumentState} />;
   if (note.isPending) return <DocumentLoading noteId={noteId} canEdit={canEdit} />;
-  const uploadDocumentId = canEdit && !workspaceEditor ? noteId : undefined;
+  const uploadDocumentId = needsDocumentUploadScope ? noteId : undefined;
   let runtime;
   if (note.data?.board_id) {
     const board = { title: note.data.title, collection_id: note.data.notebook_id, document_id: note.data.id };
