@@ -72,8 +72,8 @@ for (const inner of ["light", "dark"] as const) for (const width of [1280, 390])
       expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/s\/guide\/guides\/install$/);
-      await expect(page.getByText("安装专用正文", { exact: true })).toBeVisible();
       await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole("main").getByText("安装专用正文", { exact: true })).toBeVisible();
     });
 
     test("authenticated preview and unavailable status retain their route-owned chrome", async ({ page, baseURL }) => {
