@@ -80,6 +80,7 @@ services:
     environment:
       ORBIS_DATABASE_URL: *database-url
       ORBIS_SIGNING_KEY: ${ORBIS_SIGNING_KEY:?a signing key of at least 32 random bytes is required}
+      ORBIS_AUTO_MIGRATE: "${ORBIS_AUTO_MIGRATE:-false}"
       ORBIS_LISTEN_ADDRESS: 0.0.0.0:9202
       ORBIS_STORAGE_DIR: /data/objects
       ORBIS_REDIS_URL: redis://redis:6379/0

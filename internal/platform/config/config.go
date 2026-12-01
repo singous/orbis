@@ -25,6 +25,7 @@ type Config struct {
 	RedisURL            string
 	Address             string
 	DatabaseURL         string
+	AutoMigrate         bool
 	SigningKey          string
 	AccessTTL           time.Duration
 	RefreshTTL          time.Duration
@@ -43,6 +44,13 @@ func Load() (Config, error) {
 		SigningKey: os.Getenv("ORBIS_SIGNING_KEY"), AccessTTL: 15 * time.Minute,
 		RefreshTTL: 30 * 24 * time.Hour, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second,
 		ShutdownTimeout: 15 * time.Second, MaxBodyBytes: DefaultBodyLimit, Mail: loadMail(), StorageDirectory: DefaultStorageDirectory, MaxUploadBytes: DefaultUploadLimit}
+	if value := os.Getenv("ORBIS_AUTO_MIGRATE"); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return c, fmt.Errorf("ORBIS_AUTO_MIGRATE must be a boolean")
+		}
+		c.AutoMigrate = enabled
+	}
 	if v := os.Getenv("ORBIS_MAX_BODY_BYTES"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 1024 || n > 64<<20 {

@@ -238,12 +238,16 @@ func (p *composeProject) configurationMatrix(ctx context.Context) error {
 	if defaults["ORBIS_MAX_BODY_BYTES"] != "8388608" || defaults["ORBIS_MAX_UPLOAD_BYTES"] != "33554432" {
 		return errors.New("Compose default request or upload limits do not match the product defaults")
 	}
+	if defaults["ORBIS_AUTO_MIGRATE"] != "false" {
+		return errors.New("Compose must default to explicit database migration")
+	}
 	password := randomID() + "@:/?#%$+ !"
 	escaped := strings.ReplaceAll(url.QueryEscape(password), "+", "%20")
 	explicit := "postgres://matrix_user:" + escaped + "@database.example.invalid:5543/matrix_db?sslmode=verify-full"
 	matrix := *p
 	matrix.envFile = filepath.Join(p.runtime, "matrix.env")
-	values := append(slices.Clone(p.environment), "ORBIS_DATABASE_URL="+explicit, "ORBIS_MAX_BODY_BYTES=2097152", "ORBIS_MAX_UPLOAD_BYTES=1048576")
+	values := append(slices.Clone(p.environment), "ORBIS_DATABASE_URL="+explicit,
+		"ORBIS_MAX_BODY_BYTES=2097152", "ORBIS_MAX_UPLOAD_BYTES=1048576", "ORBIS_AUTO_MIGRATE=true")
 	if err := writeEnvironment(matrix.envFile, values); err != nil {
 		return err
 	}
@@ -264,6 +268,9 @@ func (p *composeProject) configurationMatrix(ctx context.Context) error {
 	}
 	if api["ORBIS_MAX_BODY_BYTES"] != "2097152" || api["ORBIS_MAX_UPLOAD_BYTES"] != "1048576" {
 		return errors.New("Compose did not preserve request/upload limit overrides")
+	}
+	if api["ORBIS_AUTO_MIGRATE"] != "true" {
+		return errors.New("Compose did not pass the auto-migration setting to the API")
 	}
 	return nil
 }
