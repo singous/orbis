@@ -1,3 +1,4 @@
+import { useDocumentDiscussion } from "./use-document-discussion";
 import { CollaborationMembers } from "./CollaborationMembers";
 
 import { documentHeaderActionsClassName, editorCanvasClassName } from "./document-chrome";
@@ -122,11 +123,8 @@ export default function CollaborativeDocumentEditorPage() {
   const [fallback, setFallback] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const [collaborationOpen, setCollaborationOpen] = useState(Boolean(releaseFeatures.documentCollaboration && searchParams.get("comment")));
-  const [collaborationMounted, setCollaborationMounted] = useState(collaborationOpen);
-  const [collaborationSession, setCollaborationSession] = useState(0);
-  const collaborationTrigger = useRef<HTMLButtonElement>(null);
   const contentHandle = useRef<EditorContentHandle | null>(null);
+  const discussion = useDocumentDiscussion(noteId, searchParams.get("comment"), contentHandle, busy);
   const outlineStore = useMemo(() => new EditorOutlineStore(), [noteId]);
   const tableWriters = useMemo(() => new Map<string, PendingTableWriter>(), [draftKey]);
   const copies = useMemo(() => new Map<string, TableCopyIntent>(), [draftKey]);
@@ -307,7 +305,6 @@ export default function CollaborativeDocumentEditorPage() {
       ...additions.filter(item => !previous.some(existing => existing.record.scopeKey === item.record.scopeKey)),
     ]);
   }, [legacyDrafts.candidates, metadataDrafts.candidates]);
-  useEffect(() => { setCollaborationOpen(Boolean(releaseFeatures.documentCollaboration && searchParams.get("comment"))); }, [noteId, searchParams.get("comment")]);
 
   // Directory renames can populate the query cache before the socket update.
   // Accept only current metadata and leave unsaved local title intent intact.
@@ -526,7 +523,13 @@ export default function CollaborativeDocumentEditorPage() {
     label={state.status === "recovery" ? "本机草稿需要恢复" : !provider && error ? "读取失败" : state.submitting ? "正在提交…" : state.pendingCount ? (state.draftSaved ? "草稿已存本机 · 待提交" : "正在保存草稿…") : saveState === "offline" ? "离线，本机草稿已保留" : undefined}
   />{provider ? <CollaborationMembers members={state.members ?? []} userId={userId} /> : null}
     {canEdit ? <Button size="sm" disabled={!provider || readOnly || (state.isSaved && normalizedTitle(title) === normalizedTitle(savedTitle.current))} onClick={() => void performBusy(async () => { await commitDraft(); }).catch(() => {})}>{busy || state.submitting ? "正在提交…" : "提交更改"}</Button> : null}
-    {noteQuery.data && (workspaceEditor || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={workspaceEditor} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={title || noteQuery.data.title} /> : null) : null}{releaseFeatures.documentCollaboration && <Button ref={collaborationTrigger} type="button" size="icon" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={collaborationOpen} disabled={!provider || busy} onClick={() => { setCollaborationMounted(true); setCollaborationSession(value => value + 1); setCollaborationOpen(true); }} variant="secondary"><MessageSquare aria-hidden="true" size={16} /></Button>}{workspaceEditor ? <DropdownMenu><DropdownMenuTrigger disabled={!provider || busy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} /><DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作"><DropdownMenuItem label="归档文档" disabled={!provider || busy} onClick={() => { void archive().catch(() => {}); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem></DropdownMenuContent></DropdownMenu> : null}</div>;
+    {noteQuery.data && (workspaceEditor || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={workspaceEditor} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={title || noteQuery.data.title} /> : null) : null}{releaseFeatures.documentCollaboration && (
+        <Button ref={discussion.triggerRef} type="button" size="icon" variant="secondary"
+          title="评论与历史" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={discussion.isOpen}
+          disabled={!provider || busy} onClick={() => discussion.open()}>
+          <MessageSquare aria-hidden="true" size={16} />
+        </Button>
+      )}{workspaceEditor ? <DropdownMenu><DropdownMenuTrigger disabled={!provider || busy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} /><DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作"><DropdownMenuItem label="归档文档" disabled={!provider || busy} onClick={() => { void archive().catch(() => {}); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem></DropdownMenuContent></DropdownMenu> : null}</div>;
   return <DocumentShell editorLayout pendingFormat={canEdit && !error ? <DocumentFormatToolbar /> : undefined} breadcrumb={breadcrumb} toolbar={toolbar} notebookId={noteQuery.data?.notebook_id} activeNoteId={noteId}>
     <EditorLayout outlineStore={outlineStore} pending={(!provider || !editor) && !error}>
       <article ref={bodyRef} className={editorCanvasClassName}>
@@ -535,7 +538,17 @@ export default function CollaborativeDocumentEditorPage() {
           readOnly={!provider || !editor || readOnly} onTitleChange={changeTitle}
         />
         {provider && editor ? (
-          <DocumentCopyContext.Provider value={copyPort}><TableHostContext.Provider value={tableHost}><EditorBoundary key={draftKey}><editor.Component noteId={noteId} blocks={editor.blocks} collaborationDoc={provider.doc} presenceMembers={peers} onEditingPosition={(ids, cursor) => provider.setEditingPosition(ids, cursor)} readOnly={readOnly} onContentReady={editorContentReady} onError={setEditorError} onChange={({ blocks }) => { completeTableCopies(blocks); outlineStore.update(blocks); }} /></EditorBoundary></TableHostContext.Provider></DocumentCopyContext.Provider>
+          <DocumentCopyContext.Provider value={copyPort}>
+            <TableHostContext.Provider value={tableHost}>
+              <EditorBoundary key={draftKey}>
+                <editor.Component noteId={noteId} blocks={editor.blocks} collaborationDoc={provider.doc}
+                  discussion={discussion.selection} presenceMembers={peers} readOnly={readOnly}
+                  onEditingPosition={(ids, cursor) => provider.setEditingPosition(ids, cursor)}
+                  onContentReady={editorContentReady} onError={setEditorError}
+                  onChange={({ blocks }) => { completeTableCopies(blocks); outlineStore.update(blocks); }} />
+              </EditorBoundary>
+            </TableHostContext.Provider>
+          </DocumentCopyContext.Provider>
         ) : error ? (
           <p role="alert" className="py-5 text-sm text-muted-foreground">{error}</p>
         ) : preview?.note_id === noteId && preview.content_version === previewVersion ? (
@@ -548,6 +561,15 @@ export default function CollaborativeDocumentEditorPage() {
         )}
       </article>
     </EditorLayout>
-    {collaborationMounted ? <Suspense fallback={collaborationOpen ? <LoadingState label="正在加载评论与历史…" compact /> : null}>{releaseFeatures.documentCollaboration && <DocumentCollaborationPanel key={`${noteId}:${collaborationSession}`} open={collaborationOpen} noteId={noteId} currentUserId={userId} canManage={canEdit && !state.readOnly} onClose={() => { if (!busyRef.current) { setCollaborationOpen(false); collaborationTrigger.current?.focus(); } }} onRestore={restoreSavedRevision} onPrepareVersion={async () => { if (!provider) throw new Error("文档仍在加载。"); return provider.getSnapshot().contentVersion; }} />}</Suspense> : null}
+    {discussion.mounted && releaseFeatures.documentCollaboration && (
+        <Suspense fallback={discussion.isOpen ? <LoadingState label="正在加载评论与历史…" compact /> : null}>
+          <DocumentCollaborationPanel key={`${noteId}:${discussion.session}`} {...discussion.panel}
+            noteId={noteId} currentUserId={userId} canManage={canEdit && !state.readOnly}
+            onRestore={restoreSavedRevision} onPrepareVersion={async () => {
+              if (!provider) throw new Error("文档仍在加载。");
+              return provider.getSnapshot().contentVersion;
+            }} />
+        </Suspense>
+      )}
   </DocumentShell>;
 }

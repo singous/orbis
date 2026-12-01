@@ -211,3 +211,9 @@
   line-height: 1.5;
   white-space: nowrap;
 }
+
+.orbis-tiptap .orbis-comment-highlight {
+  background-color: color-mix(in srgb, var(--primary) 13%, transparent);
+  border-bottom: 2px solid var(--primary);
+  cursor: pointer;
+}

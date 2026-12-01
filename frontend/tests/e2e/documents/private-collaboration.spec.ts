@@ -195,3 +195,34 @@ test("workspace viewers with a document editing grant upload attachments from th
     return content.blocks.some((block: { type: string }) => block.type === "file");
   }).toBe(true);
 });
+
+test("an invited viewer can locate quoted text without write access", async ({ page, request }) => {
+  const owner = await ownerSession(request);
+  const separateWorkspace = await responseData<TestSession["workspace"]>(await request.post("/api/v1/workspaces", {
+    headers: sessionHeaders(owner), data: { name: "划词评论读者" },
+  }));
+  const viewer = await inviteViewer(request, owner, separateWorkspace);
+  const collection = await createCollection(request, owner, "文档评论权限");
+  const doc = await createDocument(request, owner, collection.id, "带引文的文档");
+  const path = workspacePath(owner, `/documents/${doc.id}`);
+  const headers = sessionHeaders(owner);
+  const blockId = crypto.randomUUID();
+  await responseData(await request.put(path + "/content", { headers, data: {
+    title: "带引文的文档", expected_version: doc.content_version, operation_id: crypto.randomUUID(),
+    blocks: [{ id: blockId, type: "paragraph", props: {}, content: [{ text: "原文内容", marks: [], href: null }], children: [] }],
+  } }));
+  await responseData(await request.post(path + "/comments", { headers, data: {
+    body: "已有讨论", anchor: { parts: [{ block_id: blockId, start: 0, quote: "原文" }] },
+  } }));
+  await responseData(await request.put(`${path}/collaborators/${viewer.user.id}`, { headers, data: { role: "viewer" } }));
+
+  await openWithSession(page, viewer, `/collaborating-documents/${doc.id}`);
+  await page.locator(".orbis-comment-highlight").click();
+  const panel = page.getByRole("dialog", { name: "评论与历史" });
+  await expect(panel.getByRole("article", { name: "选中的评论" })).toContainText("已有讨论");
+  await expect(panel.getByLabel("新评论")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "回复评论" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "定位原文" }).click();
+  await expect(panel).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe("原文");
+});
