@@ -30,7 +30,7 @@ import { registerPendingNavigation } from "../../../shared/navigation/pending-na
 
 import { v2ToMarkdown, type NoteBlocksV2 } from "../../content/blocks";
 import type { RestoreSavedRevision } from "../../collaboration/DocumentCollaborationPanel";
-import { canMutateWorkspaceContent } from "../../workspace/capabilities";
+import { resolveDocumentEditingAccess } from "../document-editing-access";
 import { checkpointRecoveryIssue,draftScopeKey } from "./draft-checkpoints";
 import { useDraftCheckpoints } from "./use-draft-checkpoints";
 import { AutosaveCoordinator, type AutosaveState } from "./autosave";
@@ -119,8 +119,7 @@ export function LegacyDocumentEditorPage() {
   const invited = useContext(DocumentAccessContext);
   const workspaceId = invited?.workspaceId ?? workspace?.id;
   const noteQuery = useNote(noteId);
-  const workspaceEditor = !invited && canMutateWorkspaceContent(workspace);
-  const canEdit = noteQuery.data?.collaborator_access?.can_edit ?? (invited ? invited.role !== "viewer" : workspaceEditor);
+  const { canEdit, canUseWorkspaceActions } = resolveDocumentEditingAccess(noteQuery.data, workspace, invited);
   const currentUserId = useStore(authStore, (state) => state.user?.id ?? "");
   const draftKey = draftScopeKey({ origin: new URL(import.meta.env.VITE_API_BASE_URL || "/api", window.location.origin).href, userId: currentUserId, workspaceId: workspaceId ?? "", noteId });
   const checkpoints = useDraftCheckpoints(draftKey);
@@ -790,9 +789,9 @@ export function LegacyDocumentEditorPage() {
         label={editorDraft ? (canEdit ? checkpointCopy ?? undefined : undefined) : contentQuery.isError ? "读取失败" : undefined}
       />
       {canEdit && noteQuery.data?.private_commits ? <Button size="sm" disabled={!editorDraft || editorBusy || !coordinatorRef.current?.hasUnsavedChanges || saveState === "saving" || saveState === "conflict"} onClick={() => { const current = coordinatorRef.current; if (current) void flushCurrentDraft(current, true).catch(reportError); }}>提交更改</Button> : null}
-      {noteQuery.data && (workspaceEditor || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={workspaceEditor} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={draft?.title || noteQuery.data.title} /> : null) : null}
+      {noteQuery.data && (canUseWorkspaceActions || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={canUseWorkspaceActions} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={draft?.title || noteQuery.data.title} /> : null) : null}
       {releaseFeatures.documentCollaboration && <Button ref={collaborationTriggerRef} type="button" size="icon" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={collaborationOpen} disabled={!draft || archiving} onClick={() => { setCollaborationMounted(true); setCollaborationSession(value => value + 1); setCollaborationOpen(true); }} variant="secondary"><MessageSquare aria-hidden="true" size={16} /></Button>}
-      {workspaceEditor ? <DropdownMenu>
+      {canUseWorkspaceActions ? <DropdownMenu>
         <DropdownMenuTrigger disabled={!draft || editorBusy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} />
         <DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作">
           <DropdownMenuItem label="归档文档" disabled={!draft || editorBusy} onClick={() => { void handleArchive(); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem>
