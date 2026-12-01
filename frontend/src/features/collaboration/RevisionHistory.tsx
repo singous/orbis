@@ -1,35 +1,9 @@
 import { useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { z } from "zod";
 import { Button } from "@orbis/ui/button";
-import { apiRequest, workspacePath } from "../../shared/api/api-client";
-import { authRequestOptions, useAuthRequest } from "../../shared/auth/use-auth-request";
 import { RevisionContent } from "./RevisionContent";
 import { useRevision } from "./queries";
-import { revisionSummarySchema } from "./schemas";
+import { useDocumentRevisionChanges, useDocumentVersionRevisions } from "./version-queries";
 
-const historySchema = z.object({
-  items: z.array(revisionSummarySchema),
-  total: z.number(),
-  after_revision: z.number(),
-  through_revision: z.number(),
-  next_before: z.number().nullable(),
-});
-const comparisonSchema = z.object({
-  before_title: z.string(),
-  after_title: z.string(),
-  items: z.array(
-    z.object({
-      block_id: z.string(),
-      change: z.enum(["added", "removed", "modified", "moved"]),
-      content_changed: z.boolean(),
-      position_changed: z.boolean(),
-      before_text: z.string().nullable(),
-      after_text: z.string().nullable(),
-    }),
-  ),
-  next_after: z.string().nullable(),
-});
 const time = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
 const labels = { added: "新增", removed: "删除", modified: "修改", moved: "移动" };
 
@@ -52,22 +26,7 @@ function RevisionSnapshot({ noteId, revision, label }: { noteId: string; revisio
 }
 
 function RevisionChanges({ noteId, revision }: { noteId: string; revision: number }) {
-  const auth = useAuthRequest();
-  const query = useInfiniteQuery({
-    queryKey: ["document-revision-changes", noteId, revision],
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam, signal }) =>
-      comparisonSchema.parse(
-        await apiRequest(
-          workspacePath(
-            auth,
-            `/documents/${noteId}/revisions/${revision}/compare?page_size=20${pageParam ? `&after_block_id=${pageParam}` : ""}`,
-          ),
-          { ...authRequestOptions(auth), signal },
-        ),
-      ),
-    getNextPageParam: (page) => page.next_after ?? undefined,
-  });
+  const query = useDocumentRevisionChanges(noteId, revision);
   const first = query.data?.pages[0];
   const [full, setFull] = useState(false);
   return (
@@ -123,23 +82,8 @@ function RevisionChanges({ noteId, revision }: { noteId: string; revision: numbe
 }
 
 export function RevisionHistory({ noteId, versionId, fromId }: { noteId: string; versionId: string; fromId?: string }) {
-  const auth = useAuthRequest();
   const [selected, setSelected] = useState<number | null>(null);
-  const query = useInfiniteQuery({
-    queryKey: ["document-version-revisions", noteId, versionId, fromId],
-    initialPageParam: null as number | null,
-    queryFn: async ({ pageParam, signal }) =>
-      historySchema.parse(
-        await apiRequest(
-          workspacePath(
-            auth,
-            `/documents/${noteId}/versions/${versionId}/revisions?page_size=20${pageParam ? `&before_revision=${pageParam}` : ""}${fromId ? `&from_id=${fromId}` : ""}`,
-          ),
-          { ...authRequestOptions(auth), signal },
-        ),
-      ),
-    getNextPageParam: (page) => page.next_before ?? undefined,
-  });
+  const query = useDocumentVersionRevisions(noteId, versionId, fromId);
   const first = query.data?.pages[0];
   return (
     <section aria-label="版本修改记录" className="grid gap-3">
