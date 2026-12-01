@@ -1,3 +1,8 @@
+import { Button } from "@orbis/ui/button";
+import { Checkbox } from "@orbis/ui/checkbox";
+import { Input } from "@orbis/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@orbis/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@orbis/ui/select";
 import { useEffect, useRef, useState } from "react";
 import { cellText, type CellValue, type TableField } from "./model";
 
@@ -8,6 +13,49 @@ function inputText(field: TableField, value: CellValue | undefined) {
     ? new Date(Number(value) + UTC8_MS).toISOString().slice(0, 16)
     : String(value);
 }
+type ChoiceCellProps = {
+  field: TableField;
+  value?: CellValue;
+  onChange: (value: CellValue) => void;
+  onCommit: () => void;
+};
+
+function SingleChoiceCell({ field, value, onChange, onCommit }: ChoiceCellProps) {
+  const popup = useRef<HTMLDivElement>(null);
+  const items = [{ value: "", label: "未选择" }, ...field.options.map(option => ({ value: option.id, label: option.label }))];
+  return <div className="w-full min-w-0" onBlur={event => {
+    const target = event.relatedTarget;
+    if (target instanceof Node && (event.currentTarget.contains(target) || popup.current?.contains(target))) return;
+    onCommit();
+  }}>
+    <Select items={items} value={String(value ?? "")} onValueChange={next => onChange(next || null)}>
+      <SelectTrigger data-cell-control="" size="sm" className="w-full" aria-label={field.name}><SelectValue /></SelectTrigger>
+      <SelectContent ref={popup} size="sm">
+        {items.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  </div>;
+}
+
+function MultipleChoiceCell({ field, value, onChange, onCommit }: ChoiceCellProps) {
+  const [open, setOpen] = useState(false);
+  const selected = Array.isArray(value) ? value : [];
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger render={<Button variant="ghost" size="sm" />} data-cell-control="" aria-label={field.name} className="w-full min-w-0 justify-start">
+      <span className="truncate">{cellText(field, value) || "选择标签"}</span>
+    </PopoverTrigger>
+    <PopoverContent size="sm" align="start" aria-label={field.name} className="w-max min-w-40 max-w-(--available-width)">
+      {field.options.map(option => <label key={option.id} className="flex items-center gap-2">
+        <Checkbox checked={selected.includes(option.id)} aria-label={option.label} onCheckedChange={checked => {
+          onChange(checked ? [...selected, option.id] : selected.filter(id => id !== option.id));
+        }} />
+        {option.label}
+      </label>)}
+      <Button size="sm" onClick={() => { onCommit(); setOpen(false); }}>完成</Button>
+    </PopoverContent>
+  </Popover>;
+}
+
 export function CellEditor({
   field,
   value,
@@ -32,68 +80,13 @@ export function CellEditor({
     );
   if (field.kind === "checkbox")
     return (
-      <input
-        type="checkbox"
-        aria-label={field.name}
-        checked={Boolean(value)}
-        onChange={(event) => {
-          onChange(event.target.checked);
-        }}
-        onBlur={onCommit}
-      />
+      <Checkbox data-cell-control="" aria-label={field.name} checked={Boolean(value)} onCheckedChange={onChange} onBlur={onCommit} />
     );
-  if (field.kind === "select")
-    return (
-      <select
-        aria-label={field.name}
-        value={String(value ?? "")}
-        onChange={(event) => onChange(event.target.value || null)}
-        onBlur={onCommit}
-      >
-        <option value="">未选择</option>
-        {field.options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    );
-  if (field.kind === "multi_select")
-    return (
-      <details className="relative w-full">
-        <summary className="cursor-pointer overflow-hidden whitespace-nowrap" aria-label={field.name}>
-          {cellText(field, value) || "选择标签"}
-        </summary>
-        <div className="absolute top-full left-0 z-10 flex min-w-[170px] flex-col gap-[7px] border-0 border-current bg-transparent p-2.5 [box-shadow:var(--ob-shadow-table-picker)] in-[.data-table]:border in-[.data-table]:border-border in-[.data-table]:bg-card">
-          {field.options.map((option) => (
-            <label className="dt-multi-label flex items-center [&.dt-multi-label]:gap-2" key={option.id}>
-              <input
-                type="checkbox"
-                checked={Array.isArray(value) && value.includes(option.id)}
-                onChange={(event) => {
-                  const next = new Set(Array.isArray(value) ? value : []);
-                  if (event.target.checked) next.add(option.id);
-                  else next.delete(option.id);
-                  onChange([...next]);
-                }}
-              />
-              {option.label}
-            </label>
-          ))}
-          <button
-            type="button"
-            onClick={(event) => {
-              onCommit();
-              event.currentTarget.closest("details")?.removeAttribute("open");
-            }}
-          >
-            完成
-          </button>
-        </div>
-      </details>
-    );
+  if (field.kind === "select") return <SingleChoiceCell field={field} value={value} onChange={onChange} onCommit={onCommit} />;
+  if (field.kind === "multi_select") return <MultipleChoiceCell field={field} value={value} onChange={onChange} onCommit={onCommit} />;
   return (
-    <input
+    <Input
+      data-cell-control=""
       aria-label={field.name}
       type={
         field.kind === "datetime"
@@ -126,19 +119,9 @@ export function CellEditor({
         } else onChange(raw);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing && !event.currentTarget.closest('[role="grid"]')) {
           event.preventDefault();
           onCommit();
-          const cell = event.currentTarget.closest<HTMLElement>(
-            "[data-row][data-column]",
-          );
-          if (cell)
-            cell
-              .closest("[role=grid]")
-              ?.querySelector<HTMLInputElement>(
-                `[data-row="${Number(cell.dataset.row) + 1}"][data-column="${cell.dataset.column}"] input`,
-              )
-              ?.focus();
         }
       }}
     />

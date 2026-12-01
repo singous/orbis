@@ -13,7 +13,7 @@ for (const empty of [true, false]) test(`${empty ? "empty" : "tagged"} filters u
     await route.fulfill({ json: { code: "OK", message: "", request_id: "e2e-tag-filters", data } });
   });
   await page.goto("/documents/quick-notes");
-  const filters = page.getByRole("toolbar", { name: "按标签筛选", exact: true });
+  const filters = page.getByRole("group", { name: "按标签筛选", exact: true });
   const all = filters.getByRole("button", { name: `全部 (${empty ? 0 : 1})`, exact: true });
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect(filters.getByRole("button")).toHaveCount(empty ? 1 : 2);

@@ -15,7 +15,7 @@ test("empty quick notes retain native tag controls and a keyboard accessible edi
     await route.fulfill({ response, json: envelope });
   });
   await openWithSession(page, session, "/documents/quick-notes");
-  const filters = page.getByRole("toolbar", { name: "按标签筛选", exact: true });
+  const filters = page.getByRole("group", { name: "按标签筛选", exact: true });
   const all = filters.getByRole("button", { name: "全部 (0)", exact: true });
   await expect(all).toBeVisible();
   await expect(all).toHaveAttribute("aria-pressed", "true");
@@ -57,7 +57,7 @@ test("capture, organize, edit and recover a personal note", async ({ page, reque
   const card = page.getByRole("article", { name: "随手记记录" }).filter({ hasText: text });
   await expect(card).toBeVisible();
   await expect(card.getByText(tagName, { exact: true })).toBeVisible();
-  const filters = page.getByRole("toolbar", { name: "按标签筛选", exact: true });
+  const filters = page.getByRole("group", { name: "按标签筛选", exact: true });
   const tagged = filters.getByRole("button", { name: `${tagName} (1)`, exact: true });
   const filteredRequest = page.waitForRequest(request => {
     const url = new URL(request.url());

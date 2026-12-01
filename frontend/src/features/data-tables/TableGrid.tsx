@@ -104,7 +104,9 @@ export function TableGrid({
     const cell = (event.target as HTMLElement).closest<HTMLElement>(
       "[data-row][data-column]",
     );
-    if (!cell) return;
+    if (!cell || event.defaultPrevented) return;
+    const picker = (event.target as HTMLElement).closest("[data-cell-control][aria-haspopup]");
+    if (picker && (event.key === "Enter" || picker.getAttribute("aria-expanded") === "true")) return;
     let row = Number(cell.dataset.row),
       column = Number(cell.dataset.column);
     if (event.key === "Enter") row += event.shiftKey ? -1 : 1;
@@ -118,15 +120,18 @@ export function TableGrid({
         row--;
       }
     }
-    if (row < 0 || row >= rows.length) return;
+    const hasDestination = row >= 0 && row < rows.length;
+    // Tab leaves the grid at its edge. Enter still submits the current cell.
+    if (!hasDestination && event.key === "Tab") return;
     event.preventDefault();
     onCommit();
+    if (!hasDestination) return;
     virtualRows.scrollToIndex(row, { align: "auto" });
     virtualColumns.scrollToIndex(column, { align: "auto" });
     requestAnimationFrame(() =>
       scroll.current
         ?.querySelector<HTMLElement>(
-          `[data-row="${row}"][data-column="${column}"] :is(input,select,summary)`,
+          `[data-row="${row}"][data-column="${column}"] [data-cell-control]`,
         )
         ?.focus(),
     );

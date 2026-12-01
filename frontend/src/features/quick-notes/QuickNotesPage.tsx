@@ -10,8 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "zustand";
 import { StickyNote, Tags, LayoutGrid, List } from "@orbis/ui/icons";
-import { Toggle } from "@orbis/ui/toggle";
-import { Toolbar, ToolbarButton } from "@orbis/ui/toolbar";
+import { ToggleGroup, ToggleGroupItem } from "@orbis/ui/toggle-group";
 import { authStore, getAuthSessionKey } from "../../shared/auth/auth-store";
 import { useAuthRequest } from "../../shared/auth/use-auth-request";
 import { ApiError } from "../../shared/api/api-client";
@@ -105,16 +104,22 @@ function QuickNotesWorkspace() {
   function chooseTag(tag: string) { setFilter(value => ({ ...value, tag })); }
   return <DocumentShell>
     <div className="quick-notes-page mx-auto max-w-[1800px] p-6 [@media(max-width:650px)]:p-4">
-      <PageHeader layout="compact" className="quick-notes-heading" title="随手记" description="把零散的想法，留在这里" actionsProps={{ className: "quick-notes-view flex gap-1", role: "group", "aria-label": "记录展示方式" }} actions={<>{patch && !patching ? <Button onClick={() => void runPatch(patch)} variant="outline">重试操作</Button> : null}{viewOptions.map(({ value, label, Icon }) => <Button key={value} size="icon-sm" title={label} aria-label={label} aria-pressed={view === value} onClick={() => setView(value)} variant={view === value ? "secondary" : "ghost"}><Icon size={17} /></Button>)}</>} />
+      <PageHeader layout="compact" className="quick-notes-heading" title="随手记" description="把零散的想法，留在这里" actions={<>
+        {patch && !patching ? <Button onClick={() => void runPatch(patch)} variant="outline">重试操作</Button> : null}
+        <ToggleGroup<"list" | "cards"> className="quick-notes-view" size="sm" spacing={1} aria-label="记录展示方式" value={[view]} onValueChange={([next]) => { if (next) setView(next); }}>
+          {viewOptions.map(({ value, label, Icon }) => <ToggleGroupItem key={value} value={value} className="size-7 p-0" title={label} aria-label={label}><Icon size={17} /></ToggleGroupItem>)}
+        </ToggleGroup>
+      </>} />
       <div className={cn("quick-notes-layout grid items-start gap-6 [@media(max-width:650px)]:gap-4", expanded ? "grid-cols-1" : "grid-cols-[minmax(300px,.8fr)_minmax(0,1.2fr)] [@media(max-width:1100px)]:grid-cols-1")}>
         <QuickNoteComposer userId={user.id} workspaceId={workspace.id} tags={tagItems} canEdit={canEdit} expanded={expanded} onToggleExpanded={() => setExpanded(value => !value)} onManageTags={() => setTagManager(true)} onSaved={() => { refresh(); setFilter(value => ({ ...value, q: "", tag: "", deleted: false })); setSearch(""); }} />
         <section className={cn("quick-notes-feed min-w-0", expanded && "hidden")} aria-label="历史记录">
           <div className="quick-notes-filters mb-4 flex items-center gap-2 [@media(max-width:650px)]:flex-wrap"><div className="quick-notes-search flex min-w-[100px] flex-1 items-center [@media(max-width:650px)]:basis-full"><Input className="min-w-0" aria-label="搜索随手记" placeholder="搜索记录…" maxLength={200} value={search} onChange={event => setSearch(event.target.value)} /></div><Combobox<NoteFilter["sort"]> items={sortOptions} value={filter.sort} onValueChange={sort => { if (sort !== null) setFilter(current => ({ ...current, sort })); }} label="记录排序" size="sm" className="w-40" popupProps={{ "role": "region", "aria-label": "记录排序选项" }} /><Button size="icon" aria-label={filter.deleted ? "返回全部记录" : "查看回收站"} title={filter.deleted ? "返回全部记录" : "查看回收站"} aria-pressed={filter.deleted} onClick={() => setFilter(current => ({ ...current, deleted: !current.deleted, tag: "" }))} variant="ghost"><Trash2 size={17} /></Button></div>
           <div className="quick-notes-tag-filters mb-4 flex flex-wrap items-center gap-2">
-            <Toolbar className="quick-notes-tag-toggle-group max-w-full flex-wrap justify-start gap-2" aria-label="按标签筛选">
-              <ToolbarButton render={<Toggle className="max-w-full whitespace-normal wrap-anywhere" pressed={!filter.tag} onPressedChange={selected => { if (selected) chooseTag(""); }} />}>{filter.deleted ? "回收站" : "全部"} {summary.data ? `(${filter.deleted ? summary.data.deleted : summary.data.total})` : ""}</ToolbarButton>
-              {!filter.deleted && tagItems.map(tag => <ToolbarButton key={tag.id} render={<Toggle className="max-w-full whitespace-normal wrap-anywhere" pressed={filter.tag === tag.id} onPressedChange={selected => { if (selected) chooseTag(tag.id); }} />}>{tag.name} ({tag.count})</ToolbarButton>)}
-            </Toolbar>
+            <ToggleGroup className="quick-notes-tag-toggle-group max-w-full flex-wrap justify-start" aria-label="按标签筛选" value={[filter.tag || "all"]}
+              onValueChange={([tag]) => { if (tag) chooseTag(tag === "all" ? "" : tag); }}>
+              <ToggleGroupItem value="all" className="max-w-full whitespace-normal wrap-anywhere">{filter.deleted ? "回收站" : "全部"} {summary.data ? `(${filter.deleted ? summary.data.deleted : summary.data.total})` : ""}</ToggleGroupItem>
+              {!filter.deleted && tagItems.map(tag => <ToggleGroupItem key={tag.id} value={tag.id} className="max-w-full whitespace-normal wrap-anywhere">{tag.name} ({tag.count})</ToggleGroupItem>)}
+            </ToggleGroup>
             {canEdit ? <Button className="quick-notes-manage-tags" size="icon" aria-label="管理标签" title="管理标签" onClick={() => setTagManager(true)} variant="ghost"><Tags size={16} /></Button> : null}
           </div>
 

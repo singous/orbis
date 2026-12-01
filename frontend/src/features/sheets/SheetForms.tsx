@@ -1,3 +1,4 @@
+import { ToggleGroup, ToggleGroupItem } from "@orbis/ui/toggle-group";
 import { cn } from "@orbis/ui/cn";
 import { sheetActionClassName } from "./sheet-chrome";
 import { editorFormPaperClassName, formQuestionClassName, formRequiredClassName, editorFormDescriptionClassName } from "./form-chrome";
@@ -143,30 +144,19 @@ export function SheetForms({
   return (
     <div className="sheet-form-workspace sheet-data-theme flex min-h-0 flex-1 flex-col">
       <div className="sheet-form-toolbar flex min-h-14 items-center gap-3 border-b border-border px-5 py-2.5 [@media(max-width:760px)]:flex-wrap [@media(max-width:760px)]:gap-2 [@media(max-width:760px)]:px-3">
-        <ButtonGroup className="sheet-segment" aria-label="表单模式">
-          <Button
-            className={sheetActionClassName}
-            size="sm"
-            aria-pressed={!preview}
-            onClick={() => setPreview(false)} variant={preview ? "ghost" : "secondary"}
-          >
-            编辑表单
-          </Button>
-          <Button
-            className={sheetActionClassName}
-            size="sm"
-            aria-pressed={preview}
-            onClick={() => {
-              if (dirty && !readOnly)
-                void save()
-                  .then(() => setPreview(true))
-                  .catch(() => {});
-              else setPreview(true);
-            }} variant={preview ? "secondary" : "ghost"}
-          >
-            预览表单
-          </Button>
-        </ButtonGroup>
+        <ToggleGroup<"edit" | "preview"> render={<ButtonGroup />} className="sheet-segment" aria-label="表单模式" size="sm" spacing={1}
+          value={[preview ? "preview" : "edit"]} onValueChange={([mode]) => {
+            if (mode === "edit") setPreview(false);
+            if (mode !== "preview") return;
+            if (dirty && !readOnly) {
+              void save().then(() => setPreview(true)).catch(() => {});
+            } else {
+              setPreview(true);
+            }
+          }}>
+          <ToggleGroupItem value="edit" className={sheetActionClassName}>编辑表单</ToggleGroupItem>
+          <ToggleGroupItem value="preview" className={sheetActionClassName}>预览表单</ToggleGroupItem>
+        </ToggleGroup>
         <span className="ml-auto text-[12px] text-(--muted-foreground)">{dirty ? "有未保存修改" : "已保存"}</span>
         {!readOnly && (
           <>

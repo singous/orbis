@@ -4,7 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { History, ImagePlus, Layers, LayoutTemplate, Maximize, Minus, Network, Plus, Redo2, Undo2 } from "@orbis/ui/icons";
 import { Spinner } from "@orbis/ui/spinner";
 import { Toggle } from "@orbis/ui/toggle";
-import { Toolbar, ToolbarButton } from "@orbis/ui/toolbar";
+import { Toolbar, ToolbarButton, ToolbarSeparator } from "@orbis/ui/toolbar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@orbis/ui/tooltip";
 import { releaseFeatures } from "../../shared/release-features";
 import { RiAddCircleFill, RiCursorLine, RiFunctionAddLine, RiHand, RiNodeTree, RiPencilLine, RiText } from "../../shared/ui/icons";
@@ -41,7 +41,7 @@ export function BoardTools({ embedded, hidden, canEdit, selected = "select", lib
   return (
     <Toolbar className={cn("board-toolbar absolute left-3 z-18 flex w-11 flex-col items-center gap-px overflow-y-auto rounded-[9px] border border-(--ob-board-border) bg-card p-[5px] [box-shadow:var(--shadow-sm)] pointer-coarse:w-[calc(var(--ob-control-height-touch)+12px)]", embedded ? "top-[52px] bottom-[60px] h-fit max-h-[calc(100%-112px)] [scrollbar-width:thin]" : "top-1/2 max-h-[calc(100%-128px)] -translate-y-1/2 [@container(max-width:640px)]:top-16 [@container(max-width:640px)]:bottom-16 [@container(max-width:640px)]:h-fit [@container(max-width:640px)]:translate-y-0", hidden && "hidden")} orientation="vertical" aria-label="画板工具">
       <ToolbarButton focusableWhenDisabled={false} disabled={!onLibrary} render={<Button className={actionClassName} aria-label="切换素材面板" title="图形与素材" aria-pressed={libraryTab === "shapes" || libraryTab === "icons"} onClick={() => onLibrary?.("shapes")} variant="ghost" size="icon"><RiAddCircleFill size={17} /></Button>} />
-      <span className={separatorClassName} />
+      <ToolbarSeparator aria-hidden="true" className={separatorClassName} />
       {tools.map(({ id, label, shortcut, Icon }) => (
         <Tooltip key={id}>
           <TooltipTrigger render={<ToolbarButton focusableWhenDisabled={false} disabled={!onSelect || (!canEdit && id !== "select" && id !== "pan")} render={<Toggle aria-label={label} pressed={selected === id} onPressedChange={() => onSelect?.(id)}><Icon size={17} /></Toggle>} />} />
@@ -49,10 +49,10 @@ export function BoardTools({ embedded, hidden, canEdit, selected = "select", lib
         </Tooltip>
       ))}
       <ToolbarButton focusableWhenDisabled={false} disabled={!onImage} render={<Button className={actionClassName} aria-label="插入图片" title="插入图片" onClick={onImage} variant="ghost" size="icon"><ImagePlus size={17} /></Button>} />
-      <span className={separatorClassName} />
+      <ToolbarSeparator aria-hidden="true" className={separatorClassName} />
       <ToolbarButton focusableWhenDisabled={false} disabled={!onLibrary} render={<Button className={actionClassName} aria-label="模板库" title="模板库" aria-pressed={libraryTab === "templates"} onClick={() => onLibrary?.("templates")} variant="ghost" size="icon"><LayoutTemplate size={17} /></Button>} />
       <ToolbarButton focusableWhenDisabled={false} disabled={!onLibrary} render={<Button className={actionClassName} aria-label="页面与图层" title="页面与图层" aria-pressed={libraryTab === "layers"} onClick={() => onLibrary?.("layers")} variant="ghost" size="icon"><Layers size={17} /></Button>} />
-      <span className={separatorClassName} />
+      <ToolbarSeparator aria-hidden="true" className={separatorClassName} />
       <ToolbarButton focusableWhenDisabled={false} disabled={!onArrange || arranging} render={<Button className={actionClassName} aria-label="自动布局" title="自动布局" onClick={onArrange} aria-busy={arranging || undefined} variant="ghost" size="icon">{arranging ? <Spinner aria-hidden="true" /> : null}<RiFunctionAddLine size={16} /></Button>} />
     </Toolbar>
   );
@@ -70,7 +70,7 @@ export function BoardViewTools({ embedded, zoom = 1, onZoom, onFit }: { embedded
         </DropdownMenuContent>
       </DropdownMenu>
       <ToolbarButton focusableWhenDisabled={false} disabled={!onZoom} render={<Button aria-label="放大画板" title="放大画板" onClick={() => onZoom?.(zoom * zoomStep)} variant="ghost" size="icon"><Plus size={15} /></Button>} />
-      <span className="board-separator mx-[3px] my-0 h-4 w-px shrink-0 bg-(--ob-board-border)" />
+      <ToolbarSeparator aria-hidden="true" className="board-separator mx-[3px] my-0 h-4 w-px shrink-0 bg-(--ob-board-border)" />
       <ToolbarButton focusableWhenDisabled={false} disabled={!onFit} render={<Button aria-label="适应全部内容" title="适应全部内容" onClick={onFit} variant="ghost" size="icon"><Maximize size={16} /></Button>} />
     </Toolbar>
   );

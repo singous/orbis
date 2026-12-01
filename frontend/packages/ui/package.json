@@ -35,7 +35,13 @@
     "./input-group": "./src/input-group/index.tsx",
     "./field": "./src/field/index.tsx",
     "./empty": "./src/empty/index.tsx",
-    "./combobox": "./src/combobox/index.tsx"
+    "./combobox": "./src/combobox/index.tsx",
+    "./collapsible": "./src/collapsible/index.tsx",
+    "./breadcrumb": "./src/breadcrumb/index.tsx",
+    "./kbd": "./src/kbd/index.tsx",
+    "./progress": "./src/progress/index.tsx",
+    "./separator": "./src/separator/index.tsx",
+    "./toggle-group": "./src/toggle-group/index.tsx"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

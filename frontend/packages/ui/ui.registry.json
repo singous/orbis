@@ -131,8 +131,8 @@
       "sourceChecksum": "sha256:ba5fe84f353f6c0fd2133a2ab893f5e8861fc60dc4dea548a7ec875acaa37b2c",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1795276664490,
-      "modifications": "Native base-nova component API retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Orbis adds a menu appearance and action styling shared by workspace menu panels. Popup geometry adapts to content with optional consumer sizing. The size level coordinates panel typography, padding, and spacing, including shared menu-action dimensions."
+      "updatedAt": 1796046833993,
+      "modifications": "Native base-nova component API retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Orbis adds a menu appearance and action styling shared by workspace menu panels. Popup geometry adapts to content with optional consumer sizing. The size level coordinates panel typography, padding, and spacing, including shared menu-action dimensions. PopoverContent forwards the native anchor, position method and collision padding for externally anchored consumers."
     },
     "tooltip": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/tooltip.json",
@@ -142,8 +142,8 @@
       "sourceChecksum": "sha256:2f55867faecee2d3616cfd8c6a80b538909a21e62fdfa2788b1ead56093e5395",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1793597672507,
-      "modifications": "Native base-nova API and styles retained; CLI Lucide icons, local imports and scoped portal HTML props. A per-instance React ID context supplies default role=tooltip and trigger description linkage missing in the installed Base UI implementation; explicit native props can override these defaults."
+      "updatedAt": 1796048131347,
+      "modifications": "Native base-nova API and styles retained; CLI Lucide icons, local imports and scoped portal HTML props. A per-instance React ID context supplies default role=tooltip and trigger description linkage missing in the installed Base UI implementation; explicit native props can override these defaults. The portal accepts a native container and positioning method so toolbars can place descriptions inside their landmark."
     },
     "radio-group": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/radio-group.json",
@@ -186,8 +186,8 @@
       "sourceChecksum": "sha256:f06447a03bcc1e510f3a50d5e7735bd82bdc17bc77849596709727c215bcc20e",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1793597672507,
-      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles."
+      "updatedAt": 1796045611218,
+      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. The shared size variants also cover compact xs and extra-large xl controls."
     },
     "sheet": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/sheet.json",
@@ -209,6 +209,72 @@
       "addedAt": 1793595457378,
       "updatedAt": 1793599271278,
       "modifications": "Native base-nova source/API/styles retained. Official CLI resolves Lucide placeholders; local Button import and Chinese viewport/close labels; ToastPortal spreads the application overlay-scope HTML props before explicit native props. A shared native useRender focus adapter removes hidden Root/Close nodes from Tab order and exposes actual focused nodes, addressing Base UI 1.9.0 mui/base-ui#5659 without changing priority, announcements, timers or classes. Action keeps its native render contract and only leaves Tab order when its Toast ancestor is hidden. Native render callbacks, refs, events and children are preserved.",
+      "status": "experimental"
+    },
+    "collapsible": {
+      "source": "https://ui.shadcn.com/r/styles/base-nova/collapsible.json",
+      "sourceRevision": null,
+      "sourceRevisionKind": "registry-snapshot",
+      "servedRevision": null,
+      "sourceChecksum": "sha256:74f78cd88a30185243847968977cf1de9ffbf576547f2ec1f14b5ef55505b90d",
+      "addedAt": 1796045611217,
+      "updatedAt": 1796045611217,
+      "modifications": "Native controlled and uncontrolled disclosure parts retained.",
+      "status": "experimental"
+    },
+    "breadcrumb": {
+      "source": "https://ui.shadcn.com/r/styles/base-nova/breadcrumb.json",
+      "sourceRevision": null,
+      "sourceRevisionKind": "registry-snapshot",
+      "servedRevision": null,
+      "sourceChecksum": "sha256:5e7a33d921824d659494dc90411393cdf795c0ad5c94631da5c2883924623350",
+      "addedAt": 1796045611217,
+      "updatedAt": 1796045611217,
+      "modifications": "The CLI resolves Lucide placeholders. Default accessible text is localized to Chinese. The current page is a non-interactive span with aria-current.",
+      "status": "experimental"
+    },
+    "kbd": {
+      "source": "https://ui.shadcn.com/r/styles/base-nova/kbd.json",
+      "sourceRevision": null,
+      "sourceRevisionKind": "registry-snapshot",
+      "servedRevision": null,
+      "sourceChecksum": "sha256:4cfe2ba8e19f4d19d090eb039e3f1c041c9cfb379ce948237a9b5018203f7a6c",
+      "addedAt": 1796045611218,
+      "updatedAt": 1796045611218,
+      "modifications": "Explicit native kbd element props and React type import for both keycaps and groups.",
+      "status": "experimental"
+    },
+    "progress": {
+      "source": "https://ui.shadcn.com/r/styles/base-nova/progress.json",
+      "sourceRevision": null,
+      "sourceRevisionKind": "registry-snapshot",
+      "servedRevision": null,
+      "sourceChecksum": "sha256:359e72beff723311ec2e4d5154a0f80dedd253bd6b16959a4db0773714ceab52",
+      "addedAt": 1796045611218,
+      "updatedAt": 1796045611218,
+      "modifications": "Native built-in track and indicator are retained. Reduced-motion preferences disable the indicator transition. A pulse distinguishes indeterminate progress from zero. Styled parts support native state callbacks.",
+      "status": "experimental"
+    },
+    "separator": {
+      "source": "https://ui.shadcn.com/r/styles/base-nova/separator.json",
+      "sourceRevision": null,
+      "sourceRevisionKind": "registry-snapshot",
+      "servedRevision": null,
+      "sourceChecksum": "sha256:3ad65962485f464592201cb90017b3d52a5c9fe272ce41ee049485b4c42e0d76",
+      "addedAt": 1796045611218,
+      "updatedAt": 1796045611218,
+      "modifications": "Native orientation, accessibility semantics and base-nova classes retained. Styled separators support native class callbacks.",
+      "status": "experimental"
+    },
+    "toggle-group": {
+      "source": "https://ui.shadcn.com/r/styles/base-nova/toggle-group.json",
+      "sourceRevision": null,
+      "sourceRevisionKind": "registry-snapshot",
+      "servedRevision": null,
+      "sourceChecksum": "sha256:9f103af4a048ec392cb09b886985ec733a360a0033cc7138349f1775851a89d4",
+      "addedAt": 1796045611218,
+      "updatedAt": 1796045611218,
+      "modifications": "Uses the local toggle variants, forwards orientation for keyboard navigation, and retains native value type inference and style overrides.",
       "status": "experimental"
     }
   },

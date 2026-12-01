@@ -22,7 +22,9 @@ for (const theme of ["light", "dark"] as const) test(`home search in ${theme} ke
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: "首页", exact: true })).toBeVisible();
   const homeSearch = page.getByRole("searchbox", { name: "搜索文档" });
+  await expect(homeSearch).toBeEnabled();
   await homeSearch.focus();
+  await expect(homeSearch).toBeFocused();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "全局搜索", exact: true });
   const input = palette.getByRole("combobox", { name: "搜索任何内容" });

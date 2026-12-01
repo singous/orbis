@@ -1,3 +1,4 @@
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@orbis/ui/collapsible";
 import { Input } from "@orbis/ui/input";
 import { Checkbox } from "@orbis/ui/checkbox";
 import { Textarea } from "@orbis/ui/textarea";
@@ -45,7 +46,7 @@ export function SiteSourceTree({ items, rootNoteId, source, resolved, disabled, 
       const override = overrides.get(node.id);
       const isExpanded = expanded.has(node.id);
       const resolvedPage = resolvedById.get(node.id);
-      return <li key={node.id} className="[&:last-child>.site-source-node-row]:border-b-transparent" style={{ "--source-depth": depth } as React.CSSProperties}>
+      return <Collapsible key={node.id} render={<li />} open={isExpanded} onOpenChange={() => toggleExpanded(node.id)} className="[&:last-child>.site-source-node-row]:border-b-transparent" style={{ "--source-depth": depth } as React.CSSProperties}>
         <div className="site-source-node-row flex min-h-[49px] items-center gap-[9px] border-b border-border py-[7px] pe-3 ps-[calc(14px+var(--source-depth)*19px)] [&>svg]:shrink-0 [&>svg]:text-muted-foreground">
           <Checkbox
               aria-label={`公开 ${node.title}`}
@@ -64,24 +65,20 @@ export function SiteSourceTree({ items, rootNoteId, source, resolved, disabled, 
             <Link className="truncate text-xs text-foreground" to={`/documents/${node.id}`}>{node.title}</Link>
             <span className="truncate text-xs text-muted-foreground">{affectedByParent ? "受上级排除影响" : explicitlyExcluded ? "已排除此子树" : resolvedPage ? `/${resolvedPage.slug}` : "保存来源后生成公开路径"}</span>
           </div>
-          <Button variant="ghost"
-
-            size="sm"
+          <CollapsibleTrigger render={<Button variant="ghost" size="sm" />}
             aria-label={`设置 ${node.title} 的公开信息`}
-            aria-expanded={isExpanded}
-            onClick={() => toggleExpanded(node.id)}
           >
             <PencilLine aria-hidden="true" size={14} />
             {isExpanded ? <ChevronDown aria-hidden="true" size={14} /> : <ChevronRight aria-hidden="true" size={14} />}
-          </Button>
+          </CollapsibleTrigger>
         </div>
-        {isExpanded ? <div className="grid grid-cols-1 gap-[11px] border-b border-border bg-card pt-3 pe-[15px] pb-[15px] ps-[calc(54px+var(--source-depth,0)*19px)] min-[721px]:grid-cols-2 [&_input]:min-w-0 [&_textarea]:min-w-0">
+        <CollapsibleContent className="grid grid-cols-1 gap-[11px] border-b border-border bg-card pt-3 pe-[15px] pb-[15px] ps-[calc(54px+var(--source-depth,0)*19px)] min-[721px]:grid-cols-2 [&_input]:min-w-0 [&_textarea]:min-w-0">
           <SiteField>公开标题<Input aria-label={`公开标题：${node.title}`} value={override?.title ?? ""} disabled={disabled} placeholder={node.title} onChange={(event) => onChange(updatePageOverride(source, node.id, { title: event.target.value || null }))} /></SiteField>
           <SiteField>公开路径<Input aria-label={`公开路径：${node.title}`} value={override?.slug ?? ""} disabled={disabled} pattern="[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*" placeholder={resolvedPage?.slug ?? "保存后生成"} onChange={(event) => onChange(updatePageOverride(source, node.id, { slug: event.target.value || null }))} /></SiteField>
           <SiteField className="col-auto min-[721px]:col-span-full">公开简介<Textarea aria-label={`公开简介：${node.title}`} value={override?.description ?? ""} disabled={disabled} rows={2} onChange={(event) => onChange(updatePageOverride(source, node.id, { description: event.target.value || null }))} /></SiteField>
-        </div> : null}
+        </CollapsibleContent>
         {node.children.length ? <ul className="m-0 list-none p-0">{renderNodes(node.children, depth + 1, affectedByParent || explicitlyExcluded)}</ul> : null}
-      </li>;
+      </Collapsible>;
     });
   }
 

@@ -1,6 +1,8 @@
+import { Separator } from "@orbis/ui/separator";
+import { DocumentBreadcrumb } from "../documents/editor/DocumentEditorHeading";
 import { cn } from "@orbis/ui/cn";
 import { sheetActionClassName, sheetWorkspaceClassName, sheetTabClassName, sheetStatusBarClassName } from "./sheet-chrome";
-import { documentBreadcrumbClassName, documentHeaderActionsClassName, documentHeaderDividerClassName, documentCommentTriggerClassName } from "../documents/editor/document-chrome";
+import { documentHeaderActionsClassName, documentHeaderDividerClassName, documentCommentTriggerClassName } from "../documents/editor/document-chrome";
 import { releaseFeatures } from "../../shared/release-features";
 import { reportError } from "../../shared/api/request-feedback";
 import { ConfirmAction } from "../../shared/ui/ConfirmAction";
@@ -11,8 +13,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import {
   Archive,
-  BookOpen,
-  ChevronRight,
   Copy,
   FileInput,
   LayoutGrid,
@@ -24,7 +24,6 @@ import {
 } from "@orbis/ui/icons";
 import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
 import {
-  Link,
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
@@ -292,12 +291,7 @@ export function SheetWorkspace({
     if (action === "filter") setSettings({ mode: "filter", anchor, fieldID: field.id });
   }
   const breadcrumb = (
-    <nav className={cn(documentBreadcrumbClassName, "sheet-breadcrumb text-(--muted-foreground) [&.sheet-breadcrumb]:gap-2.5 [&.sheet-breadcrumb>svg]:text-primary")} aria-label="文档位置">
-      <Link to={`/collections/${sheet.collection_id}`}>
-        <BookOpen size={15} />
-        <span>{notebook.data?.title ?? "笔记本"}</span>
-      </Link>
-      <ChevronRight size={13} />
+    <DocumentBreadcrumb notebookId={sheet.collection_id} notebookTitle={notebook.data?.title} title={sheet.title}>
       {titleEdit ? (
         <Input autoFocus className="w-[min(340px,40vw)]" aria-label="数据表名称" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
@@ -320,7 +314,7 @@ export function SheetWorkspace({
           {sheet.title}
         </Button>
       )}
-    </nav>
+    </DocumentBreadcrumb>
   );
   const draftActions = c.hasPending ? <DraftActions><section><h3 className="mb-2 text-sm font-semibold">当前修改</h3>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -363,7 +357,7 @@ export function SheetWorkspace({
   const actions = (
     <div className={documentHeaderActionsClassName}>{draftActions}
       <DocumentSaveStatus state={saveStatus} label={c.error ? undefined : recordStatus} />
-      <span className={documentHeaderDividerClassName} aria-hidden="true" />
+      <Separator orientation="vertical" className={documentHeaderDividerClassName} aria-hidden="true" />
       {canEdit && (
         (releaseFeatures.documentSharing ? <ShareButton
           notebookId={sheet.collection_id}

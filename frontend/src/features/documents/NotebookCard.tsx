@@ -1,3 +1,4 @@
+import { Button } from "@orbis/ui/button";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Note, Notebook } from "@/shared/api/schemas";
@@ -51,7 +52,7 @@ export function NotebookCard({ notebook, noteCount, actions, recent, indexLoadin
             <DocumentKindIcon note={note} size={13} /><span className="min-w-0 flex-1 truncate">{note.title}</span>
             <time className="shrink-0 text-[10px] text-muted-foreground" dateTime={new Date(note.updated_at_ms).toISOString()}>{formatNotebookEditDay(note.updated_at_ms, now)}</time>
           </DocumentLink></li>,
-        )}</ul> : <p className="px-0.5 py-2 text-xs text-muted-foreground">{onRetry ? <>无法读取最近更新。<button type="button" className="focus-ring underline" onClick={onRetry}>重试</button></> : indexLoading ? "正在读取最近更新…" : noteCount === 0 ? "还没有文档" : "暂无最近更新"}</p>}
+        )}</ul> : <p className="px-0.5 py-2 text-xs text-muted-foreground">{onRetry ? <>无法读取最近更新。<Button variant="link" size="xs" className="h-auto p-0 text-inherit underline" onClick={onRetry}>重试</Button></> : indexLoading ? "正在读取最近更新…" : noteCount === 0 ? "还没有文档" : "暂无最近更新"}</p>}
       </div>
     </article>
   );

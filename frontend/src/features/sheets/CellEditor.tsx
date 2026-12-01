@@ -1,3 +1,5 @@
+import { Input } from "@orbis/ui/input";
+import { Textarea } from "@orbis/ui/textarea";
 import "./grid.css";
 import { cn } from "@orbis/ui/cn";
 import { sheetActionClassName, sheetMutedClassName } from "./sheet-chrome";
@@ -17,6 +19,7 @@ import { CellValue, PersonChip, ValueEditor } from "./Cell";
 import { KINDS, type Field, type Value } from "./model";
 import { Popover, anchorAt, type Anchor } from "./Popover";
 
+const inlineInputClassName = "sheet-inline-input h-full min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 shadow-none focus-visible:ring-0 dark:bg-transparent";
 const BUSINESS_TIMEZONE_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 export type CellNavigation = "next" | "previous" | "down" | "up";
@@ -117,7 +120,7 @@ export function CellEditor({
               </span>
             )}
           </div>
-          <button
+          <Button variant="ghost" size="icon-xs"
             className="sheet-cell-picker rounded-[4px] border-0 border-current bg-transparent text-(--muted-foreground) hover:bg-(--accent) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             aria-label={`选择${field.name}`}
             onClick={() => setAnchor(anchorAt(host.current!))}
@@ -127,28 +130,28 @@ export function CellEditor({
             ) : (
               <ChevronDown size={14} />
             )}
-          </button>
+          </Button>
         </>
       ) : (
         <>
           {field.kind === "text" ? (
-            <textarea
+            <Textarea
               ref={(node) => {
                 input.current = node;
               }}
               rows={1}
-              className="sheet-inline-input"
+              className={inlineInputClassName}
               aria-label={field.name}
               value={String(value ?? "")}
               onChange={(e) => onChange(e.target.value)}
               onBlur={() => void commit()}
             />
           ) : (
-            <input
+            <Input
               ref={(node) => {
                 input.current = node;
               }}
-              className="sheet-inline-input"
+              className={inlineInputClassName}
               aria-label={field.name}
               value={String(value ?? "")}
               inputMode={KINDS[field.kind].numeric ? "decimal" : undefined}
@@ -345,7 +348,7 @@ function DatePicker({
           <span className="py-2.5 text-(--muted-foreground)" key={day}>{day}</span>
         ))}
         {days.map((day) => (
-          <button
+          <Button variant="ghost" size="sm"
             key={day.toISOString()}
             aria-label={day.toISOString().slice(0, 10)}
             aria-pressed={
@@ -357,11 +360,11 @@ function DatePicker({
             onClick={() => pick(day)}
           >
             {day.getUTCDate()}
-          </button>
+          </Button>
         ))}
       </div>
       {includeTime && (
-        <input
+        <Input
           type="time"
           aria-label="时间"
           value={time}

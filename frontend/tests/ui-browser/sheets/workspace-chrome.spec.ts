@@ -79,6 +79,16 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
     const input = page.getByRole("textbox", { name: "搜索记录", exact: true });
     await expect(input).toBeVisible();
     await expect(root.locator(".sheet-grid-header")).toBeVisible();
+    const rowChoice = root.getByRole("checkbox", { name: "选择记录 1", exact: true });
+    const gutter = root.locator(".sheet-grid-row .sheet-row-select").first();
+    await gutter.click({ position: { x: 3, y: 3 } });
+    await expect(rowChoice).toBeChecked();
+    await rowChoice.focus();
+    await rowChoice.press("Space");
+    await expect(rowChoice).not.toBeChecked();
+    await expect(rowChoice).toBeFocused();
+    await expect(rowChoice).toHaveCSS("opacity", "1");
+
     const expectedBorders = await root.evaluate(element => {
       const reference = document.createElement("span");
       element.append(reference);

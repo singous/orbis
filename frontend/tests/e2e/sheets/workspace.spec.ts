@@ -364,7 +364,7 @@ test("document table blocks are created and edited in place without rewriting do
   );
   const docPath = workspacePath(session, `/documents/${doc.id}`);
   await openWithSession(page, session, `/documents/${doc.id}`);
-  await page.getByRole("button", { name: "插入内容", exact: true }).click();
+  await page.getByRole("button", { name: "插入内容", exact: true, disabled: false }).click();
   await page.getByRole("option", { name: "数据表", exact: true }).click();
   const embedded = page.locator(".sheet-embed-editor");
   const cells = embedded.locator(".sheet-cell[role=gridcell]");

@@ -15,3 +15,5 @@ Dialog 使用 Base UI 的焦点约束、滚动锁、外部点击和 Escape 生�
 Toolbar 成员仅由显式 ToolbarButton 等原语注册，Portal 不负责隐式切换工具栏范围。浮层正文中的普通 Button 不注册到背后的工具栏。
 
 原生浮层使用官方 z-50 层级。应用通知视口使用全局 z-index 60，以便操作失败提示显示在仍打开的业务弹窗上方；需要其他层级时在实际拥有者中处理，并验证焦点、滚动与嵌套关闭行为。
+
+通过业务事件打开浮层时，可向 `PopoverContent` 传入元素或虚拟坐标 `anchor`，使用 `positionMethod` 和 `collisionPadding` 约束定位。嵌入区域用 `InheritedOverlayScope` 把宿主的当前主题和局部变量带入浮层，宿主切换主题时保持同一个浮层节点。

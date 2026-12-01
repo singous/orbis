@@ -103,7 +103,7 @@ test("E2E delayed notebook loading keeps visible skeletons and live navigation",
   const placeholder = page.getByRole("status", { name: "正在加载笔记本…", exact: true });
   try {
     await expect(placeholder).toBeVisible();
-    await expect(placeholder.locator('[data-slot="skeleton"]').first()).toBeVisible();
+    await expect(placeholder.locator("[data-boneyard-bone]").first()).toBeVisible();
     await expect(page.getByRole("link", { name: "在线文档", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "搜索文档", exact: true })).toBeVisible();
   } finally { release(); }

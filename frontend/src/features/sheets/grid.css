@@ -101,17 +101,17 @@
 }
 :where(.sheet-workspace) .sheet-row-select { display: grid; place-items: center; width: 32px; flex: none; height: 100%; cursor: pointer; }
 :where(.sheet-workspace) .sheet-grid-header .sheet-row-select { margin-inline: auto; }
-:where(.sheet-workspace) .sheet-row-select > input, :where(.sheet-workspace) .sheet-row-select > span { grid-area: 1 / 1; }
-:where(.sheet-workspace) .sheet-row-select > input { opacity: 0; }
-:where(.sheet-workspace) .sheet-row-select > span { pointer-events: none; }
-:where(.sheet-workspace) .sheet-grid-header .sheet-row-select > input,
-:where(.sheet-workspace) .sheet-grid-row:hover .sheet-row-select > input,
-:where(.sheet-workspace) .sheet-row-select:has(> input:focus-visible) > input,
-:where(.sheet-workspace) .sheet-row-select > input:checked { opacity: 1; }
-:where(.sheet-workspace) .sheet-grid-row:hover .sheet-row-select > span,
-:where(.sheet-workspace) .sheet-row-select:has(> input:focus-visible) > span,
-:where(.sheet-workspace) .sheet-row-select > input:checked + span { opacity: 0; }
-:where(.sheet-workspace) .sheet-row-select:has(> input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
+:where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"], :where(.sheet-workspace) .sheet-row-select > .sheet-row-index { grid-area: 1 / 1; }
+:where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"] { opacity: 0; }
+:where(.sheet-workspace) .sheet-row-select > .sheet-row-index { pointer-events: none; }
+:where(.sheet-workspace) .sheet-grid-header .sheet-row-select > [data-slot="checkbox"],
+:where(.sheet-workspace) .sheet-grid-row:hover .sheet-row-select > [data-slot="checkbox"],
+:where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"]:focus-visible,
+:where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"][data-checked] { opacity: 1; }
+:where(.sheet-workspace) .sheet-grid-row:hover .sheet-row-select > .sheet-row-index,
+:where(.sheet-workspace) .sheet-row-select:has(> [data-slot="checkbox"]:focus-visible) > .sheet-row-index,
+:where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"][data-checked] ~ .sheet-row-index { opacity: 0; }
+:where(.sheet-workspace) .sheet-row-select:has(> [data-slot="checkbox"]:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
 :where(.sheet-workspace) .sheet-cell {
   position: absolute;
   top: 0;
@@ -263,11 +263,6 @@
   justify-content: center;
   gap: 0;
 }
-:where(.sheet-workspace) .sheet-row-select > input {
-  width: 14px;
-  height: 14px;
-  margin: 0;
-}
 :where(.sheet-workspace) .sheet-card-cell {
   position: relative;
   min-height: 32px;
@@ -275,13 +270,6 @@
   align-items: center;
 }
 :where(.sheet-workspace) .sheet-card-cell > :not(.sheet-inline-editor) { min-width: 0; }
-:where(.sheet-workspace) .sheet-grid-scroll .sheet-row-select > input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
-  min-height: 14px;
-  margin: 0;
-}
 :where(.sheet-workspace) .sheet-row-inspect {
   position: static;
   flex: none;
@@ -318,8 +306,8 @@
 @media (pointer: coarse) {
   :where(.sheet-workspace) .sheet-inline-input { padding-block: 2px; }
   :where(.sheet-workspace) .sheet-grid-heading > button > svg:last-child, :where(.sheet-workspace) .sheet-row-inspect { opacity: 1; }
-  :where(.sheet-workspace) .sheet-row-select > input { opacity: 1; }
-  :where(.sheet-workspace) .sheet-row-select > span { opacity: 0; }
+  :where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"] { opacity: 1; }
+  :where(.sheet-workspace) .sheet-row-select > .sheet-row-index { opacity: 0; }
   /* Dense rows keep their saved height; the whole gutter is a selection target. */
   :where(.sheet-workspace) .sheet-row-inspect, :where(.sheet-workspace) .sheet-cell-picker {
     width: var(--ob-control-height-touch);
@@ -348,4 +336,11 @@
   :where(.sheet-workspace) .sheet-grid-tail .sheet-add-row { min-width: var(--ob-control-height-touch); min-height: var(--ob-control-height-touch); }
 }
 :where(.sheet-workspace) .sheet-grid-header, :where(.sheet-workspace) .sheet-grid-body, :where(.sheet-workspace) .sheet-grid-row, :where(.sheet-workspace) .sheet-grid-tail { min-width: 100%; }
-:where(.sheet-workspace) .sheet-grid-area .sheet-row-select input[type="checkbox"] { accent-color: var(--sheet-selection-ink); }
+@media (forced-colors: active) {
+  :where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"][data-checked] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

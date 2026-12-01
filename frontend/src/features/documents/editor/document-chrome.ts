@@ -1,7 +1,6 @@
 /** Documents and sheets share the same responsive location and action row. */
-export const documentBreadcrumbClassName = "document-breadcrumb flex min-w-0 items-center gap-[9px] text-xs max-[768px]:gap-[5px] [&_a]:flex [&_a]:min-w-0 [&_a]:max-w-[42%] [&_a]:items-center [&_a]:gap-[7px] [&_a]:text-(--muted-foreground) [&_a:hover]:text-foreground max-[768px]:[&_a]:max-w-[36%] [&_svg]:flex-none [&_svg]:text-(--muted-foreground) max-[768px]:[&_a>svg]:hidden [&_span]:truncate [&>span]:min-w-0 [&>span]:font-medium [&>span]:text-foreground";
 export const documentHeaderActionsClassName = "document-header-actions flex items-center gap-1.5 max-[768px]:gap-0.5";
-export const documentHeaderDividerClassName = "document-header-divider mr-[3px] h-4 w-px bg-border max-[768px]:hidden";
+export const documentHeaderDividerClassName = "document-header-divider mr-[3px] h-4 data-vertical:self-center max-[768px]:hidden";
 export const documentCommentTriggerClassName = "document-comment-trigger max-[768px]:w-7 max-[768px]:px-0 max-[768px]:[&>span]:hidden";
 
 /** 正文起点取整页居中的位置，大纲只占用右侧的可用宽度。 */

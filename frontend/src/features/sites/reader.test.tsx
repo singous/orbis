@@ -235,7 +235,10 @@ describe("published site reader", () => {
     const navigation = screen.getByRole("navigation", { name: "站点导航" });
     expect(within(navigation).getByRole("link", { name: "开始使用" })).toHaveAttribute("href", "/s/developer/start");
     expect(within(navigation).getByRole("link", { name: "部署到生产环境" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("navigation", { name: "面包屑" })).toHaveTextContent("文档开始使用部署到生产环境");
+    const path = within(screen.getByRole("navigation", { name: "面包屑" }));
+    expect(path.getByText("文档")).toBeInTheDocument();
+    expect(path.getByRole("link", { name: "开始使用" })).toHaveAttribute("href", "/s/developer/start");
+    expect(path.getByText("部署到生产环境")).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("发布一个可供团队访问的站点。")).toBeInTheDocument();
   });
 
@@ -266,7 +269,7 @@ describe("published site reader", () => {
     const trigger = screen.getByRole("button", { name: "打开站点导航" });
     await user.click(trigger);
     const drawer = screen.getByRole("dialog", { name: "站点导航抽屉" });
-    expect(drawer.querySelector("summary")).toHaveFocus();
+    expect(within(drawer).getAllByRole("button", { name: /的子页面$/ })[0]).toHaveFocus();
     await user.keyboard("{Shift>}{Tab}{/Shift}");
     expect(drawer).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard("{Escape}");
@@ -310,14 +313,12 @@ describe("published site reader", () => {
     render(<MemoryRouter><SiteReader snapshot={drawerSnapshot} basePath="/s/developer" /></MemoryRouter>);
     await user.click(screen.getByRole("button", { name: "打开站点导航" }));
     const drawer = screen.getByRole("dialog", { name: "站点导航抽屉" });
-    const summaries = drawer.querySelectorAll<HTMLElement>("summary");
-    const firstVisible = summaries[0];
-    const finalDetails = summaries[1].closest("details")!;
+    const [firstVisible, finalBranch] = within(drawer).getAllByRole("button", { name: /的子页面$/ });
     const lastVisible = within(drawer).getByRole("link", { name: "源码与许可" });
     expect(lastVisible).toHaveAttribute("href", "/licenses/");
     const hiddenNested = within(drawer).getByRole("link", { name: "令牌轮换", hidden: true });
     const hiddenDeepNested = within(drawer).getByRole("link", { name: "紧急令牌", hidden: true });
-    expect(finalDetails).not.toHaveAttribute("open");
+    expect(finalBranch).toHaveAttribute("aria-expanded", "false");
 
     lastVisible.focus();
     await user.tab();
