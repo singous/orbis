@@ -1,3 +1,6 @@
+import { SelectionComments } from "./SelectionComments";
+import { revealCommentQuote } from "./comment-highlights";
+import type { DiscussionTarget } from "../../collaboration/schemas";
 import { CollaborationPresence, reportEditingPosition, refreshPresence } from "./collaboration-presence";
 import type { DocumentPresence } from "./collaboration-provider";
 import { editorMenuItemClassName, editorMoreMenuItemClassName, editorInsertionMenuClassName, editorMoreMenuClassName } from "./editor-control-styles";
@@ -119,7 +122,7 @@ function slashQuery(editor: Editor): { query: string; from: number; to: number }
   return match ? { query: match[1].toLocaleLowerCase(), from: $from.pos - before.length, to: $from.pos } : null;
 }
 
-export function TiptapEditor({ blocks, onChange, onError, readOnly = false, noteId, onContentReady, ensureComplete, ensureBlocks, hasMoreContent = false, loadStates = EMPTY_LOAD_STATES, onLoadBlock, collaborationDoc, presenceMembers, onEditingPosition }: {
+export function TiptapEditor({ blocks, onChange, onError, readOnly = false, noteId, onContentReady, ensureComplete, ensureBlocks, hasMoreContent = false, loadStates = EMPTY_LOAD_STATES, onLoadBlock, collaborationDoc, presenceMembers, onEditingPosition, discussion }: {
   blocks: NoteBlocksV2;
   onChange: (next: EditorChange) => void;
   onError?: (message: string | null) => void;
@@ -133,6 +136,7 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
   onLoadBlock?: (id: string) => Promise<void>;
   collaborationDoc?: Y.Doc;
   presenceMembers?: DocumentPresence[];
+  discussion?: { canComment: boolean; panelOpen: boolean; onDiscuss: (target: DiscussionTarget) => void };
   onEditingPosition?: (blockIds: Iterable<string>, cursor?: Y.RelativePosition) => void;
 }) {
   const presenceRef = useRef(presenceMembers); presenceRef.current = presenceMembers;
@@ -205,7 +209,7 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
-      attributes: { role: "textbox", "aria-label": "文档正文", "aria-multiline": "true", "aria-readonly": String(readOnly) },
+      attributes: { role: "textbox", tabindex: "0", "aria-label": "文档正文", "aria-multiline": "true", "aria-readonly": String(readOnly) },
       handleKeyDown: (_view, event) => {
         if (!(event.ctrlKey || event.metaKey)) return false;
         const historyEditor = currentEditorRef.current;
@@ -308,6 +312,12 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
       return result;
     }
     contentReadyRef.current?.({
+      async revealComment(anchor) {
+        const element = revealCommentQuote(editor, anchor);
+        if (element || !moreContentRef.current || !completeRef.current) return element;
+        await completeRef.current();
+        return editor.isDestroyed ? null : revealCommentQuote(editor, anchor);
+      },
       snapshot: () => fromTiptapDocument(editor.state.doc),
       appendChildren: (parentId, incoming) => {
         const target = locate(parentId);
@@ -527,6 +537,7 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
 
     {!readOnly && editor && (slash || menuOpen) ? <Portal container={document.body}><div style={insertPosition} className={editorInsertionMenuClassName} role="listbox" aria-label="插入内容">{visible.length ? visible.map((item, index) => <Button className={editorMenuItemClassName} type="button" role="option" aria-selected={index === activeCommand % visible.length} key={item.label} onMouseDown={(event) => event.preventDefault()} onClick={() => run(item)} variant="ghost">{item.icon}{item.label}</Button>) : <p className="mx-2 my-1 text-xs leading-[18px] text-(--muted-foreground)">没有匹配的内容块</p>}</div></Portal> : null}
     {editor ? <BlockControls editor={editor} readOnly={readOnly} noteId={noteId} /> : null}
+    {editor && noteId && discussion ? <SelectionComments editor={editor} noteId={noteId} {...discussion} /> : null}
     <EditorContent editor={editor} />
   </div></FileContentContext.Provider></EditorReadOnlyContext.Provider>;
 }

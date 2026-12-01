@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { newUUID } from "../../shared/ids";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthRequest } from "../../shared/auth/use-auth-request";
-import { createComment, getRevision, listComments, listRevisions, restoreRevision, updateComment, type CreateComment, type UpdateComment } from "./api";
+import { createComment, getRevision, listComments, listOpenAnchoredComments, listRevisions, restoreRevision, updateComment, type CreateComment, type UpdateComment } from "./api";
 
 export const collaborationKeys = {
   comments: (noteId: string) => ["collaboration", noteId, "comments"] as const,
@@ -13,6 +13,13 @@ const nextPage = (lastPage: { pagination: { has_next: boolean; page: number } })
 export function useComments(noteId: string) {
   const auth = useAuthRequest();
   return useInfiniteQuery({ queryKey: collaborationKeys.comments(noteId), initialPageParam: 1, queryFn: ({ pageParam,signal }) => listComments(noteId, pageParam, auth,signal), getNextPageParam: nextPage });
+}
+export function useOpenAnchoredComments(noteId: string) {
+  const auth = useAuthRequest();
+  return useQuery({
+    queryKey: [...collaborationKeys.comments(noteId), "open-anchors"],
+    queryFn: ({ signal }) => listOpenAnchoredComments(noteId, auth, signal),
+  });
 }
 export function useCreateComment(noteId: string) {
   const auth = useAuthRequest();
