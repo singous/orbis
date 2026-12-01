@@ -2,20 +2,16 @@ import * as React from "react"
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle"
 import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group"
 import { type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
+import { mergeStateClassName } from "../internal/state-class-name"
 
 import { toggleVariants } from "../toggle"
 
-const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: "horizontal" | "vertical"
-  }
->({
+type ToggleGroupAppearance = VariantProps<typeof toggleVariants> & { spacing?: number }
+
+const ToggleGroupContext = React.createContext<ToggleGroupAppearance>({
   size: "default",
   variant: "default",
   spacing: 2,
-  orientation: "horizontal",
 })
 
 function ToggleGroup<Value extends string>({
@@ -27,11 +23,7 @@ function ToggleGroup<Value extends string>({
   children,
   style,
   ...props
-}: ToggleGroupPrimitive.Props<Value> &
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number
-    orientation?: "horizontal" | "vertical"
-  }) {
+}: ToggleGroupPrimitive.Props<Value> & ToggleGroupAppearance) {
   return (
     <ToggleGroupPrimitive
       data-slot="toggle-group"
@@ -40,15 +32,13 @@ function ToggleGroup<Value extends string>({
       data-spacing={spacing}
       orientation={orientation}
       style={state => ({ "--ob-toggle-group-spacing": spacing, ...(typeof style === "function" ? style(state) : style) }) as React.CSSProperties}
-      className={state => cn(
+      className={mergeStateClassName(
         "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--ob-toggle-group-spacing))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-vertical:flex-col data-vertical:items-stretch",
-        typeof className === "function" ? className(state) : className
+        className
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider
-        value={{ variant, size, spacing, orientation }}
-      >
+      <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive>
@@ -58,26 +48,24 @@ function ToggleGroup<Value extends string>({
 function ToggleGroupItem({
   className,
   children,
-  variant = "default",
-  size = "default",
+  variant: itemVariant = "default",
+  size: itemSize = "default",
   ...props
 }: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
-  const context = React.useContext(ToggleGroupContext)
+  const group = React.useContext(ToggleGroupContext)
+  const variant = group.variant ?? itemVariant
+  const size = group.size ?? itemSize
 
   return (
     <TogglePrimitive
       data-slot="toggle-group-item"
-      data-variant={context.variant || variant}
-      data-size={context.size || size}
-      data-spacing={context.spacing}
-      className={state => cn(
+      data-variant={variant}
+      data-size={size}
+      data-spacing={group.spacing}
+      className={mergeStateClassName([
         "shrink-0 group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 focus:z-10 focus-visible:z-10 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-lg group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-lg group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-lg group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-lg group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-horizontal/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-vertical/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t",
-        toggleVariants({
-          variant: context.variant || variant,
-          size: context.size || size,
-        }),
-        typeof className === "function" ? className(state) : className
-      )}
+        toggleVariants({ variant, size }),
+      ], className)}
       {...props}
     >
       {children}

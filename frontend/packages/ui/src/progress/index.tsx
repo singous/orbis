@@ -1,7 +1,7 @@
 "use client"
 
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress"
-import { cn } from "cn"
+import { mergeStateClassName } from "../internal/state-class-name"
 
 function Progress({
   className,
@@ -13,7 +13,7 @@ function Progress({
     <ProgressPrimitive.Root
       value={value}
       data-slot="progress"
-      className={state => cn("flex flex-wrap gap-3", typeof className === "function" ? className(state) : className)}
+      className={mergeStateClassName("flex flex-wrap gap-3", className)}
       {...props}
     >
       {children}
@@ -27,9 +27,9 @@ function Progress({
 function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   return (
     <ProgressPrimitive.Track
-      className={state => cn(
+      className={mergeStateClassName(
         "relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted",
-        typeof className === "function" ? className(state) : className
+        className
       )}
       data-slot="progress-track"
       {...props}
@@ -44,7 +44,7 @@ function ProgressIndicator({
   return (
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
-      className={state => cn("h-full bg-primary transition-all data-indeterminate:w-1/3 data-indeterminate:animate-pulse motion-reduce:animate-none motion-reduce:transition-none", typeof className === "function" ? className(state) : className)}
+      className={mergeStateClassName("h-full bg-primary transition-all data-indeterminate:w-1/3 data-indeterminate:animate-pulse motion-reduce:animate-none motion-reduce:transition-none", className)}
       {...props}
     />
   )
@@ -53,7 +53,7 @@ function ProgressIndicator({
 function ProgressLabel({ className, ...props }: ProgressPrimitive.Label.Props) {
   return (
     <ProgressPrimitive.Label
-      className={state => cn("text-sm font-medium", typeof className === "function" ? className(state) : className)}
+      className={mergeStateClassName("text-sm font-medium", className)}
       data-slot="progress-label"
       {...props}
     />
@@ -63,9 +63,9 @@ function ProgressLabel({ className, ...props }: ProgressPrimitive.Label.Props) {
 function ProgressValue({ className, ...props }: ProgressPrimitive.Value.Props) {
   return (
     <ProgressPrimitive.Value
-      className={state => cn(
+      className={mergeStateClassName(
         "ml-auto text-sm text-muted-foreground tabular-nums",
-        typeof className === "function" ? className(state) : className
+        className
       )}
       data-slot="progress-value"
       {...props}

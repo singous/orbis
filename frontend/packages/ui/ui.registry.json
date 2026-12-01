@@ -251,8 +251,8 @@
       "servedRevision": null,
       "sourceChecksum": "sha256:359e72beff723311ec2e4d5154a0f80dedd253bd6b16959a4db0773714ceab52",
       "addedAt": 1796045611218,
-      "updatedAt": 1796045611218,
-      "modifications": "Native built-in track and indicator are retained. Reduced-motion preferences disable the indicator transition. A pulse distinguishes indeterminate progress from zero. Styled parts support native state callbacks.",
+      "updatedAt": 1796133292834,
+      "modifications": "Native built-in track and indicator are retained. Reduced-motion preferences disable the indicator transition. A pulse distinguishes indeterminate progress from zero. Styled parts support native state callbacks. The shared state-class merger composes native callbacks with default classes.",
       "status": "experimental"
     },
     "separator": {
@@ -262,8 +262,8 @@
       "servedRevision": null,
       "sourceChecksum": "sha256:3ad65962485f464592201cb90017b3d52a5c9fe272ce41ee049485b4c42e0d76",
       "addedAt": 1796045611218,
-      "updatedAt": 1796045611218,
-      "modifications": "Native orientation, accessibility semantics and base-nova classes retained. Styled separators support native class callbacks.",
+      "updatedAt": 1796133292834,
+      "modifications": "Native orientation, accessibility semantics and base-nova classes retained. Styled separators support native class callbacks. The shared state-class merger composes native callbacks with default classes.",
       "status": "experimental"
     },
     "toggle-group": {
@@ -273,8 +273,8 @@
       "servedRevision": null,
       "sourceChecksum": "sha256:9f103af4a048ec392cb09b886985ec733a360a0033cc7138349f1775851a89d4",
       "addedAt": 1796045611218,
-      "updatedAt": 1796045611218,
-      "modifications": "Uses the local toggle variants, forwards orientation for keyboard navigation, and retains native value type inference and style overrides.",
+      "updatedAt": 1796133292834,
+      "modifications": "Uses the local toggle variants, forwards orientation for keyboard navigation, and retains native value type inference and style overrides. Group items resolve inherited variants and sizes once and use the shared state-class merger.",
       "status": "experimental"
     }
   },
