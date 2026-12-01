@@ -41,7 +41,7 @@ func (r *Repository) Permissions(ctx context.Context, scope collaborator.Scope) 
 	return permissions(r.db.WithContext(ctx), scope)
 }
 
-func authorize(ctx context.Context, tx *gorm.DB, scope collaborator.Scope) error {
+func requireManagementPermission(ctx context.Context, tx *gorm.DB, scope collaborator.Scope) error {
 	if err := wsstore.RequireLocked(ctx, tx, scope.WorkspaceID, scope.ActorID, workspace.Edit); err != nil {
 		return err
 	}
@@ -62,12 +62,15 @@ func authorize(ctx context.Context, tx *gorm.DB, scope collaborator.Scope) error
 func lockInvitations(tx *gorm.DB, did string) error {
 	return tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", "document-invitations:"+did).Error
 }
-func manage(ctx context.Context, tx *gorm.DB, scope collaborator.Scope) error {
-	if err := authorize(ctx, tx, scope); err != nil {
+
+func lockForCollaboratorChange(ctx context.Context, tx *gorm.DB, scope collaborator.Scope) error {
+	if err := requireManagementPermission(ctx, tx, scope); err != nil {
 		return err
 	}
 	return lockInvitations(tx, scope.DocumentID)
 }
+
+// Manage reads the collaborator list and the invitation settings visible to the caller.
 func (r *Repository) Manage(ctx context.Context, scope collaborator.Scope) (collaborator.Management, error) {
 	result := collaborator.Management{Members: []collaborator.Member{}, Requests: []collaborator.Request{}}
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -94,38 +97,40 @@ func (r *Repository) Manage(ctx context.Context, scope collaborator.Scope) (coll
 		if err := tx.Raw(`SELECT u.id,COALESCE(u.display_name,u.email) AS name,u.email,r.role,r.version,r.created_at_ms FROM document_join_requests r JOIN users u ON u.id=r.user_id WHERE r.document_id=? AND r.status='pending' ORDER BY r.created_at_ms,u.id`, scope.DocumentID).Scan(&result.Requests).Error; err != nil {
 			return err
 		}
-		var links []collaborator.Link
-		if err := tx.Raw("SELECT document_id,generation,role,require_approval AS approval,version FROM document_invitation_links WHERE document_id=?", scope.DocumentID).Scan(&links).Error; err != nil {
-			return err
-		}
-		if len(links) > 0 {
-			result.Link = &links[0]
-		}
-		return nil
+		result.Link, err = findInvitationLink(tx, scope.DocumentID)
+		return err
 	})
 	return result, err
 }
 func (r *Repository) Users(ctx context.Context, scope collaborator.Scope, query string) ([]collaborator.User, error) {
 	result := []collaborator.User{}
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := authorize(ctx, tx, scope); err != nil {
+		if err := requireManagementPermission(ctx, tx, scope); err != nil {
 			return err
 		}
 		return tx.Raw("SELECT id,COALESCE(display_name,email) AS name,email FROM users WHERE is_active AND (lower(display_name)=lower(?) OR lower(email)=lower(?)) ORDER BY id LIMIT 20", query, query).Scan(&result).Error
 	})
 	return result, err
 }
-func grant(tx *gorm.DB, did, user, role string, actor *string, now int64, replace bool) error {
-	assignment := "CASE WHEN document_collaborators.role='editor' THEN 'editor' ELSE EXCLUDED.role END"
-	if replace {
-		assignment = "EXCLUDED.role"
-	}
-	return tx.Exec(`INSERT INTO document_collaborators(document_id,user_id,role,added_by,created_at_ms) SELECT ?,id,?,?,? FROM users WHERE id=? AND is_active
- ON CONFLICT(document_id,user_id) DO UPDATE SET role=`+assignment, did, role, actor, now, user).Error
+
+type existingRolePolicy uint8
+
+const (
+	preserveEditorRole existingRolePolicy = iota
+	replaceExistingRole
+)
+
+func grantRole(tx *gorm.DB, did, user, role string, actor *string, now int64, policy existingRolePolicy) error {
+	return tx.Exec(`INSERT INTO document_collaborators(document_id,user_id,role,added_by,created_at_ms)
+		SELECT ?,id,?,?,? FROM users WHERE id=? AND is_active
+		ON CONFLICT(document_id,user_id) DO UPDATE SET role =
+			CASE WHEN ? AND document_collaborators.role='editor' THEN 'editor' ELSE EXCLUDED.role END`,
+		did, role, actor, now, user, policy == preserveEditorRole).Error
 }
+
 func (r *Repository) Add(ctx context.Context, scope collaborator.Scope, user, role string) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := manage(ctx, tx, scope); err != nil {
+		if err := lockForCollaboratorChange(ctx, tx, scope); err != nil {
 			return err
 		}
 		var count int64
@@ -135,7 +140,7 @@ func (r *Repository) Add(ctx context.Context, scope collaborator.Scope, user, ro
 		if count != 1 {
 			return fault.Missing()
 		}
-		if err := grant(tx, scope.DocumentID, user, role, &scope.ActorID, r.clock.Now().UnixMilli(), true); err != nil {
+		if err := grantRole(tx, scope.DocumentID, user, role, &scope.ActorID, r.clock.Now().UnixMilli(), replaceExistingRole); err != nil {
 			return err
 		}
 		return tx.Exec("UPDATE document_join_requests SET status='approved',version=version+1 WHERE document_id=? AND user_id=? AND status='pending'", scope.DocumentID, user).Error
@@ -143,7 +148,7 @@ func (r *Repository) Add(ctx context.Context, scope collaborator.Scope, user, ro
 }
 func (r *Repository) Remove(ctx context.Context, scope collaborator.Scope, user string) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := manage(ctx, tx, scope); err != nil {
+		if err := lockForCollaboratorChange(ctx, tx, scope); err != nil {
 			return err
 		}
 		if err := tx.Exec("DELETE FROM document_presence WHERE document_id=? AND user_id=?", scope.DocumentID, user).Error; err != nil {
@@ -155,24 +160,38 @@ func (r *Repository) Remove(ctx context.Context, scope collaborator.Scope, user 
 func conflict() error {
 	return fault.New(fault.Conflict, "INVITATION_CHANGED", "邀请或申请已变化，请重新载入")
 }
+
+func findInvitationLink(tx *gorm.DB, documentID string) (*collaborator.Link, error) {
+	var link collaborator.Link
+	row := tx.Raw(`SELECT document_id,generation,role,require_approval AS approval,version
+		FROM document_invitation_links WHERE document_id=?`, documentID).Scan(&link)
+	if row.Error != nil {
+		return nil, row.Error
+	}
+	if row.RowsAffected == 0 {
+		return nil, nil
+	}
+	return &link, nil
+}
+
 func (r *Repository) SaveLink(ctx context.Context, scope collaborator.Scope, input collaborator.LinkChange) (collaborator.Link, error) {
 	result := collaborator.Link{}
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := manage(ctx, tx, scope); err != nil {
+		if err := lockForCollaboratorChange(ctx, tx, scope); err != nil {
 			return err
 		}
-		var rows []collaborator.Link
-		if err := tx.Raw("SELECT document_id,generation,role,require_approval AS approval,version FROM document_invitation_links WHERE document_id=?", scope.DocumentID).Scan(&rows).Error; err != nil {
+		current, err := findInvitationLink(tx, scope.DocumentID)
+		if err != nil {
 			return err
 		}
-		if len(rows) == 0 {
+		if current == nil {
 			if input.ExpectedVersion != 0 {
 				return conflict()
 			}
 			result = collaborator.Link{DocumentID: scope.DocumentID, Generation: uuid.NewString(), Role: input.Role, Approval: input.Approval, Version: 1}
 			return tx.Exec("INSERT INTO document_invitation_links(document_id,generation,role,require_approval,version) VALUES(?,?,?,?,?)", result.DocumentID, result.Generation, result.Role, result.Approval, result.Version).Error
 		}
-		result = rows[0]
+		result = *current
 		if result.Version != input.ExpectedVersion {
 			return conflict()
 		}
@@ -239,7 +258,7 @@ func (r *Repository) Join(ctx context.Context, user, did, generation string) (co
     ON CONFLICT(document_id,user_id) DO UPDATE SET generation=EXCLUDED.generation,role=EXCLUDED.role,status='pending',version=document_join_requests.version+1,created_at_ms=EXCLUDED.created_at_ms WHERE document_join_requests.status<>'pending' OR document_join_requests.generation<>EXCLUDED.generation`, did, user, generation, row.Role, r.clock.Now().UnixMilli()).Error
 		}
 		result.Status = "joined"
-		if err := grant(tx, did, user, row.Role, nil, r.clock.Now().UnixMilli(), false); err != nil {
+		if err := grantRole(tx, did, user, row.Role, nil, r.clock.Now().UnixMilli(), preserveEditorRole); err != nil {
 			return err
 		}
 		return tx.Exec("UPDATE document_join_requests SET status='approved',version=version+1 WHERE document_id=? AND user_id=? AND status='pending'", did, user).Error
@@ -248,7 +267,7 @@ func (r *Repository) Join(ctx context.Context, user, did, generation string) (co
 }
 func (r *Repository) Decide(ctx context.Context, scope collaborator.Scope, user string, version int64, approve bool) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := manage(ctx, tx, scope); err != nil {
+		if err := lockForCollaboratorChange(ctx, tx, scope); err != nil {
 			return err
 		}
 		var request struct{ Role string }
@@ -262,7 +281,7 @@ func (r *Repository) Decide(ctx context.Context, scope collaborator.Scope, user 
 		status := "rejected"
 		if approve {
 			status = "approved"
-			if err := grant(tx, scope.DocumentID, user, request.Role, &scope.ActorID, r.clock.Now().UnixMilli(), false); err != nil {
+			if err := grantRole(tx, scope.DocumentID, user, request.Role, &scope.ActorID, r.clock.Now().UnixMilli(), preserveEditorRole); err != nil {
 				return err
 			}
 		}
