@@ -1,0 +1,49 @@
+name: Backend
+
+on:
+  pull_request:
+    paths: &backend_paths
+      - '.github/workflows/backend.yml'
+      - '.go-version'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Makefile'
+      - 'scripts/go.sh'
+      - 'scripts/check-go-format.sh'
+      - 'scripts/build-go.sh'
+      - '*.go'
+      - 'api/**'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'migrations/**'
+      - 'tests/**'
+      - 'tools/**'
+      - '!**/*.md'
+  push:
+    branches: [develop, main]
+    paths: *backend_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Format, vet, test, and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .go-version
+          cache-dependency-path: go.sum
+      - name: Check and build the server
+        # Keep scripts/go.sh on the same cache paths as setup-go.
+        run: GOPATH="$(go env GOPATH)" GOCACHE="$(go env GOCACHE)" make backend-check backend-build

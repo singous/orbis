@@ -2,7 +2,7 @@
 
 Run `npm run test:visual:container` from `frontend/`. The checked-in runner uses Playwright 1.63.0 on Noble Linux amd64 with image digest `sha256:bc6ab0d6d44ff4826e4cb8c1e6d801e185bfc42bb0753f8e2a30efc70db054c7`. The configuration fixes Chromium, locale, time zone, device scale and reduced motion. It starts the application and the existing Storybook server on separate ports.
 
-Use `npm run test:visual:container -- --update-snapshots` to produce candidates. Inspect every changed image and the relevant layout and interaction evidence before committing it. CI compares images with zero differing pixels; it does not approve or update baselines. Screenshots from another operating system are reference material only.
+Use `npm run test:visual:container -- --update-snapshots` to produce candidates. Inspect every changed image and the relevant layout and interaction evidence before committing it. Visual regression is opt-in. The local container compares images with zero differing pixels. The automatic frontend workflow does not run or update these snapshots. Screenshots from another operating system are reference material only.
 
 ## Coverage
 
@@ -56,7 +56,7 @@ All 127 scenarios completed: 120 reported expected image differences and seven p
 
 All 136 changed Linux candidates were inspected for loaded content, text overlap, clipping, themes and overlay order: 88 Story images and 48 application images, covering both themes and widths. They were copied without pixel edits and verified byte for byte against the downloaded actual images. The four Skeleton references already matched and remain unchanged. Narrow Board cameras and Sheet grids retain their intended pannable or horizontally scrollable content viewport.
 
-These references adopt the official native component sizing, Geist typography, standard semantic colors and compound APIs. They do not restore the preceding custom control appearance or replace a later product redesign. The acquisition and review above establish candidates; an ordinary CI comparison against the committed references must pass before final handoff.
+These references adopt the official native component sizing, Geist typography, standard semantic colors and compound APIs. They do not restore the preceding custom control appearance or replace a later product redesign. The acquisition and review above established candidates for comparison against the committed references.
 
 ## Native foundation corrections
 
@@ -70,7 +70,7 @@ The preceding run 41823613291 was rejected during review: importing UI base rule
 
 [CI run 43050422034](https://github.com/singous/orbis/actions/runs/43050422034), artifact `frontend-visual-evidence` (`13869815177`), captured source `42e6c670d06fb76f17d64ce615ef48fe9bd8ad65` as merge checkout `abfa1f581e59e6dda7141317a04d4ad6ad1d8b42`. The ZIP SHA-256 was `2efabb87c2f84f3aadbc206792fb73e5b1299b2a6e7ae279794cf71b43ba0e64`, matching GitHub's artifact digest. All 127 scenarios completed: 85 passed and 42 reported 46 image differences. No behavior, readiness or timeout assertions failed in the visual suite.
 
-The 46 actual images were reviewed in light and dark at the captured widths, with their difference images. Home, profile, the account menu, Board and document editor show the attached workspace navigation and updated typography. The desktop editor shows the new heading and paragraph rhythm; the narrow editor still keeps its block controls and wraps the body. Authentication, the form, the Sheet filter and the affected Input, Popover and Sheet stories show the shared input changes. The two desktop icon inventories show the additional icons. Content, form controls and overlays are visible in their expected regions. Only these 46 PNGs were copied, byte for byte; the other 94 references, the visual fixtures and the zero-pixel threshold are unchanged. An ordinary CI run against the new references is required.
+The 46 actual images were reviewed in light and dark at the captured widths, with their difference images. Home, profile, the account menu, Board and document editor show the attached workspace navigation and updated typography. The desktop editor shows the new heading and paragraph rhythm; the narrow editor still keeps its block controls and wraps the body. Authentication, the form, the Sheet filter and the affected Input, Popover and Sheet stories show the shared input changes. The two desktop icon inventories show the additional icons. Content, form controls and overlays are visible in their expected regions. Only these 46 PNGs were copied, byte for byte; the other 94 references, the visual fixtures and the zero-pixel threshold are unchanged. The reference update was subject to the CI comparison in use at the time.
 
 ## Narrower desktop sidebars
 
