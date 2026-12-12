@@ -288,20 +288,27 @@ test("document sections share a desktop heading position", async ({ page }) => {
   }));
   await page.route(url => url.pathname.endsWith("/documents") && !url.pathname.includes("/collections/") && url.pathname.includes("/api/"),
     route => route.fulfill({ json: { code: "OK", message: "", request_id: "long-list", data: pageData(many) } }));
-  for (const width of [1410, 1200, 1920]) {
-    await page.setViewportSize({ width, height: 978 });
-    let origin: { x: number; y: number } | undefined;
-    for (const path of ["/documents", "/documents/recent", "/documents/quick-notes", "/documents/archive"]) {
-      await page.goto(path);
-      const heading = page.locator("#workspace-main-content h1").first();
-      await expect(heading).toBeVisible();
-      if (path === "/documents/recent") {
+  await page.goto("/documents");
+  // 加载占位也显示「我的文档」，等真实书架挂载后再记录标题位置。
+  await expect(page.locator(".notebook-overview-card-link").first()).toBeVisible();
+  const navigation = page.getByRole("navigation", { name: "文档导航" });
+  const origins = new Map<number, { x: number; y: number }>();
+  for (const title of ["我的文档", "最近编辑", "随手记", "回收站"]) {
+    if (title !== "我的文档") await navigation.getByRole("link", { name: title, exact: true }).click();
+    const heading = page.getByRole("heading", { name: title, level: 1, exact: true });
+    await expect(heading).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [1410, 1200, 1920]) {
+      await page.setViewportSize({ width, height: 978 });
+      if (title === "最近编辑") {
         await expect.poll(() => page.locator(".workspace-content").evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
       }
-      await page.evaluate(() => document.fonts.ready);
-      const { x, y } = (await heading.boundingBox())!;
-      origin ??= { x, y };
-      expect({ x, y }, `${path} at ${width}px`).toEqual(origin);
+      const position = await heading.evaluate(element => {
+        const { x, y } = element.getBoundingClientRect();
+        return { x, y };
+      });
+      if (title === "我的文档") origins.set(width, position);
+      else expect(position, `${title} at ${width}px`).toEqual(origins.get(width));
     }
   }
 });
