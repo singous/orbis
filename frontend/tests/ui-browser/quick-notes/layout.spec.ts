@@ -64,6 +64,8 @@ test("note cards share the raised hover and focus treatment and use blue tag chi
   await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
   await page.goto("/documents/quick-notes");
   const card = page.getByRole("article", { name: "随手记记录" });
+  await expect(page.locator(".workspace-content")).toHaveCSS("background-color", "rgb(242, 244, 247)");
+  await expect(page.locator(".quick-note-composer")).toHaveCSS("background-color", "rgb(252, 252, 253)");
   const chip = card.getByText(tag.name, { exact: true });
   await expect(chip).toHaveCSS("background-color", "rgb(232, 238, 251)");
   await expect(chip).toHaveCSS("color", "rgb(27, 93, 220)");

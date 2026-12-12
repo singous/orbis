@@ -26,17 +26,19 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await expect(rail.getByRole("link", { name: "在线文档" })).toHaveCSS("width", "44px");
   expect(await container.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   const menu = page.getByRole("navigation", { name: "文档导航", exact: true });
-  const home = menu.getByRole("link", { name: "首页", exact: true });
+  const home = rail.getByRole("link", { name: "首页", exact: true });
+  await expect(menu.getByRole("link", { name: "首页", exact: true })).toHaveCount(0);
+  await expect(rail.getByRole("link", { name: "在线文档" })).toHaveAttribute("aria-current", "page");
+  await expect(home).not.toHaveAttribute("aria-current");
   await home.focus();
   await home.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
   await expectVisibleKeyboardFocus(home);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "首页", exact: true })).toBeVisible();
   await expect(home).toHaveAttribute("aria-current", "page");
-  await expect(rail.getByRole("link")).toHaveCount(1);
-  await expect(rail.getByRole("link", { name: "在线文档" })).toHaveAttribute("aria-current", "page");
-  expect(await rail.getByRole("link", { name: "首页" }).count()).toBe(0);
-  const values = await rail.locator("a").or(home).evaluateAll(links => links.map(link => {
+  await expect(rail.getByRole("link")).toHaveText(["首页", "文档"]);
+  await expect(rail.getByRole("link", { name: "在线文档" })).not.toHaveAttribute("aria-current");
+  const values = await rail.locator("a").evaluateAll(links => links.map(link => {
     const box = link.getBoundingClientRect();
     const icon = link.querySelector("svg");
     return { href: link.getAttribute("href"), width: box.width, height: box.height, icon: icon ? { width: icon.getBoundingClientRect().width, height: icon.getBoundingClientRect().height, pointerEvents: getComputedStyle(icon).pointerEvents } : null };

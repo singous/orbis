@@ -76,7 +76,7 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
           /> : null}
         </div>
         <section className={`${workspaceMainAreaClassName}${contextPanel && contextOpen ? " has-context" : ""}`} aria-label="主工作区">
-          <section ref={contentScrollRef} className={`${workspaceContentClassName}${contentLayout === "document" ? " workspace-document-content" : ""}`} inert={drawerOpen ? true : undefined}>
+          <section ref={contentScrollRef} className={workspaceContentClassName(pathname, contentLayout === "document")} inert={drawerOpen ? true : undefined}>
             {showToolbar ? (
               <header className={workspaceToolbarClassName} data-menu-collapsed={desktopMenuCollapsed || undefined} data-document-editor={documentSurface && contentLayout === "document" || undefined}>
                 <Button type="button" aria-label="打开主导航" aria-expanded={mainNavigationOpen} size="icon" className={mobileDrawerControlClassName} onClick={() => { setMainNavigationOpen(true); setDocumentContextOpen(false); }} variant="ghost"><Menu aria-hidden="true" size={18} /></Button>

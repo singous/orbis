@@ -3,7 +3,7 @@ import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { workspaceFunctionLinkClassName, workspaceFunctionMenuClassName, workspaceFunctionNavClassName, workspaceNavFooterClassName } from "./workspace-navigation-styles";
 import { releaseFeatures } from "../../shared/release-features";
-import { LayoutDashboard, StickyNote } from "@orbis/ui/icons";
+import { StickyNote } from "@orbis/ui/icons";
 import { ChevronDown, Globe, History, Home, Search, Settings, Trash2, Users } from "../../shared/ui/icons";
 import { type ReactNode, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -18,7 +18,6 @@ import { usePinnedNotebooks } from "../documents/pinned-notebooks";
 import { resolveWorkspaceArea } from "./workspace-areas";
 
 const documentLinks = [
-  { to: "/home", label: "首页", icon: LayoutDashboard },
   { to: "/documents", label: "开始", icon: Home },
   { to: "/documents/quick-notes", label: "随手记", icon: StickyNote },
   { to: "/documents/recent", label: "最近编辑", icon: History },

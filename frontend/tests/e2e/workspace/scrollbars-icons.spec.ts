@@ -65,19 +65,19 @@ test("the global scrollbar skin preserves wheel and keyboard scrolling", async (
   await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
 });
 
-test("the restored home uses the document rail and menu", async ({ page, request }) => {
+test("home and documents have separate rail links and share the document menu", async ({ page, request }) => {
   await signIn(page, request);
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("heading", { name: "首页", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "文档导航", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "文档导航" }).getByRole("link", { name: "首页", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "业务板块" }).getByRole("link", { name: "首页", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("region", { name: "侧栏", exact: true })).toBeVisible();
   await expect(page.getByRole("separator", { name: "调整侧栏宽度", exact: true })).toBeVisible();
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((mode) => { document.documentElement.dataset.theme = mode; document.documentElement.classList.toggle("dark", mode === "dark"); }, theme);
     const selected = page.locator('.rail-action[aria-current="page"]');
     await expect(selected).toHaveCount(1);
-    await expect(selected).toHaveAccessibleName("在线文档");
+    await expect(selected).toHaveAccessibleName("首页");
     await expect(selected.locator("svg")).toBeVisible();
     const navigation = await page.locator(".rail-action .orbis-icon, .workspace-function-link .orbis-icon, .workspace-header .orbis-icon").evaluateAll((icons) => icons.map((icon) => ({
       color: getComputedStyle(icon).color,

@@ -92,19 +92,33 @@ describe("WorkspaceShell (desktop surface)", () => {
     expect(screen.queryByRole("navigation", { name: "站点导航" })).not.toBeInTheDocument();
   });
 
-  it("shows home in the document menu with one rail and no legacy controls", async () => {
+  it("shows home once in the business rail and keeps document shortcuts in the sidebar", async () => {
     const actor = userEvent.setup();
     renderShell("/home");
     const rail = screen.getByRole("complementary", { name: "应用导航" });
     const menu = screen.getByRole("navigation", { name: "文档导航" });
-    expect(within(menu).getByRole("link", { name: "首页" })).toHaveAttribute("aria-current", "page");
-    expect(within(rail).queryByRole("link", { name: "首页" })).not.toBeInTheDocument();
+    expect(within(rail).getByRole("link", { name: "首页" })).toHaveAttribute("aria-current", "page");
+    expect(within(menu).queryByRole("link", { name: "首页" })).not.toBeInTheDocument();
     expect(within(rail).queryByRole("button", { name: /新建资产|搜索/ })).not.toBeInTheDocument();
     const documents = within(rail).getByRole("link", { name: "在线文档" });
     await actor.hover(documents);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await actor.click(within(menu).getByRole("link", { name: "开始" }));
     expect(screen.getByRole("status", { name: "current path" })).toHaveTextContent("/documents");
+  });
+
+  it("keeps home reachable from a collapsed document sidebar and can reopen the active menu", async () => {
+    const actor = userEvent.setup();
+    renderShell("/documents/quick-notes");
+    const rail = screen.getByRole("navigation", { name: "业务板块" });
+    const home = within(rail).getByRole("link", { name: "首页" });
+    await actor.click(screen.getByRole("button", { name: "收起侧栏" }));
+    await actor.click(home);
+    expect(screen.getByRole("status", { name: "current path" })).toHaveTextContent("/home");
+    expect(home).toHaveAttribute("aria-current", "page");
+    await actor.click(screen.getByRole("button", { name: "收起侧栏" }));
+    await actor.click(home);
+    expect(screen.getByRole("navigation", { name: "文档导航" })).toBeVisible();
   });
 
   it("expands the active area's collapsed menu without navigating away from its current page", async () => {
@@ -137,11 +151,11 @@ describe("WorkspaceShell (desktop surface)", () => {
     expect(within(rail).getByRole("link", { name: "在线文档" })).toHaveAttribute("aria-current", "page");
     expect(within(screen.getByRole("navigation", { name: "文档导航" })).getByRole("link", { name: "最近编辑" })).toHaveAttribute("aria-current", "page");
     expect(within(screen.getByRole("navigation", { name: "文档导航" })).getByRole("link", { name: "开始" })).not.toHaveAttribute("aria-current");
-    const home = within(screen.getByRole("navigation", { name: "文档导航" })).getByRole("link", { name: "首页" });
+    const home = within(rail).getByRole("link", { name: "首页" });
     await actor.click(home);
 
     expect(home).toHaveAttribute("aria-current", "page");
-    expect(within(rail).getByRole("link", { name: "在线文档" })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("link", { name: "在线文档" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "回收站" })).toBeInTheDocument();
   });
 
@@ -451,7 +465,7 @@ describe("WorkspaceShell (desktop surface)", () => {
     renderShell();
     const rail = screen.getByRole("navigation", { name: "业务板块" });
 
-    expect(within(rail).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/documents"]);
+    expect(within(rail).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/home", "/documents"]);
     expect(screen.queryByRole("link", { name: "知识库" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "记忆" })).not.toBeInTheDocument();
   });

@@ -43,8 +43,8 @@ for (const surface of ["web", "desktop"] as const) {
       if (width < 768) await drawer.click();
       const rail = page.getByRole("complementary", { name: "应用导航", exact: true });
       const navigation = page.getByRole("navigation", { name: "文档导航", exact: true });
-      await expect(rail.getByRole("link", { name: "首页", exact: true })).toHaveCount(0);
-      await expect(navigation.getByRole("link", { name: "首页", exact: true })).toHaveAttribute("href", "/home");
+      await expect(rail.getByRole("link", { name: "首页", exact: true })).toHaveAttribute("href", "/home");
+      await expect(navigation.getByRole("link", { name: "首页", exact: true })).toHaveCount(0);
       await expect(rail.getByRole("button", { name: "新建资产", exact: true })).toHaveCount(0);
 
       const workspaceTrigger = rail.getByRole("button", { name: "切换工作空间", exact: true });
