@@ -466,13 +466,17 @@ describe("WorkspaceShell (desktop surface)", () => {
     expect(screen.getByRole("status", { name: "current path" })).toHaveTextContent("/login");
   });
 
-  it("limits the business rail to implemented areas", () => {
+  it("keeps planned areas visible without exposing unfinished routes", () => {
     renderShell();
     const rail = screen.getByRole("navigation", { name: "业务板块" });
 
     expect(within(rail).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/home", "/documents"]);
-    expect(screen.queryByRole("link", { name: "知识库" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "记忆" })).not.toBeInTheDocument();
+    const planned = within(rail).getAllByRole("button");
+    expect(planned.map(item => item.getAttribute("aria-label"))).toEqual(["Bot", "资产库", "知识库", "记忆空间", "插件"]);
+    for (const item of planned) {
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      expect(item).not.toHaveAttribute("aria-current");
+    }
   });
 
 });
