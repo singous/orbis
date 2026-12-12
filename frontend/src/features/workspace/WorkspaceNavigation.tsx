@@ -42,7 +42,7 @@ function DocumentNavigation() {
   const items = notebooks.data?.items.filter(notebook => isPinned(notebook.id)) ?? [];
 
   return <MenuFrame label="文档导航" footer={<NavLink to="/documents/archive" className={navClass}><Trash2 size={18} aria-hidden="true" />回收站</NavLink>}>
-    <Button type="button" className={workspaceFunctionLinkClassName({ className: "document-menu-search mb-3 min-h-8 bg-card" })} aria-label="搜索文档" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => openSearch({ type: "document" })} variant="ghost"><Search size={18} aria-hidden="true" />搜索文档</Button>
+    <Button type="button" className={workspaceFunctionLinkClassName({ className: "document-menu-search mb-4 min-h-8 border-sidebar-border bg-card text-[13px] text-muted-foreground" })} aria-label="搜索文档" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => openSearch({ type: "document" })} variant="ghost"><Search size={18} aria-hidden="true" />搜索文档</Button>
     {documentLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end className={navClass}><Icon size={18} aria-hidden="true" />{label}</NavLink>)}
     <Collapsible open={expanded} onOpenChange={setExpanded}>
       <CollapsibleTrigger

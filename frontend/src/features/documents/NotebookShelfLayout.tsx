@@ -9,7 +9,7 @@ export function NotebookShelfLayout({ description, actions, children }: { descri
   return (
     <div className="notebook-overview min-h-full bg-card">
       <div className="mx-auto w-full max-w-[1440px] px-[clamp(20px,3.25vw,44px)] pt-[37px] pb-10 max-[640px]:pt-6">
-        <PageHeader className="mb-8 border-0 pb-0 max-[641px]:pb-0 [&_.page-actions]:items-center" title="我的文档" description={description} actions={actions} />
+        <PageHeader className="mb-6 border-0 pb-0 max-[641px]:pb-0 [&_.page-actions]:items-center" title="我的文档" description={description} actions={actions} />
         {children}
       </div>
     </div>

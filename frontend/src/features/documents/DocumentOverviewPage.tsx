@@ -105,11 +105,11 @@ export function DocumentOverviewPage() {
     navigate(`/documents/${note.id}`);
   }
 
-  function card(notebook: Notebook) {
+  function card(notebook: Notebook, compact = false) {
     const pinned = isPinned(notebook.id);
     const pinLabel = `${pinned ? "取消常用" : "设为常用"}：${notebook.title}`;
     const noteCount = notebook.preview?.count ?? (legacyIndex.isSuccess ? legacyIndex.counts.get(notebook.id) ?? 0 : undefined);
-    return <NotebookCard key={notebook.id} notebook={notebook} noteCount={noteCount} recent={notebook.preview?.recent ?? legacyIndex.recent.get(notebook.id)} indexLoading={!notebook.preview && legacyIndex.isLoading}
+    return <NotebookCard key={notebook.id} notebook={notebook} compact={compact} noteCount={noteCount} recent={notebook.preview?.recent ?? legacyIndex.recent.get(notebook.id)} indexLoading={!notebook.preview && legacyIndex.isLoading}
       onRetry={!notebook.preview && legacyIndex.isError ? () => void legacyIndex.retry() : undefined} actions={<>
       {releaseFeatures.documentFavorites ? <Tooltip><TooltipTrigger render={<Button size="icon-xs" className={cn("notebook-overview-pin", pinned && "is-pinned text-primary [&_svg]:fill-current")} aria-label={pinLabel} aria-pressed={pinned} onClick={() => togglePin(notebook.id)} variant="ghost"><Pin aria-hidden="true" /></Button>} /><TooltipContent>{pinLabel}</TooltipContent></Tooltip> : null}
       {canEdit ? <DropdownMenu>
@@ -128,7 +128,7 @@ export function DocumentOverviewPage() {
     const collapsed = isCollapsed(group.id);
     const loading = notebooksQuery.isLoading || (targetGroup?.id === group.id && targetNotebooks.isLoading);
     return <Collapsible key={group.id} render={<section />} open={!collapsed} onOpenChange={() => toggleGroup(group.id)} id={`group-${group.id}`} tabIndex={targetId === group.id ? -1 : undefined} className="notebook-overview-group" aria-label={group.name}>
-      <header className="mb-[18px] flex flex-wrap items-center justify-between gap-2">
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="min-w-0"><CollapsibleTrigger className={groupTitleClassName}>
           <ChevronDown className={cn("shrink-0", collapsed && "-rotate-90")} size={16} aria-hidden="true" /><span className="truncate">{group.name}</span>
           {group.is_default ? <span className={countClassName}>默认</span> : null}<span className={countClassName}>{items.length} 个笔记本</span>
@@ -147,7 +147,7 @@ export function DocumentOverviewPage() {
         </div> : null}
       </header>
       <CollapsibleContent id={`group-items-${group.id}`}>
-        {items.length ? <div className={notebookShelfGridClassName}>{items.map(card)}</div> : loading ? <LoadingState label="正在读取分组笔记本…" /> : <p className="text-sm text-muted-foreground">此分组暂无笔记本。</p>}
+        {items.length ? <div className={notebookShelfGridClassName}>{items.map(notebook => card(notebook))}</div> : loading ? <LoadingState label="正在读取分组笔记本…" /> : <p className="text-sm text-muted-foreground">此分组暂无笔记本。</p>}
       </CollapsibleContent>
     </Collapsible>;
   }
@@ -162,20 +162,20 @@ export function DocumentOverviewPage() {
       {notebooksQuery.isLoading ? <LoadingState label="正在加载笔记本…" variant="cards" bones="notebook-shelf" /> : null}
       {targetOutsideList && targetGroupQuery.isLoading ? <LoadingState label="正在定位分组…" /> : null}
       {notebooksQuery.isError && !notebooks.length ? <div role="alert" className="flex items-center gap-3 text-sm text-muted-foreground">无法加载笔记本。<Button variant="secondary" size="sm" onClick={() => void notebooksQuery.refetch()}>重试</Button></div> : null}
-      <div className="@container/notebook-shelf grid gap-10">
+      <div className="@container/notebook-shelf grid gap-6">
         {releaseFeatures.documentFavorites ? <Collapsible render={<section />} open={!isCollapsed("common")} onOpenChange={() => toggleGroup("common")} className="notebook-overview-common" aria-label="置顶笔记本">
-          <header className="mb-[18px] flex flex-wrap items-center justify-between gap-2">
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2>{common.length ? <CollapsibleTrigger className={groupTitleClassName}><Pin size={16} aria-hidden="true" />置顶笔记本<span className={countClassName}>{common.length} 个笔记本</span></CollapsibleTrigger> : <span className={groupTitleClassName}><Pin size={16} aria-hidden="true" />置顶笔记本</span>}</h2>
             {common.length ? <span className="text-xs text-muted-foreground">跨分组快捷访问</span> : null}
           </header>
-          {common.length ? <CollapsibleContent className={notebookShelfGridClassName}>{common.map(card)}</CollapsibleContent> : !notebooksQuery.isLoading && !notebooksQuery.isError ? <p className="text-sm text-muted-foreground">将笔记本设为常用，即可在这里和左侧快速打开。</p> : null}
+          {common.length ? <CollapsibleContent className={notebookShelfGridClassName}>{common.map(notebook => card(notebook, true))}</CollapsibleContent> : !notebooksQuery.isLoading && !notebooksQuery.isError ? <p className="text-sm text-muted-foreground">将笔记本设为常用，即可在这里和左侧快速打开。</p> : null}
         </Collapsible> : null}
         {visibleGroups.map(groupSection)}
         {ungrouped.length ? <Collapsible render={<section />} open={!isCollapsed("ungrouped")} onOpenChange={() => toggleGroup("ungrouped")} className="notebook-overview-group" aria-label="其他笔记本">
           <h2 className="mb-[18px]"><CollapsibleTrigger className={groupTitleClassName}>
             <ChevronDown className={cn("shrink-0", isCollapsed("ungrouped") && "-rotate-90")} size={16} aria-hidden="true" />其他笔记本<span className={countClassName}>{ungrouped.length} 个笔记本</span>
           </CollapsibleTrigger></h2>
-          <CollapsibleContent className={notebookShelfGridClassName}>{ungrouped.map(card)}</CollapsibleContent>
+          <CollapsibleContent className={notebookShelfGridClassName}>{ungrouped.map(notebook => card(notebook))}</CollapsibleContent>
         </Collapsible> : null}
       </div>
       {!notebooksQuery.isLoading && !notebooksQuery.isError && !notebooks.length ? <div className="mt-10 grid justify-items-start gap-3 rounded-xl bg-sidebar p-6"><BookOpen size={28} aria-hidden="true" /><h2 className="text-base font-semibold">还没有笔记本</h2><p className="text-sm text-muted-foreground">创建笔记本，开始整理你的文档。</p>{canEdit ? <Button variant="secondary" onClick={() => setDialog({ type: "notebook" })}>新建笔记本</Button> : null}</div> : null}

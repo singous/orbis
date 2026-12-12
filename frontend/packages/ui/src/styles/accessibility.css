@@ -26,6 +26,14 @@
       --border: ButtonText;
       --input: ButtonText;
       --ring: Highlight;
+      --sidebar: Canvas;
+      --sidebar-foreground: CanvasText;
+      --sidebar-accent: Canvas;
+      --sidebar-accent-foreground: CanvasText;
+      --sidebar-primary: Highlight;
+      --sidebar-primary-foreground: HighlightText;
+      --sidebar-border: ButtonText;
+      --sidebar-ring: Highlight;
     }
   }
 }

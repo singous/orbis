@@ -252,7 +252,7 @@ export function ViewSettings({
           </>
         )}
         <footer className="flex justify-end gap-2 border-t border-border pt-4">
-          <Button size="sm" disabled={busy} onClick={onClose}>
+          <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
             取消
           </Button>
           <Button

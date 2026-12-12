@@ -201,7 +201,13 @@ const globalStyleRules = {
   ],
   accessibility: [
     ["@layer base", ['[data-slot="dialog-content"]'], ["max-height", "overflow-y"]],
-    ["@layer base / @media (forced-colors: active)", [":root", '[data-theme="light"]', '[data-theme="dark"]', ".light", ".dark"], ["--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground", "--primary", "--primary-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground", "--accent", "--accent-foreground", "--destructive", "--border", "--input", "--ring"]],
+    ["@layer base / @media (forced-colors: active)", [":root", '[data-theme="light"]', '[data-theme="dark"]', ".light", ".dark"], [
+      "--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground",
+      "--primary", "--primary-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground",
+      "--accent", "--accent-foreground", "--destructive", "--border", "--input", "--ring",
+      "--sidebar", "--sidebar-foreground", "--sidebar-primary", "--sidebar-primary-foreground",
+      "--sidebar-accent", "--sidebar-accent-foreground", "--sidebar-border", "--sidebar-ring",
+    ]],
     ["@layer base", [":where(button, input, textarea, a, [tabindex]):focus-visible"], ["outline", "outline-offset"]],
     ["@layer utilities / @media (forced-colors: active)", [":is(button, input, textarea, a, [tabindex]):focus-visible"], ["outline-style", "outline-color"]],
     ["@layer utilities / @media (prefers-reduced-motion: reduce)", ["*", "*::before", "*::after"], ["scroll-behavior", "transition-property", "transition-duration", "animation-name", "animation-duration", "animation-iteration-count"]],

@@ -8,13 +8,13 @@ import {newUUID} from "../../shared/ids";
 import {ApiError} from "../../shared/api/api-client";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { Button } from "@orbis/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbis/ui/input-group";
+import { SearchField } from "@orbis/ui/search-field";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@orbis/ui/dropdown-menu";
 
 import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import { useIsMutating,useQueryClient } from "@tanstack/react-query";
-import { Archive, ChevronDown, FilePlus2, ListCollapse, ListTree, LocateFixed, MoreVertical, Pencil, Plus, Search } from "../../shared/ui/icons";
+import { Archive, ChevronDown, FilePlus2, ListCollapse, ListTree, LocateFixed, MoreVertical, Pencil, Plus } from "../../shared/ui/icons";
 import { type CSSProperties, type KeyboardEvent, type ReactNode, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "zustand";
@@ -362,10 +362,14 @@ export function DocumentContextPanel({ notebookId, activeNoteId, mobile = false,
 
   return (
     <section className={main ? notebookDirectoryStyles.list : documentTreeStyles.container} aria-label={main ? undefined : "文档目录"}>
-      {!main ? <InputGroup className="mx-1 mb-3 bg-card">
-        <InputGroupAddon aria-hidden="true"><Search size={14} /></InputGroupAddon>
-        <InputGroupInput type="search" aria-label="搜索笔记本" placeholder="搜索笔记本" value={search} onChange={event => setSearch(event.target.value)} className="md:text-xs" />
-      </InputGroup> : null}
+      {!main ? <SearchField
+        className="mx-1 mb-3 bg-card"
+        inputClassName="md:text-xs"
+        aria-label="搜索笔记本"
+        placeholder="搜索笔记本"
+        value={search}
+        onValueChange={setSearch}
+      /> : null}
       {main ? null : (
         <div className={documentTreeStyles.header}>
           <h2 className={documentTreeStyles.heading}><ListTree size={18} aria-hidden="true" /><span>目录</span></h2>

@@ -224,7 +224,7 @@ export function FieldSettings({
         )}
       </div>
       <div className="mt-4 flex justify-end gap-2">
-        <Button disabled={busy} onClick={onClose}>
+        <Button variant="outline" disabled={busy} onClick={onClose}>
           取消
         </Button>
         <Button variant="default"  onClick={() => void save()} disabled={busy} aria-busy={busy || undefined}>{busy ? <Spinner aria-hidden="true" /> : null}

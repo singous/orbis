@@ -3,12 +3,14 @@ import { showToast } from "../../shared/ui/Toast";
 import { withRequestFeedback, reportError } from "../../shared/api/request-feedback";
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, Share2 } from "@orbis/ui/icons";
+import { FileText, Globe2, Link2, Share2, Users } from "@orbis/ui/icons";
 import { useAuthRequest } from "../../shared/auth/use-auth-request";
 import { Button } from "@orbis/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@orbis/ui/dialog";
 import { createShare, listShares, revokeShare, type ShareTarget } from "./api";
 import { Input } from "@orbis/ui/input";
+
+const modeButtonClassName = "flex-1 text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm";
 
 const CollaboratorManagement = lazy(() => import("./CollaboratorManagement").then(module => ({ default: module.CollaboratorManagement })));
 
@@ -22,7 +24,7 @@ export function ShareButton(target: ShareOptions) {
       <Button
         ref={trigger}
         size="sm"
-        variant="secondary"
+        variant="outline"
         onClick={() => setOpen(true)}
       ><Share2 size={15} aria-hidden="true" />
         分享
@@ -107,11 +109,37 @@ export function ShareDialog({
     >
       <DialogContent
         finalFocus={finalFocus}
-        className="max-h-[90dvh] overflow-y-auto"
-      ><DialogHeader><DialogTitle>{"分享在线文档"}</DialogTitle><DialogDescription>{mode === "collaborators" ? "邀请指定用户访问这份文档。" : `公开范围：${target.title}${target.noteId ? "及其全部下级文档" : "中的全部文档"}`}</DialogDescription></DialogHeader>
-        {target.noteId && collaborators && publicSharing ? <div className="flex gap-2"><Button variant={mode === "collaborators" ? "default" : "secondary"} onClick={() => setMode("collaborators")}>添加协作者</Button><Button variant={mode === "public" ? "default" : "secondary"} onClick={() => setMode("public")}>公开分享</Button></div> : null}
+        className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto shadow-xl sm:max-w-[34rem] sm:p-6"
+      >
+        <DialogHeader className="flex-row items-center gap-3 pe-6 text-start">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-accent text-sidebar-accent-foreground">
+            <FileText aria-hidden="true" size={20} />
+          </span>
+          <div className="grid min-w-0 gap-1">
+            <DialogTitle className="text-lg tracking-tight">分享在线文档</DialogTitle>
+            <DialogDescription className="wrap-anywhere text-[13px] leading-5">
+              {mode === "collaborators" ? target.title || "邀请指定用户访问这份文档。" : `公开范围：${target.title}${target.noteId ? "及其全部下级文档" : "中的全部文档"}`}
+            </DialogDescription>
+          </div>
+        </DialogHeader>
+        {target.noteId && collaborators && publicSharing ? (
+          <div className="flex gap-1 rounded-xl bg-muted/70 p-1" role="group" aria-label="分享方式">
+            <Button
+              variant="ghost"
+              aria-pressed={mode === "collaborators"}
+              className={modeButtonClassName}
+              onClick={() => setMode("collaborators")}
+            ><Users aria-hidden="true" />添加协作者</Button>
+            <Button
+              variant="ghost"
+              aria-pressed={mode === "public"}
+              className={modeButtonClassName}
+              onClick={() => setMode("public")}
+            ><Globe2 aria-hidden="true" />公开分享</Button>
+          </div>
+        ) : null}
         {mode === "collaborators" && target.noteId ? <Suspense fallback={<p role="status">正在读取协作者…</p>}><CollaboratorManagement key={target.noteId} noteId={target.noteId} /></Suspense> : <div data-ui="share-management" className="contents">
-          <div className="my-4 grid gap-3 rounded-lg border bg-muted p-4 text-sm text-foreground">
+          <div className="grid gap-2 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-6 text-foreground">
             <strong>链接持有人无需登录即可阅读</strong>
             <p>
               正文与在线文档实时同步。此范围内未来新增或移入的文档也会公开；移出、归档的文档不再可读。

@@ -1,5 +1,5 @@
 import { Badge } from "@orbis/ui/badge";
-import { Input } from "@orbis/ui/input";
+import { SearchField } from "@orbis/ui/search-field";
 import { Spinner } from "@orbis/ui/spinner";
 import { cn } from "@orbis/ui/cn";
 import { PageHeader } from "../../shared/ui/PageHeader";
@@ -57,9 +57,9 @@ function NoteCard({ note, tags, canEdit, disabled, onEdit, onPatch }: { note: Qu
     { id: "archive", label: "移入回收站", Icon: Trash2, run: () => onPatch({ is_deleted: true }) },
   ];
   // 截断高度与上面的溢出测量保持相同像素值，缩放后也保留展开入口。
-  return <article className={cn(cardSurfaceClassName, "quick-note-card px-6 py-4 [@media(max-width:650px)]:px-4")} aria-label="随手记记录">
+  return <article className={cn(cardSurfaceClassName, "quick-note-card rounded-xl px-6 py-4 shadow-none transition-colors hover:border-ring/45 focus-within:border-ring/60 [@media(max-width:650px)]:px-4")} aria-label="随手记记录">
     <header className="quick-note-card-heading mb-4 flex flex-wrap items-center gap-2 text-xs leading-5 text-(--muted-foreground)"><time dateTime={new Date(note.updated_at_ms).toISOString()}>更新于 {noteTime.format(note.updated_at_ms)}</time>{note.is_pinned ? <Pin aria-label="已置顶" size={14} /> : null}
-      {canEdit ? <div className="quick-note-card-actions ms-auto flex items-center">{actions.map(({ id, label, Icon, run }) => <Button key={id} size="icon-sm" disabled={disabled} aria-label={label} title={label} onClick={run} variant="ghost"><Icon size={15} /></Button>)}</div> : null}
+      {canEdit ? <div className="quick-note-card-actions ms-auto flex items-center gap-0.5 text-muted-foreground">{actions.map(({ id, label, Icon, run }) => <Button key={id} size="icon-sm" disabled={disabled} aria-label={label} title={label} onClick={run} variant="ghost"><Icon size={15} /></Button>)}</div> : null}
     </header>
     <div className={cn("quick-note-card-content quick-note-content overflow-hidden text-sm leading-(--ob-prose-body-leading) wrap-anywhere", expanded ? "max-h-none" : "max-h-[320px]")} ref={content}><ContentRenderer blocks={editorBlocks(note.blocks)} /></div>
     <footer className="quick-note-card-footer mt-3 flex items-end justify-between gap-2"><div className="quick-note-card-tags flex min-w-0 flex-wrap gap-1">{note.tag_ids.map(id => <Badge key={id} className="h-auto max-w-full wrap-anywhere" variant="secondary">{tags.find(tag => tag.id === id)?.name ?? "标签"}</Badge>)}</div>{overflow || expanded ? <Button size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} variant="ghost"><ChevronDown size={14} />{expanded ? "收起" : "展开"}</Button> : null}</footer>
@@ -103,7 +103,7 @@ function QuickNotesWorkspace() {
   }
   function chooseTag(tag: string) { setFilter(value => ({ ...value, tag })); }
   return <DocumentShell>
-    <div className="quick-notes-page mx-auto max-w-[1800px] p-6 [@media(max-width:650px)]:p-4">
+    <div className="quick-notes-page mx-auto max-w-[1440px] p-6 min-[1201px]:px-[clamp(2rem,3vw,3.5rem)] min-[1201px]:pt-8 [@media(max-width:650px)]:p-4">
       <PageHeader layout="compact" className="quick-notes-heading" title="随手记" description="把零散的想法，留在这里" actions={<>
         {patch && !patching ? <Button onClick={() => void runPatch(patch)} variant="outline">重试操作</Button> : null}
         <ToggleGroup<"list" | "cards"> className="quick-notes-view" size="sm" spacing={1} aria-label="记录展示方式" value={[view]} onValueChange={([next]) => { if (next) setView(next); }}>
@@ -113,7 +113,17 @@ function QuickNotesWorkspace() {
       <div className={cn("quick-notes-layout grid items-start gap-6 [@media(max-width:650px)]:gap-4", expanded ? "grid-cols-1" : "grid-cols-[minmax(300px,.8fr)_minmax(0,1.2fr)] [@media(max-width:1100px)]:grid-cols-1")}>
         <QuickNoteComposer userId={user.id} workspaceId={workspace.id} tags={tagItems} canEdit={canEdit} expanded={expanded} onToggleExpanded={() => setExpanded(value => !value)} onManageTags={() => setTagManager(true)} onSaved={() => { refresh(); setFilter(value => ({ ...value, q: "", tag: "", deleted: false })); setSearch(""); }} />
         <section className={cn("quick-notes-feed min-w-0", expanded && "hidden")} aria-label="历史记录">
-          <div className="quick-notes-filters mb-4 flex items-center gap-2 [@media(max-width:650px)]:flex-wrap"><div className="quick-notes-search flex min-w-[100px] flex-1 items-center [@media(max-width:650px)]:basis-full"><Input className="min-w-0" aria-label="搜索随手记" placeholder="搜索记录…" maxLength={200} value={search} onChange={event => setSearch(event.target.value)} /></div><Combobox<NoteFilter["sort"]> items={sortOptions} value={filter.sort} onValueChange={sort => { if (sort !== null) setFilter(current => ({ ...current, sort })); }} label="记录排序" size="sm" className="w-40" popupProps={{ "role": "region", "aria-label": "记录排序选项" }} /><Button size="icon" aria-label={filter.deleted ? "返回全部记录" : "查看回收站"} title={filter.deleted ? "返回全部记录" : "查看回收站"} aria-pressed={filter.deleted} onClick={() => setFilter(current => ({ ...current, deleted: !current.deleted, tag: "" }))} variant="ghost"><Trash2 size={17} /></Button></div>
+          <div className="quick-notes-filters mb-4 flex items-center gap-2 [@media(max-width:650px)]:flex-wrap">
+            <SearchField
+              className="quick-notes-search min-w-36 flex-1 max-[650px]:basis-full"
+              type="text"
+              aria-label="搜索随手记"
+              placeholder="搜索记录…"
+              maxLength={200}
+              value={search}
+              onValueChange={setSearch}
+            />
+            <Combobox<NoteFilter["sort"]> items={sortOptions} value={filter.sort} onValueChange={sort => { if (sort !== null) setFilter(current => ({ ...current, sort })); }} label="记录排序" size="sm" className="w-40" popupProps={{ "role": "region", "aria-label": "记录排序选项" }} /><Button size="icon" aria-label={filter.deleted ? "返回全部记录" : "查看回收站"} title={filter.deleted ? "返回全部记录" : "查看回收站"} aria-pressed={filter.deleted} onClick={() => setFilter(current => ({ ...current, deleted: !current.deleted, tag: "" }))} variant="ghost"><Trash2 size={17} /></Button></div>
           <div className="quick-notes-tag-filters mb-4 flex flex-wrap items-center gap-2">
             <ToggleGroup className="quick-notes-tag-toggle-group max-w-full flex-wrap justify-start" aria-label="按标签筛选" value={[filter.tag || "all"]}
               onValueChange={([tag]) => { if (tag) chooseTag(tag === "all" ? "" : tag); }}>
@@ -124,7 +134,7 @@ function QuickNotesWorkspace() {
           </div>
 
           {notes.isPending ? <LoadingState label="正在加载随手记…" variant="cards" /> : null}
-          {!notes.isPending && !notes.isError && !items.length ? <Empty appearance="plain" className="quick-notes-empty min-h-[340px]" icon={<StickyNote size={36} />} title={filter.deleted ? "回收站是空的" : filter.q || filter.tag ? "没有找到匹配的记录" : "记下第一个想法"} description={filter.deleted ? "移入回收站的记录可以在这里恢复。" : filter.q || filter.tag ? "试试其他关键词或标签。" : "一句灵感、一段代码、一张图片，都可以从这里开始。"} /> : null}
+          {!notes.isPending && !notes.isError && !items.length ? <Empty appearance="plain" className="quick-notes-empty min-h-[340px]" icon={<StickyNote className="size-14 rounded-2xl bg-sidebar-accent p-3 text-sidebar-accent-foreground" aria-hidden="true" />} title={filter.deleted ? "回收站是空的" : filter.q || filter.tag ? "没有找到匹配的记录" : "记下第一个想法"} description={filter.deleted ? "移入回收站的记录可以在这里恢复。" : filter.q || filter.tag ? "试试其他关键词或标签。" : "一句灵感、一段代码、一张图片，都可以从这里开始。"} /> : null}
           <FileContentContext.Provider value={files}><div className={cn("quick-notes-records grid items-start gap-4", view === "cards" && "grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] [@media(max-width:1100px)]:grid-cols-2 [@media(max-width:650px)]:grid-cols-1")}>{items.map(note => <NoteCard key={note.id} note={note} tags={tagItems} canEdit={canEdit} disabled={Boolean(patch)} onEdit={() => setEditing(note)} onPatch={change => void runPatch({ id: note.id, body: { ...change, operation_id: newUUID(), expected_version: note.version } })} />)}</div></FileContentContext.Provider>
           {notes.hasNextPage ? <Button className="quick-notes-load-more mx-auto mt-6 flex" onClick={() => void notes.fetchNextPage()} variant="outline" disabled={notes.isFetchingNextPage} focusableWhenDisabled={(notes.isFetchingNextPage)} aria-busy={notes.isFetchingNextPage || undefined}>{notes.isFetchingNextPage ? <Spinner aria-hidden="true" /> : null}加载更多</Button> : null}
         </section>

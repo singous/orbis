@@ -1,7 +1,7 @@
 import { Input } from "@orbis/ui/input";
 import type { ReactNode } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@orbis/ui/breadcrumb";
-import { BookOpen } from "@orbis/ui/icons";
+import { BookOpen, FileText } from "@orbis/ui/icons";
 import { Link } from "react-router-dom";
 import { formatNotebookUpdateTime } from "../notebook-update-time";
 import { editorTitleClassName } from "./document-chrome";
@@ -37,10 +37,10 @@ export function DocumentEditorHeading({ title, updatedAt, description, readOnly,
   return (
     <>
       <h1 className="sr-only">{title || "无标题"}</h1>
-      <p className="mb-1 text-xs text-muted-foreground">块文档</p>
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><FileText aria-hidden="true" size={14} />块文档</p>
       <Input aria-label="文档标题" className={editorTitleClassName} placeholder="无标题" value={title} readOnly={readOnly || !onTitleChange}
         onChange={event => onTitleChange?.(event.target.value)} />
-      <div className="mb-7 mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="mt-2 mb-7 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/80 pb-5 text-xs leading-5 text-muted-foreground">
         {updatedAt !== undefined ? <time dateTime={new Date(updatedAt).toISOString()}>{formatNotebookUpdateTime(updatedAt)} 更新</time> : null}
         {updatedAt !== undefined && description ? <span aria-hidden="true">·</span> : null}
         {description ? <span>{description}</span> : null}

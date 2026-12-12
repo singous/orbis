@@ -3,7 +3,7 @@ import { LoadingState } from "../../shared/ui/LoadingState";
 import { HomeCard, HomeCardHeading } from "./HomeLayout";
 import type { buildActivityCalendar } from "./home-activity";
 
-const CALENDAR_DAY_CLASSES = "home-calendar-day block aspect-square min-w-0 rounded-sm bg-muted data-[level=1]:bg-[color-mix(in_oklab,var(--ob-icon-mint)_15%,var(--card))] data-[level=2]:bg-[color-mix(in_oklab,var(--ob-icon-mint)_30%,var(--card))] data-[level=3]:bg-[color-mix(in_oklab,var(--ob-icon-mint)_60%,var(--card))] data-[level=4]:bg-(--ob-icon-mint) data-future:border data-future:border-border data-future:bg-transparent";
+const CALENDAR_DAY_CLASSES = "home-calendar-day block aspect-square min-w-0 rounded-[4px] bg-muted data-[level=1]:bg-[color-mix(in_oklab,var(--ob-icon-mint)_15%,var(--card))] data-[level=2]:bg-[color-mix(in_oklab,var(--ob-icon-mint)_30%,var(--card))] data-[level=3]:bg-[color-mix(in_oklab,var(--ob-icon-mint)_60%,var(--card))] data-[level=4]:bg-(--ob-icon-mint) data-future:border data-future:border-border data-future:bg-transparent";
 
 type HomeActivityProps = {
   state: "ready" | "pending" | "unavailable";
@@ -26,7 +26,7 @@ export function HomeActivityCard(props: HomeActivityProps) {
           </div>
           <div className="home-calendar-legend mt-3 flex items-center justify-end gap-1 text-xs text-muted-foreground" aria-hidden="true"><span>少</span>{[0, 1, 2, 3, 4].map(level => <span key={level} className={`${CALENDAR_DAY_CLASSES} w-4`} data-level={level} />)}<span>多</span></div>
           <p className="home-activity-scope mt-3 mb-6 text-xs text-muted-foreground">依据最近 {noteCount} 篇文档与 {quickNoteCount} 条随手记的创建及最近编辑日期</p>
-          <footer className="home-activity-footer flex flex-1 items-center justify-center border-t border-border pt-6 text-center"><span className="rounded-lg bg-status-warning-background px-6 py-2">今天，也给想法留一点位置。</span></footer>
+          <footer className="home-activity-footer flex flex-1 items-center justify-center border-t border-border pt-6 text-center"><span className="rounded-lg bg-sidebar px-6 py-2 text-[13px] text-sidebar-accent-foreground">今天，也给想法留一点位置。</span></footer>
         </HomeCard>
   );
 }

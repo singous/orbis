@@ -57,6 +57,16 @@ it("submits the search text and ignores Enter during IME composition", () => {
   expect(mocks.openSearch).toHaveBeenCalledWith({ q: "灵感", type: "document" });
 });
 
+it("clears the inline search without opening the palette or losing the typing focus", () => {
+  renderHome();
+  const input = screen.getByRole("searchbox", { name: "搜索文档" });
+  fireEvent.change(input, { target: { value: "清单" } });
+  fireEvent.click(screen.getByRole("button", { name: "清空搜索" }));
+  expect(input).toHaveValue("");
+  expect(input).toHaveFocus();
+  expect(mocks.openSearch).not.toHaveBeenCalled();
+});
+
 it("allows retrying a failed section without presenting its count as zero", () => {
   mocks.failed = true;
   renderHome();

@@ -6,6 +6,9 @@ import { Separator } from "../separator";
 import { ToggleGroup } from "../toggle-group";
 import { createRef } from "react";
 import { Button } from "@orbis/ui/button";
+import { ToolbarOverflow } from "@orbis/ui/toolbar-overflow";
+import { InlineAlert } from "@orbis/ui/inline-alert";
+import { SearchField } from "@orbis/ui/search-field";
 import { Input } from "@orbis/ui/input";
 import { Textarea } from "@orbis/ui/textarea";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@orbis/ui/dialog";
@@ -24,9 +27,27 @@ import { Spinner } from "@orbis/ui/spinner";
 <Button asChild><button>组合</button></Button>;
 // @ts-expect-error primary is an obsolete application variant.
 <Button variant="primary">保存</Button>;
-<Input ref={createRef<HTMLInputElement>()} className="w-full" />;
+<Input ref={createRef<HTMLInputElement>()} className="w-full" size={32} />;
+<Input size="sm" />;
+<Textarea size="lg" />;
+<Button size="xl">继续</Button>;
+// @ts-expect-error only numeric HTML sizes and the five public control sizes are valid.
+<Input size="wide" />;
+// @ts-expect-error textarea height is controlled by rows or a semantic size.
+<Textarea size={20} />;
 // @ts-expect-error native Input className is a string.
 <Input className={state => state.valid ? "valid" : "invalid"} />;
+<SearchField aria-label="搜索" value="草稿" size={30} onValueChange={value => value.trim()} />;
+// @ts-expect-error search queries are controlled text values.
+<SearchField aria-label="搜索" value={123} onValueChange={() => {}} />;
+// @ts-expect-error a visible placeholder does not supply the accessible name.
+<SearchField placeholder="搜索" value="" onValueChange={() => {}} />;
+<ToolbarOverflow label="更多操作" popupProps={{ align: "end", size: "sm" }}>更多</ToolbarOverflow>;
+// @ts-expect-error the icon trigger and its menu share a required accessible name.
+<ToolbarOverflow>缺少名称</ToolbarOverflow>;
+<InlineAlert role="status" action={<Button>重试</Button>}>尚未同步</InlineAlert>;
+// @ts-expect-error inline feedback is not a modal dialog.
+<InlineAlert role="alertdialog" />;
 <Textarea readOnly value="正文" style={{ resize: "none" }} />;
 
 <Dialog open onOpenChange={(open, details) => { if (!open) details.cancel(); }}>

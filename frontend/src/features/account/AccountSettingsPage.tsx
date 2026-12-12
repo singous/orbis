@@ -81,9 +81,9 @@ export function AccountSettingsPage() {
           </div>
         </div>
         <form className={profileStyles.form} onSubmit={save}>
-          <label className={profileStyles.field}>名称<Input value={name} maxLength={120} disabled={pending} onChange={event => { edited.current = true; setName(event.target.value); }} /></label>
-          <div className={profileStyles.field}><label htmlFor={bioId}>个人简介</label><Textarea className="min-h-[100px]" id={bioId} value={bio} maxLength={500} disabled={pending} onChange={event => { edited.current = true; setBio(event.target.value); }} placeholder="介绍一下自己，或写下你正在关注的事情。" /></div>
-          <div className={profileStyles.actions}><Button type="submit" variant="default" disabled={pending} focusableWhenDisabled={(pending)} aria-busy={pending || undefined}>{pending ? <Spinner aria-hidden="true" /> : null}{pending ? "保存中…" : "保存资料"}</Button></div>
+          <label className={profileStyles.field}>名称<Input size="lg" className="rounded-lg border-input bg-background" value={name} maxLength={120} disabled={pending} onChange={event => { edited.current = true; setName(event.target.value); }} /></label>
+          <div className={profileStyles.field}><label htmlFor={bioId}>个人简介</label><Textarea size="lg" className="min-h-[100px] bg-background dark:bg-background" id={bioId} value={bio} maxLength={500} disabled={pending} onChange={event => { edited.current = true; setBio(event.target.value); }} placeholder="介绍一下自己，或写下你正在关注的事情。" /></div>
+          <div className={profileStyles.actions}><Button type="submit" variant="default" size="lg" disabled={pending} focusableWhenDisabled={(pending)} aria-busy={pending || undefined}>{pending ? <Spinner aria-hidden="true" /> : null}{pending ? "保存中…" : "保存资料"}</Button></div>
         </form>
         <dl className={`${profileStyles.settingsList} mt-9`}>
           <div><dt>工作空间</dt><dd>{workspace?.name || "私人工作空间"}</dd></div>

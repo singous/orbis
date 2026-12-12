@@ -2,6 +2,57 @@ import { expect, test } from "@playwright/test";
 import { designCode, designedBlocks, documentEditorHTTP, documentId } from "../fixtures/document-editor";
 import { installSession } from "../fixtures/session";
 
+test("resizing the notebook directory preserves editing space and keyboard access to formats", async ({ page }) => {
+  await installSession(page);
+  const writes = await documentEditorHTTP(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/documents/${documentId}`);
+  const toolbar = page.getByRole("toolbar", { name: "文档格式" });
+  const insert = toolbar.getByRole("button", { name: "插入内容" });
+  const more = toolbar.getByRole("button", { name: "更多格式" });
+  const outline = page.getByRole("button", { name: "文档大纲", exact: true });
+  const directory = page.getByRole("separator", { name: "调整笔记本目录宽度" });
+  await expect(insert).toBeEnabled();
+  await outline.click();
+  await expect(page.getByRole("complementary", { name: "文档大纲" })).toBeVisible();
+  await directory.press("End");
+  const panel = page.getByRole("dialog", { name: "文档大纲" });
+  await expect(panel).toBeVisible();
+  await expect(directory).toBeFocused();
+  await expect.poll(() => page.locator(".editor-canvas .ProseMirror").evaluate(e => e.clientWidth)).toBeGreaterThanOrEqual(600);
+  await page.getByRole("textbox", { name: "文档标题" }).click();
+  await expect(panel).toBeHidden();
+  await outline.press("Enter");
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(outline).toBeFocused();
+
+  for (const width of [1280, 1100, 1025]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(more).toBeVisible();
+    expect(await toolbar.evaluate(e => e.scrollWidth - e.clientWidth)).toBe(0);
+    await more.press("ArrowRight");
+    await expect(insert).toBeFocused();
+  }
+  await more.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "表格", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await more.click();
+  const italic = page.getByRole("menuitemcheckbox", { name: "斜体" });
+  await expect(italic).not.toBeChecked();
+  await italic.click();
+  await expect(page.getByRole("textbox", { name: "文档正文", exact: true })).toBeFocused();
+  await more.click();
+  await expect(italic).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await directory.press("Home");
+  await expect(more).toBeHidden();
+  await expect(toolbar.getByRole("button", { name: "表格", exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
 test("slow document content leaves metadata, formatting tools and outline visible", async ({ page }) => {
   await installSession(page);
   await documentEditorHTTP(page);

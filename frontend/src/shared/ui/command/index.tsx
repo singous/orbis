@@ -21,9 +21,9 @@ export function CommandPopup({ preset, title, children, ...props }: CommandPopup
 
 type CommandInputProps = Omit<ComponentProps<typeof Input>, "className" | "role" | "aria-controls" | "aria-activedescendant" | "aria-expanded" | "children"> & { listId: string; activeId?: string; children?: ReactNode };
 export function CommandInput({ listId, activeId, children, ...props }: CommandInputProps) {
-  return <div className="flex items-center gap-3 border-b border-border p-3">
+  return <div className="flex items-center gap-3 border-b border-border px-4 py-3 focus-within:border-ring">
     <Search aria-hidden="true" size={18} className="shrink-0 text-muted-foreground" />
-    <Input {...props} role="combobox" aria-controls={listId} aria-expanded="true" aria-activedescendant={activeId} className="min-w-0 flex-1" />
+    <Input {...props} role="combobox" aria-controls={listId} aria-expanded="true" aria-activedescendant={activeId} className="min-w-0 flex-1 rounded-none bg-transparent px-0 focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden" />
     {children}
   </div>;
 }

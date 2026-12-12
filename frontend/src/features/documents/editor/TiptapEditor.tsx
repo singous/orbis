@@ -1,6 +1,6 @@
 import { CollaborationPresence, reportEditingPosition, refreshPresence } from "./collaboration-presence";
 import type { DocumentPresence } from "./collaboration-provider";
-import { editorMenuItemClassName, editorMoreMenuItemClassName, editorInsertionMenuClassName, editorMoreMenuClassName } from "./editor-control-styles";
+import { editorMenuItemClassName, editorInsertionMenuClassName } from "./editor-control-styles";
 import { isEmbeddedInput } from "./blocks/block-selection";
 import { releaseFeatures } from "../../../shared/release-features";
 import { blockBoardHistory } from "./blocks/board-removal";
@@ -149,8 +149,6 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
   const files = useManagedFiles();
   const toolbarHost = useEditorToolbarHost();
   const insertButtonRef = useRef<HTMLButtonElement>(null);
-  const moreButtonRef = useRef<HTMLButtonElement>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [insertPosition, setInsertPosition] = useState({top: 0, left: 0});
   const onChangeRef = useRef(onChange);
   const readOnlyRef = useRef(readOnly);
@@ -421,9 +419,9 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
   }
 
   useLayoutEffect(() => {
-    if (!editor || (!menuOpen && !slash && !moreOpen)) return;
+    if (!editor || (!menuOpen && !slash)) return;
     const locate = () => {
-      let rect: {left:number;top:number;bottom:number} | undefined = (moreOpen ? moreButtonRef : insertButtonRef).current?.getBoundingClientRect();
+      let rect: {left:number;top:number;bottom:number} | undefined = insertButtonRef.current?.getBoundingClientRect();
       if (slash) { try { rect = editor.view.coordsAtPos(editor.state.selection.from); } catch { /* Use the toolbar anchor before layout. */ } }
       if (!rect) return;
       const height = Math.min(250, window.innerHeight - 32);
@@ -431,18 +429,18 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
     };
     locate(); window.addEventListener("resize", locate);
     return () => window.removeEventListener("resize", locate);
-  }, [editor, menuOpen, slash, moreOpen]);
+  }, [editor, menuOpen, slash]);
 
   useEffect(() => {
-    if (!menuOpen && !moreOpen && !slash) return;
+    if (!menuOpen && !slash) return;
     const dismiss = (event: PointerEvent) => {
       const target = event.target;
-      if (!(target instanceof Element) || target.closest(".orbis-tiptap-menu,.editor-more-menu") || insertButtonRef.current?.contains(target) || moreButtonRef.current?.contains(target)) return;
-      setMenuOpen(false); setMoreOpen(false); setSlash(null);
+      if (!(target instanceof Element) || target.closest(".orbis-tiptap-menu") || insertButtonRef.current?.contains(target)) return;
+      setMenuOpen(false); setSlash(null);
     };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
-  }, [menuOpen, moreOpen, slash]);
+  }, [menuOpen, slash]);
 
   function setParagraphType(value: string) {
     if (!editor) return;
@@ -480,9 +478,7 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
     <DocumentFormatToolbar
       active={active ?? undefined}
       paragraph={active?.h1 ? "heading:1" : active?.h2 ? "heading:2" : active?.h3 ? "heading:3" : active?.bulletList ? "bulletListItem" : active?.orderedList ? "numberedListItem" : active?.taskList ? "checkListItem" : active?.quote ? "quote" : active?.codeBlock ? "codeBlock" : "paragraph"}
-      moreOpen={moreOpen}
       menuOpen={menuOpen}
-      moreButtonRef={moreButtonRef}
       insertButtonRef={insertButtonRef}
       actions={{
         onUndo: () => { if (!blockBoardHistory(editor)) editor.chain().focus().undo().run(); },
@@ -493,8 +489,9 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
         onCode: () => toggleMark("code"),
         onTable: () => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
         onUpload: () => inputRef.current?.click(),
-        onMore: () => { setMenuOpen(false); setSlash(null); setMoreOpen(value => !value); },
-        onInsert: () => { setMoreOpen(false); setActiveCommand(0); setMenuOpen(value => !value); },
+        onMoreOpen: () => { setMenuOpen(false); setSlash(null); },
+        onBlockMenu: () => requestBlockMenu(editor),
+        onInsert: () => { setActiveCommand(0); setMenuOpen(value => !value); },
       }}
     />
     <input ref={inputRef} type="file" aria-label="选择上传文件" hidden onChange={event => void upload(event)} />
@@ -502,7 +499,6 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
 
   const visible = slash ? COMMANDS.filter((item) => `${item.label} ${item.keywords}`.toLocaleLowerCase().includes(slash.query)) : COMMANDS;
   return <EditorReadOnlyContext.Provider value={readOnly}><FileContentContext.Provider value={files}><div className="orbis-tiptap document-prose relative min-w-0" data-testid="orbis-tiptap-editor" onKeyDownCapture={(event) => {
-    if (moreOpen) { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setMoreOpen(false); moreButtonRef.current?.focus(); } return; }
     if (readOnly || (!menuOpen && !slash)) return;
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setMenuOpen(false); setSlash(null); return; }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -511,20 +507,6 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
     } else if (event.key === "Enter" && visible.length) { event.preventDefault(); event.stopPropagation(); run(visible[activeCommand % visible.length]); }
   }}>
     {toolbarHost ? <Portal container={toolbarHost}>{formatToolbar}</Portal> : formatToolbar}
-    {!readOnly && editor && moreOpen ? <Portal container={document.body}><div className={editorMoreMenuClassName} role="menu" aria-label="更多格式" style={insertPosition} onKeyDown={event => {
-      if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
-      const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
-      const index = items.indexOf(document.activeElement as HTMLButtonElement);
-      event.preventDefault(); items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-    }}>{[
-      {label:"当前块操作", run:()=>requestBlockMenu(editor)},
-      {label:"斜体", run:()=>toggleMark("italic")}, {label:"下划线", run:()=>toggleMark("underline")},
-      {label:"删除线", run:()=>toggleMark("strike")}, {label:"链接", run:()=>inlineLink(editor)}, {label:"行内代码", run:()=>toggleMark("code")},
-      {label:"重做", run:()=>{if(!blockBoardHistory(editor))editor.chain().focus().redo().run();}},
-      {label:"表格", run:()=>editor.chain().focus().insertTable({rows:3,cols:3,withHeaderRow:true}).run()},
-      {label:"上传媒体或附件", run:()=>inputRef.current?.click()},
-    ].map(item=><Button className={editorMoreMenuItemClassName} key={item.label} role="menuitem" onMouseDown={event=>event.preventDefault()} onClick={()=>{item.run();setMoreOpen(false);}} variant="ghost">{item.label}</Button>)}</div></Portal> : null}
-
     {!readOnly && editor && (slash || menuOpen) ? <Portal container={document.body}><div style={insertPosition} className={editorInsertionMenuClassName} role="listbox" aria-label="插入内容">{visible.length ? visible.map((item, index) => <Button className={editorMenuItemClassName} type="button" role="option" aria-selected={index === activeCommand % visible.length} key={item.label} onMouseDown={(event) => event.preventDefault()} onClick={() => run(item)} variant="ghost">{item.icon}{item.label}</Button>) : <p className="mx-2 my-1 text-xs leading-[18px] text-(--muted-foreground)">没有匹配的内容块</p>}</div></Portal> : null}
     {editor ? <BlockControls editor={editor} readOnly={readOnly} noteId={noteId} /> : null}
     <EditorContent editor={editor} />

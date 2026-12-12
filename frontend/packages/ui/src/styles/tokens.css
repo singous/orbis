@@ -55,22 +55,22 @@
   :root, [data-theme="light"], .light:where(:not([data-theme])) {
       color-scheme: light;
       --background: oklch(1 0 0);
-      --foreground: oklch(0.145 0 0);
+      --foreground: #202c26;
       --card: oklch(1 0 0);
-      --card-foreground: oklch(0.145 0 0);
+      --card-foreground: var(--foreground);
       --popover: oklch(1 0 0);
-      --popover-foreground: oklch(0.145 0 0);
-      --primary: #000000;
-      --primary-foreground: oklch(0.985 0 0);
-      --secondary: #eceeea;
-      --secondary-foreground: oklch(0.205 0 0);
-      --muted: #eceeea;
-      --muted-foreground: #646c65;
-      --accent: oklch(0.97 0 0);
-      --accent-foreground: oklch(0.205 0 0);
+      --popover-foreground: var(--foreground);
+      --primary: #19412f;
+      --primary-foreground: #ffffff;
+      --secondary: #e9efe9;
+      --secondary-foreground: #304839;
+      --muted: #eff2ee;
+      --muted-foreground: #5b695f;
+      --accent: #eaf1e8;
+      --accent-foreground: #214632;
       --destructive: oklch(0.577 0.245 27.325);
-      --border: oklch(0.922 0 0);
-      --input: oklch(0.922 0 0);
+      --border: #e1e7df;
+      --input: #d4ded4;
       --ring: oklch(0.708 0 0);
       --chart-1: oklch(0.87 0 0);
       --chart-2: oklch(0.556 0 0);
@@ -78,14 +78,14 @@
       --chart-4: oklch(0.371 0 0);
       --chart-5: oklch(0.269 0 0);
       --radius: 0.625rem;
-      --sidebar: #f8faef;
-      --sidebar-foreground: oklch(0.145 0 0);
-      --sidebar-primary: oklch(0.205 0 0);
-      --sidebar-primary-foreground: oklch(0.985 0 0);
-      --sidebar-accent: #eef2cf;
-      --sidebar-accent-foreground: oklch(0.205 0 0);
-      --sidebar-border: oklch(0.922 0 0);
-      --sidebar-ring: oklch(0.708 0 0);
+      --sidebar: #f6f8f3;
+      --sidebar-foreground: #364a3b;
+      --sidebar-primary: var(--primary);
+      --sidebar-primary-foreground: var(--primary-foreground);
+      --sidebar-accent: #e3eddb;
+      --sidebar-accent-foreground: #254c36;
+      --sidebar-border: #e5ebe2;
+      --sidebar-ring: var(--ring);
   }
 
   [data-theme="dark"], .dark:where(:not([data-theme])) {
@@ -96,40 +96,40 @@
       --card-foreground: oklch(0.985 0 0);
       --popover: oklch(0.205 0 0);
       --popover-foreground: oklch(0.985 0 0);
-      --primary: oklch(0.922 0 0);
-      --primary-foreground: oklch(0.205 0 0);
+      --primary: #bdeecf;
+      --primary-foreground: #112d20;
       --secondary: oklch(0.269 0 0);
       --secondary-foreground: oklch(0.985 0 0);
       --muted: oklch(0.269 0 0);
       --muted-foreground: oklch(0.708 0 0);
-      --accent: oklch(0.269 0 0);
-      --accent-foreground: oklch(0.985 0 0);
+      --accent: #27372e;
+      --accent-foreground: #deede1;
       --destructive: oklch(0.704 0.191 22.216);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
-      --ring: oklch(0.556 0 0);
+      --ring: #748077;
       --chart-1: oklch(0.87 0 0);
       --chart-2: oklch(0.556 0 0);
       --chart-3: oklch(0.439 0 0);
       --chart-4: oklch(0.371 0 0);
       --chart-5: oklch(0.269 0 0);
       --sidebar: #1c1e1c;
-      --sidebar-foreground: oklch(0.985 0 0);
-      --sidebar-primary: oklch(0.488 0.243 264.376);
-      --sidebar-primary-foreground: oklch(0.985 0 0);
+      --sidebar-foreground: #e0ebe1;
+      --sidebar-primary: var(--primary);
+      --sidebar-primary-foreground: var(--primary-foreground);
       --sidebar-accent: #313d36;
-      --sidebar-accent-foreground: oklch(0.985 0 0);
+      --sidebar-accent-foreground: #d0f0da;
       --sidebar-border: oklch(1 0 0 / 10%);
-      --sidebar-ring: oklch(0.556 0 0);
+      --sidebar-ring: var(--ring);
   }
 
 }
 
 @layer base {
-  /* 独立的对比度补丁：修正 destructive 文本及 focus border，保持上游 neutral 角色表可核对。 */
+  /* 独立的对比度补丁：修正 destructive 文本及 focus border，与浅色主题的表面颜色分开维护。 */
   :root:where(:not(.dark):not([data-theme="dark"])), [data-theme="light"], .light:where(:not([data-theme])) {
     --destructive: oklch(0.46 0.245 27.325);
-    --ring: oklch(0.55 0 0);
+    --ring: #828883;
   }
 }
 

@@ -216,7 +216,7 @@ export function SheetsHome() {
               </div>
             </div>
             <DialogFooter>
-              <Button disabled={busy} onClick={() => setCreating(false)}>
+              <Button variant="outline" disabled={busy} onClick={() => setCreating(false)}>
                 取消
               </Button>
               <Button

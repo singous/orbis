@@ -233,6 +233,8 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
     expect((await new AxeBuilder({ page }).include(".notebook-overview").analyze()).violations).toEqual([]);
     const pinned = page.getByRole("region", { name: "置顶笔记本", exact: true });
     await expect(pinned.locator(".notebook-overview-card")).toHaveCount(1);
+    const pinnedHeight = await pinned.locator(".notebook-overview-card").evaluate(element => element.offsetHeight);
+    expect(pinnedHeight).toBeLessThan(overview.cards[0].height);
     await pinned.getByRole("button", { name: /^置顶笔记本/, expanded: true }).click();
     await expect(pinned.locator(".notebook-overview-card")).toHaveCount(0);
     await pinned.getByRole("button", { name: /^置顶笔记本/, expanded: false }).click();
