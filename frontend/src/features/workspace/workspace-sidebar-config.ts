@@ -16,7 +16,6 @@ export type WorkspaceSidebarConfig = {
   id?: string;
   title: ReactNode;
   titlePlacement?: "header" | "below-header";
-  leadingActions?: ReactNode;
   actions?: ReactNode;
   railActions?: ReactNode;
   content: ReactNode;

@@ -20,8 +20,8 @@
       "servedRevision": null,
       "sourceChecksum": "sha256:9ba7e870178813f0552b818a913a2792fb500c779e36395740b4973e3025d427",
       "addedAt": 1793476336000,
-      "updatedAt": 1797081555140,
-      "modifications": "Native base-nova component API and base classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Adds xl and icon-xl sizes and a neutral hover mixed with the action’s foreground for visible feedback in both themes.",
+      "updatedAt": 1797089697433,
+      "modifications": "Native base-nova component API and base classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Adds xl and icon-xl sizes and a neutral hover mixed with the action’s foreground for visible feedback in both themes. Adds the bright surface and optional startIcon and endIcon slots for text buttons. Native icon-only children remain supported.",
       "status": "experimental"
     },
     "dialog": {

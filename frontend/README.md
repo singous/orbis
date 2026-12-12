@@ -96,7 +96,7 @@ PNG/ICO 导出使用项目锁定的 Playwright 与 Chromium（首次使用需执
 | Textarea 最小高度 | 48 | 56 | 64 | 80 | 96 |
 | SelectTrigger 高度 | 24 | 30 | 32 | 40 | 48 |
 
-图标按钮依次使用 `icon-xs`、`icon-sm`、`icon`、`icon-lg`、`icon-xl`。Input 的数字 `size` 保留原生 HTML 语义。触控目标、画布端口、网格行高和正文排版由各自模块按实际场景处理。
+[按钮外观与图标](packages/ui/docs/styling.md#按钮外观与图标)分别配置。浅色、亮色、实色对应 `secondary`、`bright`、`default`。文字前后可分别设置 `startIcon` 和 `endIcon`。纯图标按钮依次使用 `icon-xs`、`icon-sm`、`icon`、`icon-lg`、`icon-xl`。Input 的数字 `size` 保留原生 HTML 语义。触控目标、画布端口、网格行高和正文排版由各自模块按实际场景处理。
 
 浮层保留原生焦点约束、Escape 关闭、返回焦点和生命周期，通过明确的 `OverlayScopeProvider` 继承局部阅读主题。Toolbar 成员显式组合 ToolbarButton 等原语；普通 Button 不会自动注册为工具栏成员。图标按钮提供可访问名称，加载状态显式组合 `disabled`、`focusableWhenDisabled`、`aria-busy` 和 Spinner。
 

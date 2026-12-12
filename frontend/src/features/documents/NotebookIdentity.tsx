@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Notebook } from "@/shared/api/schemas";
 import { NotebookIcon } from "./NotebookIcon";
-import { NotebookCoverIdentity, NotebookCoverPending } from "./NotebookCoverIdentity";
+import { NotebookCoverIdentity, notebookCoverIconClassName, NotebookCoverPending } from "./NotebookCoverIdentity";
 
 type NotebookIdentityProps = {
   notebook?: Pick<Notebook, "icon" | "title">;
@@ -16,6 +16,6 @@ export function NotebookIdentity({ notebook, variant, metadata }: NotebookIdenti
   if (variant === "sidebar") return <span className="truncate">{title}</span>;
   if (!notebook) return <NotebookCoverPending metadata={metadata} />;
   return <NotebookCoverIdentity title={title} metadata={metadata}
-    icon={<NotebookIcon icon={notebook.icon} size="lg" className="h-16 w-[54px] rounded-lg max-[600px]:size-11" />}
+    icon={<NotebookIcon icon={notebook.icon} size="lg" className={notebookCoverIconClassName} />}
   />;
 }

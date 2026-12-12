@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { useState } from "react";
 import { Button } from "./index";
+import { ChevronDown, Plus } from "@orbis/ui/icons";
 import { Input } from "@orbis/ui/input";
 import { Spinner } from "@orbis/ui/spinner";
 import { cn } from "@orbis/ui/cn";
@@ -9,7 +10,50 @@ import { cn } from "@orbis/ui/cn";
 const meta = { title: "Primitives/Button", component: Button, args: { children: "保存", onClick: fn() } } satisfies Meta<typeof Button>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Variants: Story = { render: () => <div className="flex flex-wrap gap-3">{(["default", "outline", "secondary", "ghost", "destructive", "link"] as const).map(variant => <Button key={variant} variant={variant}>{variant}</Button>)}<Button disabled>不可用</Button></div> };
+export const Variants: Story = { render: () => <div className="flex flex-wrap gap-3">{(["secondary", "bright", "default", "outline", "ghost", "destructive", "link"] as const).map(variant => <Button key={variant} variant={variant}>{variant}</Button>)}<Button disabled>不可用</Button></div> };
+const surfaces = [
+  { variant: "secondary", label: "浅色", background: "rgb(231, 234, 239)" },
+  { variant: "bright", label: "亮色", background: "rgb(255, 255, 255)" },
+  { variant: "default", label: "实色", background: "rgb(0, 0, 0)" },
+] as const;
+
+export const IconPositions: Story = {
+  render: () => (
+    <div className="grid gap-4">
+      {surfaces.map(({ variant, label }) => (
+        <div key={variant} role="group" aria-label={label} className="flex flex-wrap items-center gap-3">
+          <Button variant={variant} startIcon={<Plus />}>新建</Button>
+          <Button variant={variant} endIcon={<ChevronDown />}>选择</Button>
+          <Button variant={variant} startIcon={<Plus />} endIcon={<ChevronDown />}>新建内容</Button>
+          <Button variant={variant} size="icon" aria-label="添加"><Plus aria-hidden="true" /></Button>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement, globals }) => {
+    const canvas = within(canvasElement);
+    for (const { label, background } of surfaces) {
+      const group = within(canvas.getByRole("group", { name: label }));
+      const start = group.getByRole("button", { name: "新建" });
+      const end = group.getByRole("button", { name: "选择" });
+      const both = group.getByRole("button", { name: "新建内容" });
+      const icon = group.getByRole("button", { name: "添加" });
+      await expect(start.firstElementChild).toHaveAttribute("data-icon", "inline-start");
+      await expect(end.lastElementChild).toHaveAttribute("data-icon", "inline-end");
+      await expect(both.querySelectorAll('[data-icon][aria-hidden="true"]')).toHaveLength(2);
+      await expect(icon.querySelectorAll("svg")).toHaveLength(1);
+      await expect(icon.offsetHeight).toBe(icon.offsetWidth);
+      if (globals.theme !== "dark") {
+        for (const button of [start, end, both, icon]) {
+          await expect(button).toHaveStyle({ backgroundColor: background });
+        }
+      }
+    }
+  },
+};
+
+export const DarkIconPositions: Story = { ...IconPositions, globals: { theme: "dark" } };
+
 export const Keyboard: Story = { play: async ({ canvasElement, args }) => {
   const button = within(canvasElement).getByRole("button", { name: "保存" });
   button.focus(); await userEvent.keyboard("{Enter}"); await userEvent.keyboard(" ");

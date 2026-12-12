@@ -32,6 +32,12 @@ import { Spinner } from "@orbis/ui/spinner";
 <Input size="sm" />;
 <Textarea size="lg" />;
 <Button size="xl">继续</Button>;
+<Button variant="bright" startIcon={<svg />} endIcon={<svg />}>新建</Button>;
+<Button variant="secondary" startIcon={<svg />}>新建分组</Button>;
+<Button endIcon={<svg />}>选择</Button>;
+<Button variant="bright" size="icon-sm" aria-label="创建内容"><svg aria-hidden="true" /></Button>;
+// @ts-expect-error configured icons are elements and cannot replace the visible label.
+<Button startIcon="plus">新建</Button>;
 // @ts-expect-error only numeric HTML sizes and the five public control sizes are valid.
 <Input size="wide" />;
 // @ts-expect-error textarea height is controlled by rows or a semantic size.

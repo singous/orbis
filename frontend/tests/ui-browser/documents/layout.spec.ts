@@ -251,6 +251,46 @@ test("notebook map and sidebar search follow the real directory hierarchy", asyn
   await expect(sidebar.getByRole("link", { name: notes[2].title, exact: true })).toBeVisible();
 });
 
+test("the notebook header aligns navigation and keeps the bright create button keyboard accessible", async ({ page }) => {
+  await page.setViewportSize({ width: 1410, height: 978 });
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto(`/collections/${notebooks[0].id}`);
+  const location = page.getByRole("navigation", { name: "笔记本位置" });
+  const back = location.getByRole("link", { name: "我的文档" });
+  await expect(back).toHaveAttribute("href", "/documents");
+  await expect(back.locator("svg")).toHaveCount(0);
+  await expect(location.getByText(group.name)).toBeVisible();
+  const sidebar = page.locator("#notebook-directory");
+  const create = sidebar.getByRole("button", { name: "创建内容", exact: true });
+  await expect(sidebar.getByRole("link", { name: "返回我的文档" })).toHaveCount(0);
+  await expect(create).toBeEnabled();
+  await expect(create).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(create).not.toHaveCSS("box-shadow", "none");
+  await expect(create.locator("svg")).toHaveCount(1);
+  await expect(create).toHaveText("");
+  const primary = page.getByRole("button", { name: "新建内容", exact: true });
+  await expect(primary).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(primary.locator("[data-icon]")).toHaveCount(2);
+  const center = async (item: Locator) => {
+    const rect = (await item.boundingBox())!;
+    return rect.y + rect.height / 2;
+  };
+  const toggle = page.locator(".workspace-menu-toggle");
+  const y = await center(toggle);
+  expect(await center(create)).toBe(y);
+  expect(await center(back)).toBe(y);
+  await create.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "创建内容" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
+  await toggle.click();
+  await expect(sidebar).toHaveCSS("width", "0px");
+  expect(await center(back)).toBe(y);
+  await back.click();
+  await expect(page).toHaveURL(/\/documents$/);
+});
+
 test("the notebook panel keeps its white surface and the map controls stay in the bottom corners", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
   await page.setViewportSize({ width: 1410, height: 978 });
@@ -444,7 +484,8 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
       return { padding: css.padding, radius: css.borderRadius, titleSize: getComputedStyle(title).fontSize, headerMargin: getComputedStyle(header).marginBottom, introMargin: getComputedStyle(intro).marginBottom, rowHeight: element.querySelector(".document-main-row")!.getBoundingClientRect().height };
     });
     const backdrop = page.locator(".notebook-home");
-    await expect(backdrop).toHaveCSS("padding", width === 390 ? "12px" : "28px");
+    await expect(backdrop).toHaveCSS("padding", width === 390 ? "12px" : "0px 28px 28px");
+    if (width === 1280) expect((await cover.boundingBox())!.y).toBe(68);
     expect(notebook.padding).toBe(width === 390 ? "20px" : "32px");
     if (theme === "light") {
       await expect(backdrop).toHaveCSS("background-color", "rgb(242, 244, 247)");
@@ -469,15 +510,18 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
         const css = getComputedStyle(target);
         return { width: target.getBoundingClientRect().width, height: target.getBoundingClientRect().height, padding: css.padding, margin: css.margin, fontSize: css.fontSize, fontWeight: css.fontWeight, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing, color: css.color, background: css.backgroundColor, radius: css.borderRadius };
       };
-      return { back: styles(".notebook-menu-back"), title: styles(".notebook-menu-title"), home: styles(".notebook-home-link"), row: styles(".document-context-row"), link: styles(".document-context-link"), disclosure: styles(".document-tree-disclosure"), tools: styles(".document-tree-tools button") };
+      return { create: styles(".notebook-menu-create"), title: styles(".notebook-menu-title"), home: styles(".notebook-home-link"), row: styles(".document-context-row"), link: styles(".document-context-link"), disclosure: styles(".document-tree-disclosure"), tools: styles(".document-tree-tools button") };
     });
-    expect(sidebarMetrics.back.width).toBeGreaterThanOrEqual(24);
-    expect(sidebarMetrics.back.height).toBeGreaterThanOrEqual(24);
+    expect(sidebarMetrics.create.width).toBeGreaterThanOrEqual(24);
+    expect(sidebarMetrics.create.height).toBeGreaterThanOrEqual(24);
     expect(sidebarMetrics.title.height).toBeGreaterThanOrEqual(24);
     expect(sidebarMetrics.title.width).toBeGreaterThan(0);
     await expect(sidebar.locator(".notebook-menu-title")).toHaveText(notebooks[0].title);
     await expect(sidebar.locator(".notebook-menu-title .notebook-icon")).toHaveCount(0);
-    await expect(cover.locator(".notebook-page-header .notebook-icon")).toBeVisible();
+    const icon = cover.locator(".notebook-page-header .notebook-icon");
+    await expect(icon).toBeVisible();
+    const size = width === 390 ? 44 : 64;
+    expect(await icon.boundingBox()).toMatchObject({ width: size, height: size });
     await expect(sidebar.getByRole("button", { name: "定位当前文档", exact: true })).toBeDisabled();
 
     const firstRow = sidebar.locator('[data-note-id="00000000-0000-4000-8000-000000000006"] > .document-context-row');

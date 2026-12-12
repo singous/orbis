@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "@orbis/ui/card";
-import { ArrowLeft, ChevronRight } from "../../shared/ui/icons";
+import { ChevronRight } from "../../shared/ui/icons";
 import { ListTree, Network } from "@orbis/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@orbis/ui/tabs";
 
@@ -13,10 +13,10 @@ export function NotebookHomeLayout({ groupName, identity, actions, notice, child
   children: ReactNode;
 }) {
   return (
-    <div className="notebook-home min-h-full w-full bg-(--ob-document-surface) p-7 max-[600px]:p-3">
-      <nav className="mb-6 flex items-center gap-2 text-xs text-muted-foreground" aria-label="笔记本位置">
-        <Link to="/documents" className="inline-flex items-center gap-2 rounded-sm hover:text-foreground"><ArrowLeft aria-hidden="true" size={14} />我的文档</Link>
-        {groupName ? <><ChevronRight aria-hidden="true" size={12} /><span>{groupName}</span></> : null}
+    <div className="notebook-home min-h-full w-full bg-(--ob-document-surface) p-7 min-[768px]:pt-0 max-[600px]:p-3">
+      <nav className="mb-6 flex items-center gap-2 text-xs text-muted-foreground min-[768px]:mb-3 min-[768px]:h-14" aria-label="笔记本位置">
+        <Link to="/documents" className="inline-flex shrink-0 items-center rounded-sm hover:text-foreground min-[768px]:min-h-7">我的文档</Link>
+        {groupName ? <><ChevronRight aria-hidden="true" size={12} className="shrink-0" /><span className="truncate">{groupName}</span></> : null}
       </nav>
       <Card render={<article />} appearance="panel" className="flex min-h-[calc(100dvh-97px)] flex-col p-8 max-[600px]:p-5" aria-label="笔记本首页">
         <header className="notebook-page-header mb-7 flex flex-wrap items-start justify-between gap-4">
@@ -43,8 +43,9 @@ export function NotebookHomeViews({ directory, mindMap }: { directory: ReactNode
         <TabsTrigger value="directory" className={viewTabClassName}><ListTree aria-hidden="true" className="size-[14px]" />目录</TabsTrigger>
         <TabsTrigger value="mind-map" disabled={!mindMap} className={viewTabClassName}><Network aria-hidden="true" className="size-[14px]" />脑图</TabsTrigger>
       </TabsList>
-      <TabsContent value="directory">{directory}</TabsContent>
-      {mindMap ? <TabsContent value="mind-map" className="flex flex-col">{mindMap}</TabsContent> : null}
+      {/* Base UI 在切换期间会短暂保留旧面板，退出的内容不应继续占用画布高度。 */}
+      <TabsContent value="directory" className="[&[inert]]:hidden">{directory}</TabsContent>
+      {mindMap ? <TabsContent value="mind-map" className="flex flex-col [&[inert]]:hidden">{mindMap}</TabsContent> : null}
     </Tabs>
   );
 }

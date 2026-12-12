@@ -11,8 +11,9 @@
 | 内容区、普通面板 | 纯白 `#FFFFFF` | `--background`、`--card` |
 | 正文与辅助文字 | 主文字 `#101115`，辅助文字 `#606978` | `--foreground`、`--muted-foreground` |
 | 侧边导航、菜单栏、「开始」页笔记本列表和笔记本首页外层 | 统一为 `#F2F4F7` | `--ob-workspace-rail`、`--ob-workspace-menu`、`--ob-notebook-shelf`、`--ob-document-surface` 均引用 `--ob-workspace-surface` |
-| 主操作 | 黑底 `#000000`，白字 `#FFFFFF` | `Button` 默认变体，`--primary`、`--primary-foreground` |
-| 有底色的次要操作 | 灰底 `#E7EAEF`，深色文字 `#22252C` | `Button variant="secondary"`，`--secondary`、`--secondary-foreground` |
+| 实色按钮（主操作） | 黑底 `#000000`，白字 `#FFFFFF` | `Button` 默认变体，`--primary`、`--primary-foreground` |
+| 浅色按钮（次要操作） | 灰底 `#E7EAEF`，深色文字 `#22252C` | `Button variant="secondary"`，`--secondary`、`--secondary-foreground` |
+| 亮色按钮 | 白底 `#FFFFFF`，细边 `#DCDFE3`，轻阴影 | `Button variant="bright"`，`--card`、`--input` |
 | 普通列表行、未选中的导航项和菜单项悬停 | 浅灰 `#F2F4F7` | `--accent` |
 | 信息型 Chip、标签和局部强调 | 浅蓝底 `#E8EEFB`，蓝色文字或图标 `#1B5DDC` | `Badge variant="info"`，`--info`、`--info-foreground` |
 | 当前导航项 | 沿用信息色 | `--sidebar-accent`、`--sidebar-accent-foreground` |
@@ -20,16 +21,29 @@
 | 带卡片边缘的内容面板 | 常态和悬停均为纯白 `#FFFFFF` | `Card appearance="panel"`、`--card` |
 
 - **内容分组**优先靠留白、文字层级和底色色差。减少卡片边框和相邻列表项之间的分割线。表单输入、表格网格、拖放目标和键盘焦点仍需清晰可辨。
-- **按钮层级**由当前操作的重要性决定。「新建笔记本」「保存」「提交」等主操作用黑底白字。「新建分组」「加载更多」等需要常驻轮廓的次要操作共用灰底，在白底与灰底上均可辨认。工具栏图标、行内操作等低强调入口可用 `ghost`，需要明确边界时可用 `outline`。
 - **蓝色点缀**适合分类标签、角色标识、图标和选中提示。静态标签用 `Badge`，可筛选的 Chip 用 `Toggle` 或 `ToggleGroup` 表达选中状态。普通选项悬停用浅灰，选中后持续可辨。保留成功、警告、危险操作等语义色，以及封面和用户自选颜色。
+
+## 按钮外观与图标
+
+先按操作层级选择底色，再决定文字和图标的组合。三类常用按钮共用 [Button](../src/button/index.tsx) 的尺寸、键盘和禁用行为。
+
+| 外观 | 变体 | 浅色主题中的用途 |
+| --- | --- | --- |
+| 浅色 | `secondary` | 灰底，与主操作并列的次要操作，例如「新建分组」 |
+| 亮色 | `bright` | 白底、细边、轻阴影，在灰底上保留清晰轮廓，例如侧栏的创建加号 |
+| 实色 | `default` | 使用主题主色及其对比文字，当前主操作为黑底白字，例如「新建」「保存」 |
+
+- 前置图标用 `startIcon`，后置图标用 `endIcon`，可单独使用或同时设置。图标用于修饰，文字提供按钮名称。
+- 纯图标按钮使用 `size="icon"` 或对应尺寸，图标直接作为子元素。用 `aria-label` 或 `aria-labelledby` 指明动作，例如「创建内容」。
+- 行内操作和工具栏可用 `ghost`，普通描边用 `outline`，危险操作用 `destructive`，文字链接样式用 `link`。保留已有语义和权限。组合示例见 [Button Stories](../src/button/index.stories.tsx)。
 
 ## 工作区导航
 
-桌面端应用导航从顶部开始排列。侧栏开关以固定的应用导航栏为定位基准，图标中心与 Logo 中心在同一水平线上。按下、收起、展开和调整侧栏宽度时，图标始终停在原位。图标为 16 px，按钮为 20 px，点击区域为 24 px。展开和收起只改变可用宽度，右侧内容不额外增加顶部留白。窄屏抽屉保留关闭按钮的空间。
+桌面端应用导航从顶部开始排列。侧栏开关以固定的应用导航栏为定位基准。Logo、侧栏开关、创建加号和笔记本面包屑的中心保持在同一水平线上。按下、收起、展开和调整侧栏宽度时，图标始终停在原位。图标为 16 px，按钮为 20 px，点击区域为 24 px。展开和收起只改变可用宽度，右侧内容不额外增加顶部留白。窄屏抽屉保留关闭按钮的空间。
 
-[业务板块](../../../src/features/workspace/BusinessRail.tsx)用一整条白色圆角底包住「文档」「常用」等入口，边缘使用淡灰细线。背景随菜单项数量伸缩，Logo 和头像保持独立。侧栏目录标题只显示笔记本名称，保留链接和长标题截断。菜单项悬停时用浅灰底，在同色侧栏上通过文字和行内操作提示当前目标，选中态与键盘焦点独立呈现。
+[业务板块](../../../src/features/workspace/BusinessRail.tsx)用一整条白色圆角底包住「文档」「常用」等入口，边缘使用淡灰细线。白色底宽 52 px，菜单项宽 44 px，四周内边距均为 4 px。悬停底沿用外层的胶囊形状。高度由菜单项数量决定，Logo 和头像保持独立。侧栏目录标题只显示笔记本名称，保留链接和长标题截断。侧栏顶部使用亮色加号，返回「我的文档」的链接放在右侧面包屑中。面包屑只保留层级之间的分隔符。菜单项悬停时用浅灰底，在同色侧栏上通过文字和行内操作提示当前目标，选中态与键盘焦点独立呈现。
 
-[笔记本首页](../../../src/features/documents/NotebookHomeLayout.tsx)保留封面图标，白色内容面板与外层灰底通过卡片阴影区分。[脑图](../../../src/features/documents/NotebookMindMap.tsx)默认在标签栏与底部工具之间居中。使用说明固定在面板左下角，缩放与重置固定在右下角。展开、缩放和拖动只影响画布内部，重置后以 100% 居中。窄屏允许底部操作换行。
+[笔记本首页](../../../src/features/documents/NotebookHomeLayout.tsx)的封面图标和加载占位保持正方形，桌面端边长 64 px，窄屏为 44 px。白色内容面板与外层灰底通过卡片阴影区分。[脑图](../../../src/features/documents/NotebookMindMap.tsx)默认在标签栏与底部工具之间居中。使用说明固定在面板左下角，缩放与重置固定在右下角。展开、缩放和拖动只影响画布内部，重置后以 100% 居中。窄屏允许底部操作换行。
 
 ## 交互卡片
 
@@ -66,6 +80,6 @@
 ## 验收清单
 
 1. 只改配色或视觉反馈时，用同一份数据和相同视口核对位置、尺寸、间距和换行。移除可见边框时可以保留透明占位。
-2. 对照[组件示例](../src/card/index.stories.tsx)、[首页](../../../tests/ui-browser/home/layout.spec.ts)、[随手记](../../../tests/ui-browser/quick-notes/layout.spec.ts)和[笔记本列表](../../../tests/ui-browser/documents/layout.spec.ts)，跨页面核对次要按钮、蓝色标签和卡片。分别检查常态、悬停、移出、聚焦和菜单展开。封面颜色和纹理保持不变。
+2. 对照[组件示例](../src/card/index.stories.tsx)、[首页](../../../tests/ui-browser/home/layout.spec.ts)、[随手记](../../../tests/ui-browser/quick-notes/layout.spec.ts)和[笔记本列表](../../../tests/ui-browser/documents/layout.spec.ts)，跨页面核对三类按钮、蓝色标签和卡片。检查前置、后置、双侧和纯图标四种组合，确认按钮名称和焦点可辨。分别检查常态、悬停、移出、聚焦和菜单展开。封面颜色和纹理保持不变。
 3. 核对工作区灰底、业务板块白色圆角底和笔记本首页面板。切换脑图后，核对缩放、展开、拖动和重置时的居中及底部控件位置。反复切换[侧栏](../../../tests/ui-browser/workspace/layout.spec.ts)，确认开关与 Logo 中心对齐，指针无需挪动即可再次点击，右侧标题和操作区不下移。
 4. 桌面端检查明暗主题、键盘、鼠标、强制颜色和减少动态效果。窄屏用触控方式确认「更多」可达，弹窗可关闭。具体命令与视觉基线见[测试规范](testing.md)。

@@ -21,6 +21,9 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
     await expect(documents).toHaveCSS("background-color", "rgb(242, 244, 247)");
   }
   const container = page.getByRole("complementary", { name: "应用导航" });
+  await expect(rail).toHaveCSS("width", "52px");
+  await expect(rail).toHaveCSS("padding", "4px");
+  await expect(rail.getByRole("link", { name: "在线文档" })).toHaveCSS("width", "44px");
   expect(await container.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   const menu = page.getByRole("navigation", { name: "文档导航", exact: true });
   const home = menu.getByRole("link", { name: "首页", exact: true });
