@@ -106,6 +106,43 @@ func TestDocumentInvitationsApprovalResetAndRevocation(t *testing.T) {
 	f.env.Call(t, "GET", "/api/v1/collaborating-documents/"+f.documentID, outsider.AccessToken, nil, 404)
 }
 
+func TestDocumentInvitationRoleAssignmentAndLinkVersion(t *testing.T) {
+	f := newDocument(t)
+	guest := f.env.AddUser(t, "invited-editor@example.com")
+	manager := f.session.AccessToken
+	membersPath := f.path + "/collaborators"
+	memberPath := membersPath + "/" + guest.User.ID
+	linkPath := f.path + "/invitation-link"
+
+	empty := testenv.Decode[collaborator.Management](t, f.env.Call(t, "GET", membersPath, manager, nil, 200))
+	if empty.Link != nil || empty.Members == nil || empty.Requests == nil {
+		t.Fatalf("unexpected initial management state: %+v", empty)
+	}
+	f.env.Call(t, "PUT", linkPath, manager, collaborator.LinkChange{Role: "viewer", ExpectedVersion: 1}, 409)
+	link := testenv.Decode[collaborator.Link](t, f.env.Call(t, "PUT", linkPath, manager, collaborator.LinkChange{Role: "viewer"}, 200))
+	f.env.Call(t, "PUT", linkPath, manager, collaborator.LinkChange{Role: "editor", Reset: true, ExpectedVersion: 0}, 409)
+
+	f.env.Call(t, "PUT", memberPath, manager, map[string]string{"role": "editor"}, 200)
+	joined := testenv.Decode[collaborator.Joined](t, f.env.Call(t, "POST", "/api/v1"+link.Path+"/join", guest.AccessToken, nil, 200))
+	if joined.Status != "joined" || joined.Role != "editor" {
+		t.Fatalf("viewer invitation changed the existing editor role: %+v", joined)
+	}
+	f.env.Call(t, "PUT", memberPath, manager, map[string]string{"role": "viewer"}, 200)
+	list := testenv.Decode[collaborator.Management](t, f.env.Call(t, "GET", membersPath, manager, nil, 200))
+	if len(list.Members) != 1 || list.Members[0].Role != "viewer" {
+		t.Fatalf("explicit role update was lost: %+v", list.Members)
+	}
+	if link.Version != 1 || list.Link == nil || *list.Link != link {
+		t.Fatalf("stale update changed the invitation link: created=%+v listed=%+v", link, list.Link)
+	}
+	editorLink := testenv.Decode[collaborator.Link](t, f.env.Call(t, "PUT", linkPath, manager, collaborator.LinkChange{Role: "editor", ExpectedVersion: link.Version}, 200))
+	f.env.Call(t, "POST", "/api/v1"+editorLink.Path+"/join", guest.AccessToken, nil, 200)
+	access := testenv.Decode[collaborator.Access](t, f.env.Call(t, "GET", "/api/v1/collaborating-documents/"+f.documentID, guest.AccessToken, nil, 200))
+	if access.Role != "editor" {
+		t.Fatalf("upgraded role was not persisted: %+v", access)
+	}
+}
+
 func TestDocumentDirectInvitationAndRevisionWindow(t *testing.T) {
 	f := newDocument(t)
 	guest := f.env.AddUser(t, "reader@example.com")

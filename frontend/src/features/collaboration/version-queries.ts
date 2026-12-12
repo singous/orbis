@@ -3,7 +3,16 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { ApiError } from "../../shared/api/api-client";
 import { useAuthRequest, type AuthRequestOptions } from "../../shared/auth/use-auth-request";
 import { newUUID } from "../../shared/ids";
-import { compareDocumentVersions, editDocumentVersion, listDocumentVersions, readDocumentVersion, restoreDocumentVersion, saveDocumentVersion } from "./version-api";
+import {
+  compareDocumentVersions,
+  editDocumentVersion,
+  listDocumentRevisionChanges,
+  listDocumentVersionRevisions,
+  listDocumentVersions,
+  readDocumentVersion,
+  restoreDocumentVersion,
+  saveDocumentVersion,
+} from "./version-api";
 
 export const versionKeys = {
   list: (id: string) => ["document-versions", id] as const,
@@ -20,6 +29,26 @@ export function useDocumentVersion(id: string, version: string | null) {
 export function useDocumentVersionComparison(id: string, from: string | null, to: string | null) {
   const auth = useAuthRequest();
   return useInfiniteQuery({ queryKey: ["document-version-comparison", id, from, to], enabled: from !== null && to !== null, initialPageParam: null as string | null, queryFn: ({ pageParam, signal }) => compareDocumentVersions(id, from!, to!, pageParam, auth, signal), getNextPageParam: page => page.pagination.has_more ? page.pagination.next_cursor : undefined });
+}
+
+export function useDocumentVersionRevisions(noteId: string, versionId: string, fromId?: string) {
+  const auth = useAuthRequest();
+  return useInfiniteQuery({
+    queryKey: ["document-version-revisions", noteId, versionId, fromId],
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam, signal }) => listDocumentVersionRevisions(noteId, versionId, fromId, pageParam, auth, signal),
+    getNextPageParam: page => page.next_before ?? undefined,
+  });
+}
+
+export function useDocumentRevisionChanges(noteId: string, revision: number) {
+  const auth = useAuthRequest();
+  return useInfiniteQuery({
+    queryKey: ["document-revision-changes", noteId, revision],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => listDocumentRevisionChanges(noteId, revision, pageParam, auth, signal),
+    getNextPageParam: page => page.next_after ?? undefined,
+  });
 }
 
 // Keep the exact request and operation ID while its persistence result is uncertain.

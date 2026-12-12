@@ -50,16 +50,16 @@ export async function mountTableControl(page: Page, kind: ControlKind, localThem
       if (kind === "dt-grid") return React.createElement(React.Fragment, null,
         React.createElement("div", { className: tableChrome.tableSurfaceClassName }, React.createElement(tableGrid.TableGrid, {
           definition, view: { ...view, kind: "grid", group_field_id: null }, records: [{ id: ids[14], values: { [fields[0].id]: value } }],
-          readOnly: false, onCell: (_row: string, _field: string, next: string) => setValue(next), onCommit: commit,
+          readOnly: false, onCell: (_row: string, _field: string, next: string) => setValue(next), onFlush: commit,
           onRecord() {}, onField() {},
         })), outputs);
       if (kind === "dt-single") return React.createElement(React.Fragment, null,
-        React.createElement(tableCell.CellEditor, { field: fields[1], value, readOnly: false, onChange: setValue, onCommit: commit }),
+        React.createElement(tableCell.CellEditor, { field: fields[1], value, readOnly: false, onChange: setValue, onFlush: commit }),
         React.createElement("button", null, "下一字段"), outputs);
       if (kind === "dt-board") return React.createElement(React.Fragment, null,
         React.createElement("div", { className: tableChrome.tableSurfaceClassName }, React.createElement(board.TableBoard, { host: { auth, noteId: ids[3], draftScope: "control-browser", readOnly: false, documentVersion: () => 1 }, page: { table_id: ids[12], block_id: ids[13], revision: 1, content_version: 1, definition, view_id: view.id, records: [], total: 101, offset: 0, next_offset: 100, has_more: true, groups: [{ id: ids[6], name: "待处理", count: 101 }, { id: ids[7], name: "已完成", count: 0 }] }, definition, view, onMove: (record: string, group: string | null) => setMove([record, group]), onRecord: (record: TableRecord) => setSelected(record.id) })), outputs);
       if (kind.startsWith("dt")) {
-        const editor = React.createElement(tableCell.CellEditor, { field: fields[2], value, readOnly: false, onChange: setValue, onCommit: () => { void commit(); } });
+        const editor = React.createElement(tableCell.CellEditor, { field: fields[2], value, readOnly: false, onChange: setValue, onFlush: () => { void commit(); } });
         return React.createElement(React.Fragment, null, kind === "dt-form-multi" ? React.createElement(dialog.Dialog, { open: true, onOpenChange() {} }, React.createElement(dialog.DialogContent, null, React.createElement(dialog.DialogHeader, null, React.createElement(dialog.DialogTitle, null, "表格记录")), React.createElement("div", { className: tableChrome.tableFormClassName }, React.createElement("label", null, "标签", editor)))) : React.createElement("div", { className: tableChrome.tableSurfaceClassName, style: { height: 220 } }, React.createElement("div", { className: "dt-grid-cell", style: { position: "relative", height: 40, width: "100%" } }, editor)), outputs);
       }
       const field = { id: "field", name: kind === "rating" ? "评分" : kind === "attachment" ? "附件" : "字段", kind: kind === "sheet-single" ? "select" : kind === "sheet-multi" ? "multi_select" : kind === "sheet-time" ? "datetime" : kind === "attachment" ? "attachment" : kind === "checkbox" ? "checkbox" : kind === "radio" ? "select" : "rating", options, default: null, include_time: kind === "sheet-time" };

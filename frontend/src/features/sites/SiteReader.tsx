@@ -94,6 +94,7 @@ export function SiteReader({ snapshot, basePath, pageSlug, preview = false, load
   const sections = useMemo(() => navigationSections(snapshot.pages), [snapshot.pages]);
   const headerSections = useMemo(() => topSections(snapshot.pages), [snapshot.pages]);
   const ancestors = useMemo(() => current ? pageAncestors(snapshot.pages, current) : [], [current, snapshot.pages]);
+  const ancestorSlugs = useMemo(() => new Set(ancestors.map(page => page.slug)), [ancestors]);
 
   const closeSearch = useCallback(() => {
     setSearchOpen(false);
@@ -165,7 +166,18 @@ export function SiteReader({ snapshot, basePath, pageSlug, preview = false, load
     {preview ? <div role="region" aria-label="发布预览说明" className="site-reader-preview-banner relative z-[45] bg-(--ob-reader-accent-soft) px-5 py-[9px] text-center text-[length:var(--ob-prose-caption-size)] font-semibold text-(--ob-reader-accent)">发布预览 · 此页面只有工作空间成员可见</div> : null}
     <Header name={snapshot.name} basePath={basePath} logoUrl={branding.logo_url} links={branding.links} cta={branding.cta} sections={headerSections} currentSection={current?.section} themeMode={themeMode} onThemeChange={changeTheme} onSearch={() => setSearchOpen(true)} searchButtonRef={searchButtonRef} navigationButtonRef={navigationButtonRef} navigationOpen={navigationOpen} onNavigationToggle={() => setNavigationOpen((open) => !open)} />
     <div className="site-reader-layout mx-auto grid w-[min(100%-48px,1392px)] grid-cols-[238px_minmax(0,1fr)_192px] gap-[42px] [@media(max-width:1180px)]:w-[min(100%-40px,1130px)] [@media(max-width:1180px)]:grid-cols-[218px_minmax(0,1fr)] [@media(max-width:1180px)]:gap-[34px] [@media(max-width:800px)]:block [@media(max-width:800px)]:w-full">
-      <Navigation sections={sections} currentSlug={current?.slug} basePath={basePath} open={navigationOpen} close={() => setNavigationOpen(false)} description={snapshot.description} footerLinks={branding.footer_links} modal={mobileNavigation} returnFocusRef={navigationButtonRef} />
+      <Navigation
+        sections={sections}
+        currentSlug={current?.slug}
+        ancestorSlugs={ancestorSlugs}
+        basePath={basePath}
+        open={navigationOpen}
+        close={() => setNavigationOpen(false)}
+        description={snapshot.description}
+        footerLinks={branding.footer_links}
+        modal={mobileNavigation}
+        returnFocusRef={navigationButtonRef}
+      />
       <main id="site-content" className="site-reader-content w-[min(100%,760px)] min-w-0 justify-self-center pt-[45px] pb-[76px] [@media(max-width:800px)]:w-full [@media(max-width:800px)]:px-5 [@media(max-width:800px)]:pt-[30px] [@media(max-width:800px)]:pb-[60px]">
         {current ? <>
           <Breadcrumb className="site-reader-breadcrumb mb-[13px]" aria-label="面包屑">

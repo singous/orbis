@@ -12,6 +12,8 @@ import {
 } from "./drafts";
 import { tableId, type TableChanges, type TablePage } from "./model";
 
+const AUTOSAVE_DELAY_MS = 750;
+
 export function useDataTable(
   host: TableHost,
   id: string,
@@ -241,7 +243,7 @@ export function useDataTable(
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       void save().catch(() => {});
-    }, 750);
+    }, AUTOSAVE_DELAY_MS);
   }
 
   async function save(recordHistory = true): Promise<TableResult | undefined> {

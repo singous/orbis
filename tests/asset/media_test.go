@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	docstore "orbis.local/orbis/internal/document/postgres"
 	"orbis.local/orbis/tests/testenv"
 )
 
@@ -81,6 +82,22 @@ func TestMediaReferencesScopeHistoryAndIdempotency(t *testing.T) {
 		map[string]any{"operation_id": uuid.NewString(), "expected_version": 2, "title": "Cleared", "blocks": []any{}},
 		200,
 	)
+	t.Run("batch lookup respects the selected document snapshot", func(t *testing.T) {
+		for _, test := range []struct {
+			version int64
+			visible bool
+		}{{2, true}, {3, false}} {
+			snapshots := env.DB.Raw(`SELECT document_id AS id, version FROM document_revisions
+				WHERE document_id = ? AND version = ?`, doc.ID, test.version)
+			got, err := docstore.ReferencedAssetsInSnapshots(t.Context(), env.DB, snapshots, []string{picture.ID, attachment.ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got[picture.ID] != test.visible || got[attachment.ID] != test.visible {
+				t.Fatalf("unexpected asset references at version %d: %v", test.version, got)
+			}
+		}
+	})
 	restored := testenv.Decode[struct {
 		Revision struct{ Version int64 }
 		Blocks   []any

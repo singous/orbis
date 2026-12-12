@@ -360,3 +360,53 @@ it("ignores clipboard completion from a closed share dialog session", async () =
   expect(screen.queryByText("链接已复制。")).not.toBeInTheDocument();
   client.clear();
 });
+
+it("invites only the current account after a delayed search and refreshes the list after the write", async () => {
+  const client = queryClient();
+  const user = userEvent.setup();
+  authStore.setState({ accessToken: "owner-token", workspace: { id: bookId, name: "工作空间", role: "owner", created_at_ms: 1, updated_at_ms: 1 } });
+  const first = { id: childId, name: "Alice", email: "alice@example.com" };
+  const next = { id: blockId, name: "Bob", email: "bob@example.com" };
+  let finishFirst!: (result: Response) => void;
+  const delayed = new Promise<Response>(resolve => { finishFirst = resolve; });
+  const readMembers = vi.fn(() => response({ can_manage: true, members: [], requests: [], link: null }));
+  const searches: string[] = [];
+  const invite = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+    const url = new URL(input, "http://localhost");
+    if (url.pathname.endsWith("/collaborator-users")) {
+      const account = url.searchParams.get("q")!;
+      searches.push(account);
+      return account === first.email ? delayed : response({ items: [next] });
+    }
+    if (url.pathname.endsWith("/collaborators")) return readMembers();
+    if (init?.method === "PUT" && url.pathname.endsWith(`/collaborators/${next.id}`)) {
+      invite(JSON.parse(String(init.body)));
+      return response(null);
+    }
+    throw new Error(`Unexpected request: ${init?.method} ${url.pathname}`);
+  }));
+
+  render(<QueryClientProvider client={client}><ShareButton notebookId={bookId} noteId={rootId} title="文档" /></QueryClientProvider>);
+  await user.click(screen.getByRole("button", { name: "分享" }));
+  const input = await screen.findByRole("textbox", { name: "用户名或邮箱" });
+  const search = screen.getByRole("button", { name: "查找用户" });
+  await user.type(input, first.email);
+  expect(searches).toEqual([]);
+  await user.click(search);
+  await waitFor(() => expect(searches).toEqual([first.email]));
+  await user.clear(input);
+  await user.type(input, next.email);
+  await act(async () => { finishFirst(response({ items: [first] })); await delayed; });
+  expect(screen.queryByRole("button", { name: "添加协作者 Alice" })).not.toBeInTheDocument();
+  expect(searches).toEqual([first.email]);
+
+  await user.click(search);
+  const add = await screen.findByRole("button", { name: "添加协作者 Bob" });
+  expect(searches).toEqual([first.email, next.email]);
+  expect(readMembers).toHaveBeenCalledTimes(1);
+  await user.click(add);
+  await waitFor(() => expect(readMembers).toHaveBeenCalledTimes(2));
+  expect(invite).toHaveBeenCalledWith({ role: "viewer" });
+  client.clear();
+});

@@ -9,7 +9,7 @@ import { Input } from "@orbis/ui/input";
 import { Combobox } from "@orbis/ui/combobox";
 import { Checkbox } from "@orbis/ui/checkbox";
 import { ConfirmAction } from "../../shared/ui/ConfirmAction";
-import { useAuthRequest } from "../../shared/auth/use-auth-request";
+import { useAuthRequest, type AuthRequestOptions } from "../../shared/auth/use-auth-request";
 import { reportError } from "../../shared/api/request-feedback";
 import {
   addCollaborator,
@@ -24,6 +24,79 @@ const permissions = [
   { value: "viewer", label: "可查看" },
   { value: "editor", label: "可编辑" },
 ];
+
+function CollaboratorSearchForm({ noteId, auth, saving, onInvite }: {
+  noteId: string;
+  auth: AuthRequestOptions;
+  saving: boolean;
+  onInvite: (userId: string, role: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [role, setRole] = useState("viewer");
+  const [searched, setSearched] = useState(false);
+  const lookup = useQuery({
+    queryKey: ["document-collaborator-users", auth.workspaceId, noteId, search],
+    queryFn: ({ signal }) => findCollaboratorUsers(noteId, search, auth, signal),
+    enabled: false,
+    retry: false,
+    gcTime: 0,
+  });
+  const users = searched && lookup.isSuccess && !lookup.isFetching ? lookup.data : undefined;
+  return (
+    <form
+      className="grid min-w-0 grid-cols-2 items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setSearched(true);
+        void lookup.refetch();
+      }}
+    >
+      <label className="col-span-full grid min-w-0 gap-2 text-sm font-medium sm:col-span-1">
+        用户名或邮箱
+        <Input
+          placeholder="输入用户名或邮箱"
+          className="rounded-lg border-input bg-background font-normal"
+          value={search}
+          required
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setSearched(false);
+          }}
+        />
+      </label>
+      <Combobox
+        label="邀请权限"
+        className="w-full min-w-24 justify-between"
+        value={role}
+        items={permissions}
+        onValueChange={(value) => {
+          if (value) setRole(value);
+        }}
+      />
+      <Button type="submit" variant="default" disabled={saving || lookup.isFetching}>
+        查找用户
+      </Button>
+      {users?.length === 0 ? <p role="status" className="col-span-full text-sm text-muted-foreground">没有找到这个用户。</p> : null}
+      {users?.map((user) => (
+        <div key={user.id} className="col-span-full flex min-w-0 items-center justify-between gap-3 text-sm">
+          <span className="min-w-0 wrap-anywhere">
+            {user.name}
+            <span className="block text-xs text-muted-foreground">{user.email}</span>
+          </span>
+          <Button
+            aria-label={`添加协作者 ${user.name}`}
+            type="button"
+            disabled={saving}
+            onClick={() => onInvite(user.id, role)}
+          >
+            添加协作者
+          </Button>
+        </div>
+      ))}
+    </form>
+  );
+}
+
 export function CollaboratorManagement({ noteId }: { noteId: string }) {
   const auth = useAuthRequest();
   const client = useQueryClient();
@@ -34,12 +107,8 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
     retry: false,
     refetchInterval: 10_000,
   });
-  const [search, setSearch] = useState("");
-  const [role, setRole] = useState("viewer");
   const [linkRole, setLinkRole] = useState<"viewer" | "editor">("viewer");
   const [approval, setApproval] = useState(false);
-  const [users, setUsers] = useState<Awaited<ReturnType<typeof findCollaboratorUsers>>>([]);
-  const [searched, setSearched] = useState(false);
   const write = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
     onSuccess: async () => {
@@ -73,60 +142,12 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
     );
   return (
     <div className="grid min-w-0 gap-5" aria-label="协作者管理">
-      <form
-        className="grid min-w-0 grid-cols-2 items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          write.mutate(async () => {
-            setUsers(await findCollaboratorUsers(noteId, search, auth));
-            setSearched(true);
-          });
-        }}
-      >
-        <label className="col-span-full grid min-w-0 gap-2 text-sm font-medium sm:col-span-1">
-          用户名或邮箱
-          <Input
-            placeholder="输入用户名或邮箱"
-            className="rounded-lg border-input bg-background font-normal"
-            value={search}
-            required
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setSearched(false);
-              setUsers([]);
-            }}
-          />
-        </label>
-        <Combobox
-          label="邀请权限"
-          className="w-full min-w-24 justify-between"
-          value={role}
-          items={permissions}
-          onValueChange={(value) => {
-            if (value) setRole(value);
-          }}
-        />
-        <Button type="submit" variant="default" disabled={write.isPending}>
-          查找用户
-        </Button>
-        {searched && !users.length ? <p role="status" className="col-span-full text-sm text-muted-foreground">没有找到这个用户。</p> : null}
-        {users.map((user) => (
-          <div key={user.id} className="col-span-full flex min-w-0 items-center justify-between gap-3 text-sm">
-            <span className="min-w-0 wrap-anywhere">
-              {user.name}
-              <span className="block text-xs text-muted-foreground">{user.email}</span>
-            </span>
-            <Button
-              aria-label={`添加协作者 ${user.name}`}
-              type="button"
-              disabled={write.isPending}
-              onClick={() => write.mutate(() => addCollaborator(noteId, user.id, role, auth))}
-            >
-              添加协作者
-            </Button>
-          </div>
-        ))}
-      </form>
+      <CollaboratorSearchForm
+        noteId={noteId}
+        auth={auth}
+        saving={write.isPending}
+        onInvite={(userId, role) => write.mutate(() => addCollaborator(noteId, userId, role, auth))}
+      />
       <section className="flex min-w-0 flex-wrap items-center gap-3 border-y border-transparent py-5" aria-label="协作邀请链接">
         <h3 className="flex w-full items-center gap-2 font-semibold"><Link2 size={16} aria-hidden="true" />邀请链接</h3>
         <Combobox
