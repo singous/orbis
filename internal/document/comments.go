@@ -16,6 +16,7 @@ const MaxCommentLength = 10000
 
 type Comment struct {
 	ID, WorkspaceID, DocumentID, AuthorID, AuthorName, Body string
+	Anchor                                                  *CommentAnchor
 	ParentID                                                *string
 	IsResolved                                              bool
 	ResolvedAtMS                                            *int64
@@ -24,6 +25,7 @@ type Comment struct {
 }
 type CommentInput struct {
 	Scope     DirectoryScope
+	Anchor    *CommentAnchor
 	ParentID  *string
 	Body      string
 	Timestamp int64
@@ -36,8 +38,14 @@ type CommentChange struct {
 	IsResolved      *bool
 	Timestamp       int64
 }
+type CommentList struct {
+	Scope       DirectoryScope
+	Page        pagination.Page
+	OpenAnchors bool
+}
+
 type CommentRepository interface {
-	Comments(context.Context, DirectoryScope, pagination.Page) ([]Comment, int64, error)
+	Comments(context.Context, CommentList) ([]Comment, int64, error)
 	CreateComment(context.Context, CommentInput) (Comment, error)
 	UpdateComment(context.Context, CommentChange) (Comment, error)
 }
@@ -57,11 +65,11 @@ func commentBody(body string) (string, error) {
 	}
 	return body, nil
 }
-func (s *Comments) List(ctx context.Context, scope DirectoryScope, page pagination.Page) ([]Comment, int64, error) {
-	if err := s.access.Require(ctx, scope.ActorID, scope.WorkspaceID, workspace.Read); err != nil {
+func (s *Comments) List(ctx context.Context, query CommentList) ([]Comment, int64, error) {
+	if err := s.access.Require(ctx, query.Scope.ActorID, query.Scope.WorkspaceID, workspace.Read); err != nil {
 		return nil, 0, err
 	}
-	return s.repo.Comments(ctx, scope, page)
+	return s.repo.Comments(ctx, query)
 }
 func (s *Comments) Create(ctx context.Context, input CommentInput) (Comment, error) {
 	if err := s.access.Require(ctx, input.Scope.ActorID, input.Scope.WorkspaceID, workspace.Read); err != nil {
@@ -75,6 +83,14 @@ func (s *Comments) Create(ctx context.Context, input CommentInput) (Comment, err
 		id, err := uuid.Parse(*input.ParentID)
 		if err != nil || id == uuid.Nil || id.String() != *input.ParentID {
 			return Comment{}, fault.Field("body.parent_id", "父评论 ID 必须是标准 UUID")
+		}
+	}
+	if input.Anchor != nil {
+		if input.ParentID != nil {
+			return Comment{}, fault.Field("body.anchor", "回复沿用原评论的引文")
+		}
+		if err := input.Anchor.validate(); err != nil {
+			return Comment{}, err
 		}
 	}
 	input.Body, input.Timestamp = body, s.clock.Now().UnixMilli()

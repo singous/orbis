@@ -1,24 +1,27 @@
 package httpapi
 
 import (
-	"github.com/gin-gonic/gin"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
+
 	"orbis.local/orbis/internal/document"
 )
 
 type commentDTO struct {
-	ID           string  `json:"id"`
-	WorkspaceID  string  `json:"workspace_id"`
-	DocumentID   string  `json:"document_id"`
-	AuthorID     string  `json:"author_id"`
-	AuthorName   string  `json:"author_name"`
-	ParentID     *string `json:"parent_id"`
-	Body         string  `json:"body"`
-	IsResolved   bool    `json:"is_resolved"`
-	ResolvedAtMS *int64  `json:"resolved_at_ms"`
-	Version      int64   `json:"version"`
-	CreatedAtMS  int64   `json:"created_at_ms"`
-	UpdatedAtMS  int64   `json:"updated_at_ms"`
+	ID           string                  `json:"id"`
+	WorkspaceID  string                  `json:"workspace_id"`
+	DocumentID   string                  `json:"document_id"`
+	AuthorID     string                  `json:"author_id"`
+	AuthorName   string                  `json:"author_name"`
+	Anchor       *document.CommentAnchor `json:"anchor,omitempty"`
+	ParentID     *string                 `json:"parent_id"`
+	Body         string                  `json:"body"`
+	IsResolved   bool                    `json:"is_resolved"`
+	ResolvedAtMS *int64                  `json:"resolved_at_ms"`
+	Version      int64                   `json:"version"`
+	CreatedAtMS  int64                   `json:"created_at_ms"`
+	UpdatedAtMS  int64                   `json:"updated_at_ms"`
 }
 
 func commentResponse(c document.Comment) commentDTO {
@@ -29,6 +32,7 @@ func commentResponse(c document.Comment) commentDTO {
 		AuthorID:     c.AuthorID,
 		AuthorName:   c.AuthorName,
 		ParentID:     c.ParentID,
+		Anchor:       c.Anchor,
 		Body:         c.Body,
 		IsResolved:   c.IsResolved,
 		ResolvedAtMS: c.ResolvedAtMS,
@@ -43,7 +47,12 @@ func (h *handler) comments(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	items, total, err := h.deps.Comments.List(c.Request.Context(), directoryScope(c), page)
+	openAnchors, err := boolQuery(c, "open_anchors")
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	items, total, err := h.deps.Comments.List(c.Request.Context(), document.CommentList{Scope: directoryScope(c), Page: page, OpenAnchors: openAnchors})
 	if err != nil {
 		h.fail(c, err)
 		return
@@ -56,14 +65,17 @@ func (h *handler) comments(c *gin.Context) {
 }
 func (h *handler) createComment(c *gin.Context) {
 	var input struct {
-		Body     string  `json:"body"`
-		ParentID *string `json:"parent_id"`
+		Anchor   *document.CommentAnchor `json:"anchor"`
+		Body     string                  `json:"body"`
+		ParentID *string                 `json:"parent_id"`
 	}
 	if err := decode(c, &input); err != nil {
 		h.fail(c, err)
 		return
 	}
-	item, err := h.deps.Comments.Create(c.Request.Context(), document.CommentInput{Scope: directoryScope(c), Body: input.Body, ParentID: input.ParentID})
+	item, err := h.deps.Comments.Create(c.Request.Context(), document.CommentInput{
+		Scope: directoryScope(c), Body: input.Body, ParentID: input.ParentID, Anchor: input.Anchor,
+	})
 	if err != nil {
 		h.fail(c, err)
 		return

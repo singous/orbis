@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useDocumentDiscussion } from "./use-document-discussion";
 import { editorLoadMoreClassName } from "./editor-control-styles";
 
 import { documentHeaderActionsClassName, editorCanvasClassName } from "./document-chrome";
@@ -59,6 +61,7 @@ function LiveDocumentEditor({ blocks, onChange, ...props }: {
   readOnly: boolean;
   noteId: string;
   onContentReady?: (handle: EditorContentHandle | null) => void;
+  discussion?: ComponentProps<typeof TiptapEditor>["discussion"];
   ensureComplete?: () => Promise<void>;
   ensureBlocks?: (ids: string[]) => Promise<void>;
   hasMoreContent?: boolean;
@@ -136,22 +139,18 @@ export function LegacyDocumentEditorPage() {
   const [editorError, setEditorError] = useState<string | null>(null);
   const editorErrorRef = useRef<string | null>(null);
   const [autosaveState, setSaveState] = useState<AutosaveState>("saved");
-  const [collaborationOpen, setCollaborationOpen] = useState(Boolean(releaseFeatures.documentCollaboration && commentId));
-  const [collaborationMounted, setCollaborationMounted] = useState(Boolean(releaseFeatures.documentCollaboration && commentId));
-  const [collaborationSession, setCollaborationSession] = useState(0);
-  useEffect(() => { setCollaborationOpen(Boolean(releaseFeatures.documentCollaboration && commentId)); if (releaseFeatures.documentCollaboration && commentId) setCollaborationMounted(true); }, [noteId, commentId]);
   const [restoring, setRestoring] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [restorationConflict, setRestorationConflict] = useState(false);
   const restoringRef = useRef(false);
   const archivingRef = useRef<AutosaveCoordinator<EditorDraft> | null>(null);
-  const collaborationTriggerRef = useRef<HTMLButtonElement>(null);
   const saveState = editorError ? "error" : restorationConflict ? "conflict" : autosaveState;
   const coordinatorRef = useRef<AutosaveCoordinator<EditorDraft> | null>(null);
   const coordinatorMode = useRef<{ coordinator: AutosaveCoordinator<EditorDraft>; mode: { partial: boolean; blocks: boolean } } | null>(null);
   const hydratedNoteRef = useRef<string | null>(null);
   const editorBusy = restoring || archiving;
   const contentHandle = useRef<EditorContentHandle | null>(null);
+  const discussion = useDocumentDiscussion(noteId, commentId, contentHandle, editorBusy);
   const contentWindow = useRef<DraftContentWindow | null>(null);
   const writerRef = useRef<DocumentWriter | null>(null);
   const readOwnerRef=useRef<{coordinator:AutosaveCoordinator<EditorDraft>|null;window:DraftContentWindow|null;states:ReadonlyMap<string,BlockLoadState>;copies:Map<string,TableCopyIntent>}|null>(null);
@@ -671,12 +670,6 @@ export function LegacyDocumentEditorPage() {
     }
   }
 
-  function closeCollaboration() {
-    if (restoringRef.current) return;
-    setCollaborationOpen(false);
-    collaborationTriggerRef.current?.focus();
-  }
-
   async function handleArchive() {
     const coordinator = coordinatorRef.current;
     const note = noteQuery.data;
@@ -791,7 +784,13 @@ export function LegacyDocumentEditorPage() {
       />
       {canEdit && noteQuery.data?.private_commits ? <Button size="sm" disabled={!editorDraft || editorBusy || !coordinatorRef.current?.hasUnsavedChanges || saveState === "saving" || saveState === "conflict"} onClick={() => { const current = coordinatorRef.current; if (current) void flushCurrentDraft(current, true).catch(reportError); }}>提交更改</Button> : null}
       {noteQuery.data && (workspaceEditor || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={workspaceEditor} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={draft?.title || noteQuery.data.title} /> : null) : null}
-      {releaseFeatures.documentCollaboration && <Button ref={collaborationTriggerRef} type="button" size="icon" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={collaborationOpen} disabled={!draft || archiving} onClick={() => { setCollaborationMounted(true); setCollaborationSession(value => value + 1); setCollaborationOpen(true); }} variant="secondary"><MessageSquare aria-hidden="true" size={16} /></Button>}
+      {releaseFeatures.documentCollaboration && (
+        <Button ref={discussion.triggerRef} type="button" size="icon" variant="secondary"
+          title="评论与历史" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={discussion.isOpen}
+          disabled={!draft || archiving} onClick={() => discussion.open()}>
+          <MessageSquare aria-hidden="true" size={16} />
+        </Button>
+      )}
       {workspaceEditor ? <DropdownMenu>
         <DropdownMenuTrigger disabled={!draft || editorBusy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} />
         <DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作">
@@ -825,6 +824,7 @@ export function LegacyDocumentEditorPage() {
                 <Suspense fallback={<LoadingState label="正在准备编辑…" variant="editor-body" bones="document-body" delayMs={180} />}>
                   <LiveDocumentEditor
                     noteId={noteId}
+                    discussion={discussion.selection}
                     blocks={editorDraft.blocks}
                     onContentReady={handle => { contentHandle.current = handle; setEditorReady(Boolean(handle)); }}
                     ensureComplete={loadCompleteContent}
@@ -847,7 +847,17 @@ export function LegacyDocumentEditorPage() {
           )}
         </article>
       </EditorLayout>
-      {collaborationMounted ? <Suspense fallback={collaborationOpen ? <LoadingState label="正在加载评论与历史…" compact /> : null}>{releaseFeatures.documentCollaboration && <DocumentCollaborationPanel key={`${noteId}:${collaborationSession}`} open={collaborationOpen} noteId={noteId} currentUserId={currentUserId} canManage={canEdit} onClose={closeCollaboration} onRestore={restoreSavedRevision} onPrepareVersion={async () => { const coordinator = coordinatorRef.current; if (!coordinator || !canEdit || restoringRef.current || archivingRef.current) throw new Error("当前草稿尚未准备好。"); return coordinator.manualCommit && coordinator.saved ? coordinator.saved.version : (await flushCurrentDraft(coordinator)).version; }} />}</Suspense> : null}
+      {discussion.mounted && releaseFeatures.documentCollaboration && (
+        <Suspense fallback={discussion.isOpen ? <LoadingState label="正在加载评论与历史…" compact /> : null}>
+          <DocumentCollaborationPanel key={`${noteId}:${discussion.session}`} {...discussion.panel}
+            noteId={noteId} currentUserId={currentUserId} canManage={canEdit}
+            onRestore={restoreSavedRevision} onPrepareVersion={async () => {
+              const coordinator = coordinatorRef.current;
+              if (!coordinator || !canEdit || restoringRef.current || archivingRef.current) throw new Error("当前草稿尚未准备好。");
+              return coordinator.manualCommit && coordinator.saved ? coordinator.saved.version : (await flushCurrentDraft(coordinator)).version;
+            }} />
+        </Suspense>
+      )}
     </DocumentShell>
   );
 }

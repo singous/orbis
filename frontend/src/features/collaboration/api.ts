@@ -3,13 +3,28 @@ import { z } from "zod";
 import { ApiError,apiRequest,workspacePath } from "../../shared/api/api-client";
 import { authRequestOptions,type AuthRequestOptions } from "../../shared/auth/use-auth-request";
 import { editorBlock,nativeBlockSchema } from "../content/codecs/api-content";
-import { commentPageSchema,commentSchema,revisionPageSchema,revisionSchema,revisionWireSchema } from "./schemas";
+import { type CommentAnchor, commentPageSchema,commentSchema,revisionPageSchema,revisionSchema,revisionWireSchema } from "./schemas";
 const PAGE_SIZE=20;
-export type CreateComment={body:string;parent_id?:string};
+export type CreateComment = { body: string; parent_id?: string; anchor?: CommentAnchor };
 export type UpdateComment={body?:string;is_resolved?:boolean;expected_version:number};
 const notePath=(id:string,auth:AuthRequestOptions)=>workspacePath(auth,`/documents/${encodeURIComponent(id)}`);
 export async function listComments(id:string,page:number,auth:AuthRequestOptions,signal?:AbortSignal){
   return commentPageSchema.parse(await apiRequest(`${notePath(id,auth)}/comments?page=${page}&page_size=${PAGE_SIZE}`,{...authRequestOptions(auth),signal}));
+}
+// The editor only needs open, anchored discussions. Replies and whole-document
+// comments stay paginated in the panel, even on documents with a long history.
+export async function listOpenAnchoredComments(id: string, auth: AuthRequestOptions, signal: AbortSignal) {
+  const items = [];
+  let page = 1;
+  for (;;) {
+    const result = commentPageSchema.parse(await apiRequest(
+      `${notePath(id, auth)}/comments?open_anchors=true&page=${page}&page_size=100`,
+      { ...authRequestOptions(auth), signal },
+    ));
+    items.push(...result.items);
+    if (!result.pagination.has_next) return items;
+    page++;
+  }
 }
 export async function createComment(id:string,payload:CreateComment,auth:AuthRequestOptions){
   return commentSchema.parse(await apiRequest(`${notePath(id,auth)}/comments`,{...authRequestOptions(auth),method:"POST",body:payload}));

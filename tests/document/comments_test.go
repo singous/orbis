@@ -3,23 +3,30 @@
 package document_test
 
 import (
-	"orbis.local/orbis/tests/testenv"
+	"crypto/sha256"
+	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+	"orbis.local/orbis/internal/document"
+	"orbis.local/orbis/tests/testenv"
 )
 
 type comment struct {
-	ID           string  `json:"id"`
-	Body         string  `json:"body"`
-	AuthorName   string  `json:"author_name"`
-	ParentID     *string `json:"parent_id"`
-	IsResolved   bool    `json:"is_resolved"`
-	ResolvedAtMS *int64  `json:"resolved_at_ms"`
-	Version      int64   `json:"version"`
-	CreatedAtMS  int64   `json:"created_at_ms"`
-	UpdatedAtMS  int64   `json:"updated_at_ms"`
+	Anchor       *document.CommentAnchor `json:"anchor"`
+	ID           string                  `json:"id"`
+	Body         string                  `json:"body"`
+	AuthorName   string                  `json:"author_name"`
+	ParentID     *string                 `json:"parent_id"`
+	IsResolved   bool                    `json:"is_resolved"`
+	ResolvedAtMS *int64                  `json:"resolved_at_ms"`
+	Version      int64                   `json:"version"`
+	CreatedAtMS  int64                   `json:"created_at_ms"`
+	UpdatedAtMS  int64                   `json:"updated_at_ms"`
 }
 
 func documentMember(t *testing.T, f fixture, email, role string) testenv.Session {
@@ -339,4 +346,93 @@ func TestConcurrentCommentUpdates(t *testing.T) {
 	if statuses[200] != 1 || statuses[409] != 1 {
 		t.Fatalf("concurrent comment updates: %v", statuses)
 	}
+}
+
+func TestAnchoredCommentsUseCommittedTextAndDocumentPermissions(t *testing.T) {
+	f := newDocument(t)
+	first, second := block("A😀"), block("下一段")
+	first.Content = append(first.Content, document.TextRun{Text: "重点\n说明", Marks: []string{"bold"}})
+	token := f.session.AccessToken
+	f.env.Call(t, "PUT", f.path+"/content", token, writeBody(1, uuid.NewString(), "Doc", []document.Block{first, second}), 200)
+
+	path := f.path + "/comments"
+	anchor := &document.CommentAnchor{Parts: []document.CommentAnchorPart{
+		{BlockID: first.ID, Start: 1, Quote: "😀重点\n说明"},
+		{BlockID: second.ID, Quote: "下一"},
+	}}
+	payload := map[string]any{"body": "请确认", "anchor": anchor}
+	guest := f.env.AddUser(t, "quote-viewer@example.test")
+	f.env.Call(t, "PUT", f.path+"/collaborators/"+guest.User.ID, token, map[string]any{"role": "viewer"}, 200)
+	f.env.Call(t, "POST", path, guest.AccessToken, payload, 403)
+
+	viewer := documentMember(t, f, "workspace-reader@example.test", "viewer")
+	posted := testenv.Decode[comment](t, f.env.Call(t, "POST", path, viewer.AccessToken, payload, 201))
+	if !reflect.DeepEqual(posted.Anchor, anchor) {
+		t.Fatalf("stored anchor = %+v, want %+v", posted.Anchor, anchor)
+	}
+	f.env.Call(t, "POST", path, token, map[string]any{"body": "普通评论"}, 201)
+	f.env.Call(t, "POST", path, token, map[string]any{"body": "回复", "parent_id": posted.ID}, 201)
+	f.env.Call(t, "POST", path, token, map[string]any{"body": "回复", "parent_id": posted.ID, "anchor": anchor}, 422)
+	listOpen := func() []comment {
+		t.Helper()
+		return testenv.Decode[struct{ Items []comment }](t, f.env.Call(t, "GET", path+"?open_anchors=true", guest.AccessToken, nil, 200)).Items
+	}
+	if rows := listOpen(); len(rows) != 1 || !reflect.DeepEqual(rows[0].Anchor, anchor) {
+		t.Fatalf("open anchors = %+v", rows)
+	}
+	f.env.Call(t, "PATCH", path+"/"+posted.ID, token, map[string]any{"expected_version": 1, "is_resolved": true}, 200)
+	if rows := listOpen(); len(rows) != 0 {
+		t.Fatalf("resolved comment remained highlighted: %+v", rows)
+	}
+	for _, part := range []document.CommentAnchorPart{
+		{BlockID: first.ID, Quote: "私人草稿"},
+		{BlockID: first.ID, Start: 2, Quote: "😀"},
+		{BlockID: uuid.NewString(), Quote: "下一段"},
+	} {
+		result := f.env.Call(t, "POST", path, token, map[string]any{"body": "引文不匹配", "anchor": document.CommentAnchor{Parts: []document.CommentAnchorPart{part}}}, 409)
+		if result.Code != "COMMENT_ANCHOR_CHANGED" {
+			t.Fatalf("wrong error for mismatched quote: %s", result.Code)
+		}
+	}
+	reversed := document.CommentAnchor{Parts: []document.CommentAnchorPart{anchor.Parts[1], anchor.Parts[0]}}
+	result := f.env.Call(t, "POST", path, token, map[string]any{"body": "已调序", "anchor": reversed}, 409)
+	if result.Code != "COMMENT_ANCHOR_CHANGED" {
+		t.Fatalf("out-of-order selection was not rejected: %s", result.Code)
+	}
+	f.env.Call(t, "PUT", f.path+"/content", token, writeBody(2, uuid.NewString(), "Doc", []document.Block{second}), 200)
+	all := testenv.Decode[struct{ Items []comment }](t, f.env.Call(t, "GET", path, token, nil, 200))
+	if len(all.Items) != 3 {
+		t.Fatalf("failed requests changed comment history: %+v", all.Items)
+	}
+	for _, item := range all.Items {
+		if item.ID == posted.ID && !reflect.DeepEqual(item.Anchor, anchor) {
+			t.Fatal("editing the document changed an existing quote")
+		}
+	}
+}
+
+func TestRepeatedCommentQuotePinsSourceAndSurvivesAListRead(t *testing.T) {
+	f := newDocument(t)
+	b := block("word word")
+	token := f.session.AccessToken
+	f.env.Call(t, "PUT", f.path+"/content", token, writeBody(1, uuid.NewString(), "Doc", []document.Block{b}), 200)
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte("word word")))
+	part := document.CommentAnchorPart{BlockID: b.ID, Start: 5, Quote: "word", SourceHash: digest}
+	anchor := document.CommentAnchor{Parts: []document.CommentAnchorPart{part}}
+	path := f.path + "/comments"
+	post := map[string]any{"body": "second occurrence", "anchor": anchor}
+	created := testenv.Decode[comment](t, f.env.Call(t, "POST", path, token, post, 201))
+	if created.Anchor == nil || created.Anchor.Parts[0].SourceHash != digest {
+		t.Fatalf("original repeated quote was not pinned: %+v", created.Anchor)
+	}
+	page := testenv.Decode[struct{ Items []comment }](t, f.env.Call(t, "GET", path+"?open_anchors=true", token, nil, 200))
+	if len(page.Items) != 1 || !reflect.DeepEqual(created.Anchor, page.Items[0].Anchor) {
+		t.Fatal("listed quote did not preserve its source fingerprint")
+	}
+	// A new occurrence took the old position while the composer was open.
+	anchor.Parts[0].Start = 0
+	anchor.Parts[0].SourceHash = fmt.Sprintf("%x", sha256.Sum256([]byte("word deadline")))
+	b.Content[0].Text = "word revised, word deadline"
+	f.env.Call(t, "PUT", f.path+"/content", token, writeBody(2, uuid.NewString(), "Doc", []document.Block{b}), 200)
+	f.env.Call(t, "POST", path, token, post, 409)
 }

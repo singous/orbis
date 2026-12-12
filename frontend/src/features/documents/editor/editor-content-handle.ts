@@ -1,3 +1,4 @@
+import type { CommentAnchor } from "../../collaboration/schemas";
 import type { NoteBlocksV2, OrbisBlock } from "../../content/blocks";
 
 export type EditorContentHandle = {
@@ -5,6 +6,7 @@ export type EditorContentHandle = {
   appendChildren: (parentId: string, blocks: OrbisBlock[]) => NoteBlocksV2;
   hydratePayload: (block: OrbisBlock) => NoteBlocksV2;
   snapshot: () => NoteBlocksV2;
+  revealComment?: (anchor: CommentAnchor) => Promise<HTMLElement | null>;
   selectAll: () => void;
   selectEnd: () => void;
 };
