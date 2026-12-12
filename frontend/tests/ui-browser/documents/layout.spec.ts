@@ -286,6 +286,13 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
       const intro = element.querySelector(".notebook-home-intro")!;
       return { padding: css.padding, radius: css.borderRadius, titleSize: getComputedStyle(title).fontSize, headerMargin: getComputedStyle(header).marginBottom, introMargin: getComputedStyle(intro).marginBottom, rowHeight: element.querySelector(".document-main-row")!.getBoundingClientRect().height };
     });
+    const backdrop = page.locator(".notebook-home");
+    await expect(backdrop).toHaveCSS("padding", width === 390 ? "12px" : "28px");
+    expect(notebook.padding).toBe(width === 390 ? "20px" : "32px");
+    if (theme === "light") {
+      await expect(backdrop).toHaveCSS("background-color", "rgb(244, 245, 242)");
+      await expect(cover).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    }
     expect(parseFloat(notebook.radius)).toBeGreaterThan(0);
     expect(notebook.titleSize).toBe(width === 390 ? "24px" : "28px");
     expect(notebook.headerMargin).toBe("28px");

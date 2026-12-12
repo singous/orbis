@@ -12,12 +12,12 @@ export function NotebookHomeLayout({ groupName, identity, actions, notice, child
   children: ReactNode;
 }) {
   return (
-    <div className="notebook-home mx-auto min-h-full w-full max-w-[1440px] bg-(--ob-document-surface) px-[clamp(24px,4vw,64px)] py-7 max-[600px]:p-4">
+    <div className="notebook-home min-h-full w-full bg-(--ob-document-surface) p-7 max-[600px]:p-3">
       <nav className="mb-6 flex items-center gap-2 text-xs text-muted-foreground" aria-label="笔记本位置">
         <Link to="/documents" className="inline-flex items-center gap-2 rounded-sm hover:text-foreground"><ArrowLeft aria-hidden="true" size={14} />我的文档</Link>
         {groupName ? <><ChevronRight aria-hidden="true" size={12} /><span>{groupName}</span></> : null}
       </nav>
-      <article className="min-h-[calc(100dvh-97px)] rounded-xl" aria-label="笔记本首页">
+      <article className="min-h-[calc(100dvh-97px)] rounded-xl bg-card p-8 max-[600px]:p-5" aria-label="笔记本首页">
         <header className="notebook-page-header mb-7 flex flex-wrap items-start justify-between gap-4">
           {identity}
           {actions}

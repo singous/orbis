@@ -19,7 +19,7 @@
   --ob-book-spine: #182b481a;
 }
 :root, [data-theme="light"] {
-  --ob-document-surface: var(--background);
+  --ob-document-surface: #f4f5f2;
   --ob-document-block-ink: #2b303b;
   --ob-document-heading-ink: var(--foreground);
   --ob-document-quote-ink: #666666;
