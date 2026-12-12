@@ -104,7 +104,7 @@
 }
 
 @theme inline {
-  /* 随手记按工作区可用宽度切换双栏，沿用默认侧栏下 1101 - 252 px 的分界。 */
+  /* 随手记按文档内容区的可用宽度切换双栏，侧栏宽度可调。 */
   --container-ob-notes: 849px;
   --color-ob-auth-showcase: var(--ob-auth-showcase-background);
   --color-ob-auth-showcase-foreground: var(--ob-auth-showcase-foreground);

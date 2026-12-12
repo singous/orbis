@@ -68,7 +68,8 @@ test("home captures an idea, resumes writing and adapts to small screens", async
   await search.getByRole("searchbox", { name: "搜索文档" }).fill("首页");
   await search.getByRole("button", { name: "搜索", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "全局搜索", exact: true })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "搜索任何内容" })).toHaveValue("@doc 首页");
+  await expect(page.getByRole("combobox", { name: "搜索任何内容" })).toHaveValue("首页");
+  await expect(page.getByRole("button", { name: "清除类型筛选：文档与评论" })).toBeVisible();
   await page.getByRole("button", { name: "关闭搜索" }).click();
   await page.getByRole("button", { name: "写篇文档", exact: true }).click();
   await expect(page).toHaveURL(/\/documents\/[0-9a-f-]+$/);

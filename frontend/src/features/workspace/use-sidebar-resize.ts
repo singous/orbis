@@ -5,7 +5,7 @@ export const SIDEBAR_MIN_WIDTH = 160;
 const SIDEBAR_MAX_WIDTH = 480;
 const MAIN_MIN_WIDTH = 360;
 const DEFAULT_SIDEBAR_WIDTH = 180;
-const DEFAULT_RAIL_WIDTH = 72;
+const DEFAULT_RAIL_WIDTH = 60;
 
 function clampWidth(width: number, maximum: number) {
   return Math.round(Math.min(maximum, Math.max(SIDEBAR_MIN_WIDTH, width)));

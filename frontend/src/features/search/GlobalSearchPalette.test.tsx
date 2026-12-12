@@ -77,7 +77,7 @@ describe("global search palette", () => {
     const view = renderPalette();
     view.container.scrollTop = 72;
     await openPalette(view);
-    await userEvent.click(screen.getByRole("button", { name: "关闭搜索" }));
+    await userEvent.click(screen.getByRole("button", { name: /关闭搜索/ }));
     const closing = document.querySelector('[data-slot="dialog-content"][data-closed]');
     expect(closing).toBeInTheDocument();
     expect(closing).toHaveAttribute("data-closed");
@@ -98,7 +98,7 @@ describe("global search palette", () => {
     });
     const view = renderPalette();
     await openPalette(view);
-    await userEvent.click(screen.getByRole("button", { name: "关闭搜索" }));
+    await userEvent.click(screen.getByRole("button", { name: /关闭搜索/ }));
     expect(document.querySelector('[data-slot="dialog-content"][data-closed]')).toBeInTheDocument();
     fireEvent.click(view.trigger);
     const reopened = screen.getByRole("combobox", { name: "搜索任何内容" });
@@ -117,7 +117,7 @@ describe("global search palette", () => {
     expect(view.draft).toHaveValue("需要保留的未保存草稿");
     expect(prepare).not.toHaveBeenCalled();
     if (method === "escape") await userEvent.keyboard("{Escape}");
-    else await userEvent.click(screen.getByRole("button", { name: "关闭搜索" }));
+    else await userEvent.click(screen.getByRole("button", { name: /关闭搜索/ }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "全局搜索" })).not.toBeInTheDocument());
     await waitFor(() => expect(view.trigger).toHaveFocus());
     expect(view.route).toHaveTextContent(editingRoute);
@@ -130,7 +130,8 @@ describe("global search palette", () => {
     const input = await openPalette(view);
     const categoryList = screen.getByRole("listbox", { name: "搜索内容类型" });
     const categories = within(categoryList).getAllByRole("option");
-    expect(categories.map(option => option.querySelector("strong")?.textContent)).toEqual(["@doc", "@notebook", "@group", "@file"]);
+    expect(categories.map(option => option.querySelector("strong")?.textContent)).toEqual(["文档与评论", "笔记本", "文档分组", "文件与附件"]);
+    expect(categories.map(option => option.lastElementChild?.textContent)).toEqual(["@doc", "@notebook", "@group", "@file"]);
     expect(categories[0]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{ArrowDown}");
     expect(categories[1]).toHaveAttribute("aria-selected", "true");
@@ -138,17 +139,37 @@ describe("global search palette", () => {
     expect(categories.at(-1)!).toHaveAttribute("aria-selected", "true");
     expect(input).toHaveAttribute("aria-activedescendant", categories.at(-1)!.id);
     await userEvent.keyboard("{Home}{Enter}");
-    expect(input).toHaveValue("@doc ");
+    expect(input).toHaveValue("");
     expect(mockedSearch.calls.at(-1)?.filters).toMatchObject({ q: "", type: "document" });
-    expect(screen.getByText("输入关键词，搜索文档与评论。")).toBeVisible();
+    expect(screen.getByRole("button", { name: "清除类型筛选：文档与评论" })).toBeVisible();
+    expect(input).toHaveAttribute("placeholder", "搜索文档标题、已保存正文和评论");
     fireEvent.change(input, { target: { value: "@file 报告" } });
     expect(mockedSearch.calls.at(-1)?.filters).toMatchObject({ q: "报告", type: "file" });
+    expect(input).toHaveValue("报告");
+    expect(screen.getByRole("button", { name: "清除类型筛选：文件与附件" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: /^清除类型筛选/ }));
     expect(input).toHaveValue("报告");
     expect(mockedSearch.calls.at(-1)?.filters).toMatchObject({ q: "报告", type: "all" });
     fireEvent.change(input, { target: { value: "@plugin 配置" } });
     expect(mockedSearch.calls.at(-1)?.filters).toMatchObject({ q: "@plugin 配置", type: "all" });
     expect(view.route).toHaveTextContent(editingRoute);
+  });
+
+  it("keeps the document scope when clearing text and removes it with Backspace on an empty input", async () => {
+    const view = renderPalette({ initialFilters: { type: "document", q: "周报" } });
+    const input = await openPalette(view);
+    expect(input).toHaveValue("周报");
+    await userEvent.click(screen.getByRole("button", { name: "清空搜索" }));
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("");
+    expect(mockedSearch.calls.at(-1)?.filters).toMatchObject({ q: "", type: "document" });
+    await userEvent.keyboard("{Backspace}");
+    expect(screen.queryByRole("button", { name: /清除类型筛选/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("listbox", { name: "搜索内容类型" })).toBeVisible();
+    expect(input).toHaveFocus();
+    await userEvent.type(input, "@docs 周报");
+    expect(input).toHaveValue("@docs 周报");
+    expect(mockedSearch.calls.at(-1)?.filters).toMatchObject({ q: "@docs 周报", type: "all" });
   });
 
   it("does not activate Enter while IME composition is active, including native composition events", async () => {
@@ -227,7 +248,7 @@ describe("global search palette", () => {
     await openPalette(view);
     await userEvent.keyboard("{Enter}");
     expect(prepare).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole("button", { name: "关闭搜索" }));
+    await userEvent.click(screen.getByRole("button", { name: /关闭搜索/ }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "全局搜索" })).not.toBeInTheDocument());
     await openPalette(view);
     await act(async () => { if (completion === "resolve") finish(); else fail(new Error("过期保存错误")); });

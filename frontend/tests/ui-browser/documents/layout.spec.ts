@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { desktopRailWidth, documentNavWidth } from "../../e2e/helpers/workspace-rendering";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator } from "@playwright/test";
 import { expectNoContinuingMotion, expectVisibleKeyboardFocus } from "../fixtures/media";
@@ -462,7 +463,7 @@ for (const viewport of [{ width: 898, height: 888 }, { width: 1410, height: 978 
     const position = (await icon.boundingBox())!;
     expect(position.y + position.height / 2).toBe(logo.y + logo.height / 2);
 
-    for (const [name, width] of [["收起侧栏", "72px"], ["展开侧栏", "252px"]] as const) {
+    for (const [name, width] of [["收起侧栏", `${desktopRailWidth}px`], ["展开侧栏", `${documentNavWidth}px`]] as const) {
       const toggle = page.getByRole("button", { name, exact: true });
       await toggle.hover();
       await page.mouse.down();

@@ -1,5 +1,5 @@
 import {sessionFromPage,workspacePath} from "../helpers/api-fixtures";
-import { sampleSidebarToggle as sampleToggle } from "../helpers/workspace-rendering";
+import { documentNavWidth, notebookNavWidth, sampleSidebarToggle as sampleToggle } from "../helpers/workspace-rendering";
 import { expect, test } from "@playwright/test";
 
 test.use({ screenshot: "off", trace: "off" });
@@ -21,8 +21,8 @@ test("ordinary menus and notebook trees share local collapse motion, focus and r
   const notebookId = (await created.json()).data.id as string;
 
   for (const entry of [
-    { path: "/documents", collapse: "收起侧栏", expand: "展开侧栏", key: "orbis.sidebarCollapsed", width: 252 },
-    { path: `/collections/${notebookId}`, collapse: "收起笔记本目录", expand: "展开笔记本目录", key: "orbis.notebookDirectoryCollapsed", width: 312 },
+    { path: "/documents", collapse: "收起侧栏", expand: "展开侧栏", key: "orbis.sidebarCollapsed", width: documentNavWidth },
+    { path: `/collections/${notebookId}`, collapse: "收起笔记本目录", expand: "展开笔记本目录", key: "orbis.notebookDirectoryCollapsed", width: notebookNavWidth },
   ]) {
     await page.goto(entry.path);
     await expect(page.getByRole("button", { name: entry.collapse, exact: true })).toBeVisible();
@@ -154,6 +154,7 @@ test("tab changes, history and reload start expanded while saved widths remain i
     localStorage.setItem("orbis.sidebarCollapsed", "1");
     localStorage.setItem("orbis.notebookDirectoryCollapsed", "1");
     localStorage.setItem("orbis.sidebarWidth", "300");
+    localStorage.setItem("orbis.settingsSidebarWidth", "260");
     localStorage.setItem("orbis.notebookDirectoryWidth", "320");
   });
   const rail = page.getByRole("complementary", { name: "应用导航", exact: true });
@@ -170,12 +171,13 @@ test("tab changes, history and reload start expanded while saved widths remain i
   await rail.getByRole("button", { name: "打开用户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: "账号", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/account$/);
-  await expectOpen("收起侧栏", 300);
+  await expectOpen("收起侧栏", 260);
   await page.getByRole("button", { name: "收起侧栏", exact: true }).click();
   await page.goto("/documents");
   await expectOpen("收起侧栏", 300);
   await page.goBack();
-  await expectOpen("收起侧栏", 300);
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  await expectOpen("收起侧栏", 260);
   await page.goto(notebookPath);
   await expectOpen("收起笔记本目录", 320);
   await page.getByRole("button", { name: "收起笔记本目录", exact: true }).click();
@@ -186,5 +188,9 @@ test("tab changes, history and reload start expanded while saved widths remain i
   await page.getByRole("button", { name: "收起笔记本目录", exact: true }).click();
   await page.reload();
   await expectOpen("收起笔记本目录", 320);
-  expect(await page.evaluate(() => [localStorage.getItem("orbis.sidebarWidth"), localStorage.getItem("orbis.notebookDirectoryWidth")])).toEqual(["300", "320"]);
+  expect(await page.evaluate(() => [
+    localStorage.getItem("orbis.sidebarWidth"),
+    localStorage.getItem("orbis.settingsSidebarWidth"),
+    localStorage.getItem("orbis.notebookDirectoryWidth"),
+  ])).toEqual(["300", "260", "320"]);
 });

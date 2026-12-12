@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { desktopRailWidth, documentNavWidth } from "../../e2e/helpers/workspace-rendering";
 import { expectVisibleKeyboardFocus } from "../fixtures/media";
 import { SIDEBAR_MOTION_DURATION_MS } from "../../../src/features/workspace/workspace-sidebar-config";
 import { installSession, pagination, user, workspace } from "../fixtures/session";
@@ -25,12 +26,12 @@ for (const surface of ["web", "desktop"] as const) for (const theme of ["light",
     const rail = page.getByRole("complementary", { name: "应用导航", exact: true });
     const main = page.getByRole("region", { name: "主工作区", exact: true });
     if (width === 1280) {
-      await expect(navigation).toHaveCSS("width", "252px");
-      await expect(rail).toHaveCSS("width", "72px");
+      await expect(navigation).toHaveCSS("width", `${documentNavWidth}px`);
+      await expect(rail).toHaveCSS("width", `${desktopRailWidth}px`);
       const navBounds = (await navigation.boundingBox())!;
       expect(navBounds.x).toBe(0);
       expect(navBounds.y).toBe(0);
-      expect((await main.boundingBox())!.x).toBe(252);
+      expect((await main.boundingBox())!.x).toBe(documentNavWidth);
       await expect(navigation).toHaveCSS("border-radius", "0px");
       await expect(navigation).toHaveCSS("box-shadow", "none");
       await expect(navigation).toHaveCSS("border-width", "0px");
@@ -41,23 +42,23 @@ for (const surface of ["web", "desktop"] as const) for (const theme of ["light",
       await page.keyboard.press("ArrowRight");
       await expect(resize).toHaveAttribute("aria-valuenow", "196");
       await expect(resize.locator(".workspace-resize-line")).toHaveCSS("opacity", "1");
-      await expect(navigation).toHaveCSS("width", "268px");
+      await expect(navigation).toHaveCSS("width", `${documentNavWidth + 16}px`);
       await resize.dblclick();
-      await expect(navigation).toHaveCSS("width", "252px");
+      await expect(navigation).toHaveCSS("width", `${documentNavWidth}px`);
       const collapse = page.getByRole("button", { name: "收起侧栏", exact: true });
       const toggleBounds = (await collapse.boundingBox())!;
       expect(toggleBounds).toMatchObject({ width: 20, height: 20 });
       await expect(collapse.locator("svg")).toHaveCSS("width", "16px");
       await collapse.click();
-      await expect(navigation).toHaveCSS("width", "72px");
+      await expect(navigation).toHaveCSS("width", `${desktopRailWidth}px`);
       await expect(page.locator(".workspace-sidebar")).toHaveCSS("width", "0px");
       await expect(page.locator(".workspace-sidebar")).toHaveAttribute("aria-hidden", "true");
-      expect((await main.boundingBox())!.x).toBe(72);
+      expect((await main.boundingBox())!.x).toBe(desktopRailWidth);
       const expand = page.getByRole("button", { name: "展开侧栏", exact: true });
       expect(await expand.boundingBox()).toEqual(toggleBounds);
       await expect(expand).toBeFocused();
       await expand.click();
-      await expect(navigation).toHaveCSS("width", "252px");
+      await expect(navigation).toHaveCSS("width", `${documentNavWidth}px`);
     } else {
       await expect(navigation).toHaveAttribute("inert", "");
       const opener = page.getByRole("button", { name: "打开主导航", exact: true });
@@ -119,7 +120,7 @@ test("menu widths are independent and unavailable menus leave only the rail", as
   await expect(resize).toHaveAttribute("aria-valuenow", "196");
   await page.goto("/sites");
   await expect(page.locator("#workspace-main-content h1")).toBeVisible();
-  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "72px");
+  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", `${desktopRailWidth}px`);
   await expect(page.locator(".workspace-sidebar, .workspace-menu-toggle")).toHaveCount(0);
   await expect(resize).toHaveCount(0);
 });

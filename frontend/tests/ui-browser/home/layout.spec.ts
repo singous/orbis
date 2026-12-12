@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { desktopRailWidth } from "../../e2e/helpers/workspace-rendering";
 import { expect, test } from "@playwright/test";
 import { expectVisibleKeyboardFocus } from "../fixtures/media";
 
@@ -138,7 +139,7 @@ test("home startup uses the shared responsive panel geometry", async ({ page }) 
   try {
     const home = page.locator(".workspace-loading-home");
     await expect(home).toBeVisible();
-    await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "72px");
+    await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", `${desktopRailWidth}px`);
     await expect(home.locator(".home-grid > .home-card")).toHaveCount(4);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });

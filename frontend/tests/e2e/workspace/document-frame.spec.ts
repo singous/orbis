@@ -1,5 +1,5 @@
 import { ownerCredentials, ownerSession, responseData, sessionHeaders, workspacePath } from "../helpers/api-fixtures";
-import { expectUnpaintedBoxShadow } from "../helpers/workspace-rendering";
+import { desktopRailWidth, documentNavWidth, expectUnpaintedBoxShadow } from "../helpers/workspace-rendering";
 import { expect, test } from '@playwright/test';
 
 test.use({ screenshot: 'off', trace: 'off' });
@@ -45,8 +45,8 @@ test('document overview shares the shell and exposes its function menu alongside
     const home = await frame('/home');
     const documents = await frame('/documents');
     expect({ radius: documents.radius, border: documents.border }).toEqual({ radius: '0px', border: '0px' });
-    expect(documents).toMatchObject({ gap: 0, padding: '0px', railX: 0, railWidth: 252 });
-    expect(home.railWidth).toBe(72);
+    expect(documents).toMatchObject({ gap: 0, padding: '0px', railX: 0, railWidth: documentNavWidth });
+    expect(home.railWidth).toBe(desktopRailWidth);
     await expect(page.getByRole('navigation', { name: '文档导航', exact: true })).toBeVisible();
     const navigation = page.getByRole('navigation', { name: '文档导航', exact: true });
     await expect(navigation.getByRole('link', { name: '开始', exact: true })).toHaveAttribute('href', '/documents');

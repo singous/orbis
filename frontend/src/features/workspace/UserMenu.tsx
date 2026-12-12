@@ -31,8 +31,8 @@ export function UserMenu({ user, workspace, onLogout }: UserMenuProps) {
   return (
     <div className="workspace-user-menu workspace-user-menu--rail relative">
       <DropdownMenu>
-        <DropdownMenuTrigger ref={triggerRef} render={<Button variant="ghost" size="icon-lg" />} className="workspace-user-trigger workspace-user-trigger--rail size-9 p-0" aria-label="打开用户菜单">
-          <UserAvatar user={user} size="default" className="workspace-user-avatar size-9" />
+        <DropdownMenuTrigger ref={triggerRef} render={<Button variant="ghost" size="icon-lg" />} className="workspace-user-trigger workspace-user-trigger--rail rounded-full p-0" aria-label="打开用户菜单">
+          <UserAvatar user={user} size="default" className="workspace-user-avatar size-7" />
         </DropdownMenuTrigger>
         <DropdownMenuContent size="sm" aria-label="用户操作" finalFocus={!appearanceOpen} className="workspace-user-popover workspace-user-popover--rail w-64" side="right" align="end" sideOffset={8}>
           <div className="workspace-user-profile mb-1 flex items-center gap-2.5 rounded-lg bg-sidebar px-3 py-2">

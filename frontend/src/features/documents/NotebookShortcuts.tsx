@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { useStore } from "zustand";
 
 import { authStore } from "../../shared/auth/auth-store";
-import { workspaceRailActionClassName } from "../workspace/workspace-navigation-styles";
+import { workspaceRailActionClassName, workspaceRailIconClassName } from "../workspace/workspace-navigation-styles";
 import { NotebookIcon } from "./NotebookIcon";
 import { usePinnedNotebooks } from "./pinned-notebooks";
 import { useNotebooks } from "./queries";
@@ -25,7 +25,7 @@ export function NotebookShortcuts({ notebookId }: { notebookId: string }) {
         <TooltipTrigger render={
           <PopoverTrigger openOnHover delay={650} closeDelay={180} render={
             <Button variant="ghost" className={workspaceRailActionClassName} aria-label="常用笔记本">
-              <LibraryBig aria-hidden="true" className="size-[22px]" />
+              <LibraryBig aria-hidden="true" className={workspaceRailIconClassName} />
             </Button>
           } />
         } />
