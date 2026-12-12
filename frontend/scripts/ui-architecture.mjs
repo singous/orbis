@@ -327,7 +327,7 @@ export function applyGlobalStylesPolicy(findings, sources) {
           for (const declaration of rule.declarations) {
             const property = declaration.slice(0, declaration.indexOf(":")).trim();
             const name = property.replace(/^--color-/, "");
-            const allowed = kind === "motion" && header === "@theme" ? /^--animate-ob-[\w-]+$/.test(property) : kind === "tokens" && header === "@theme inline" && (/^--(?:color|shadow)-ob-[\w-]+$/.test(property) || (property.startsWith("--color-") && applicationRoleTokens.has(name)));
+            const allowed = kind === "motion" && header === "@theme" ? /^--animate-ob-[\w-]+$/.test(property) : kind === "tokens" && header === "@theme inline" && (/^--(?:color|shadow|container)-ob-[\w-]+$/.test(property) || (property.startsWith("--color-") && applicationRoleTokens.has(name)));
             if (!allowed) add(file, "global-style-declaration", declaration);
           }
           visit(rule, keyframes ? header : nextContext);

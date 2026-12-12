@@ -24,9 +24,9 @@ export function editorBlocks(blocks: NativeBlock[]): NoteBlocksV2 {
   return blocks.length ? { schema_version: 2, editor: "blocknote", blocks: blocks.map(editorBlock) } : createEmptyV2();
 }
 
-export function QuickNoteEditor({ initialValue, onChange, onSubmit, onError, onBusy, disabled = false, homeActions, expanded = false }: {
+export function QuickNoteEditor({ initialValue, onChange, onSubmit, onError, onBusy, disabled = false, homeActions }: {
   initialValue: NativeBlock[]; onChange: (blocks: NativeBlock[]) => void; onSubmit: () => void;
-  onError: (error: unknown) => void; onBusy: (busy: boolean) => void; disabled?: boolean; homeActions?: ReactNode; expanded?: boolean;
+  onError: (error: unknown) => void; onBusy: (busy: boolean) => void; disabled?: boolean; homeActions?: ReactNode;
 }) {
   const files = useManagedFiles("/quick-note-assets");
   const callbacks = useRef({ onChange, onSubmit, onError, onBusy });
@@ -87,7 +87,6 @@ export function QuickNoteEditor({ initialValue, onChange, onSubmit, onError, onB
     <div className={cn(
       "quick-note-editor quick-note-content orbis-tiptap group min-w-0",
       homeActions ? "flex min-h-0 flex-1 flex-col [--ob-quick-note-editor-min-height:calc(4*var(--ob-control-height-lg))] @min-[44rem]/home:[--ob-quick-note-editor-min-height:calc(3*var(--ob-control-height-lg))] [--ob-quick-note-editor-max-height:20rem] [--ob-quick-note-editor-padding:12px_12px_32px]" : "[--ob-quick-note-editor-padding:16px_24px] [@media(max-width:650px)]:[--ob-quick-note-editor-padding:16px]",
-      !homeActions && (expanded ? "[--ob-quick-note-editor-min-height:calc(100dvh-380px)] [--ob-quick-note-editor-max-height:none]" : "[--ob-quick-note-editor-min-height:320px] [--ob-quick-note-editor-max-height:calc(100dvh-380px)] [@media(max-width:1100px)]:[--ob-quick-note-editor-min-height:220px] [@media(max-width:1100px)]:[--ob-quick-note-editor-max-height:420px]"),
     )} data-home-editor={Boolean(homeActions) || undefined}>
       <Toolbar className={cn("quick-note-tools flex flex-wrap items-center gap-1 border-b border-transparent", homeActions ? "order-1 px-0 py-2 [&_svg]:size-4" : "p-3")} aria-label="随手记格式">
         {tool("插入图片", <Image size={17} />, () => imageInput.current?.click())}

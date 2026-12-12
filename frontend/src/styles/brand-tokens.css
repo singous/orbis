@@ -102,7 +102,10 @@
   --ob-auth-showcase-footer: color-mix(in oklab, var(--ob-auth-showcase-foreground) 95%, var(--ob-auth-showcase-background));
   --ob-auth-showcase-border: color-mix(in oklab, var(--ob-auth-showcase-foreground) 38%, transparent);
 }
+
 @theme inline {
+  /* 随手记按工作区可用宽度切换双栏，沿用默认侧栏下 1101 - 252 px 的分界。 */
+  --container-ob-notes: 849px;
   --color-ob-auth-showcase: var(--ob-auth-showcase-background);
   --color-ob-auth-showcase-foreground: var(--ob-auth-showcase-foreground);
   --color-ob-auth-showcase-muted: var(--ob-auth-showcase-muted);

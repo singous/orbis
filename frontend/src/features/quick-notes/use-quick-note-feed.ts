@@ -1,6 +1,6 @@
-import { infiniteQueryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import type { AuthRequestOptions } from "../../shared/auth/use-auth-request";
-import { listQuickNotes, type NoteFilter, type QuickNote, type QuickNoteTag } from "./api";
+import { listQuickNotes, type NoteFilter, type QuickNoteTag } from "./api";
 
 function noteListOptions(auth: AuthRequestOptions, sessionKey: string, filter: NoteFilter) {
   return infiniteQueryOptions({
@@ -12,67 +12,33 @@ function noteListOptions(auth: AuthRequestOptions, sessionKey: string, filter: N
   });
 }
 
-type NotePage = Awaited<ReturnType<typeof listQuickNotes>>;
-
-function addTags(counts: Map<string, number>, notes: QuickNote[]) {
-  for (const note of notes) {
-    for (const id of note.tag_ids) counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-}
-
-// 标签接口只统计正常记录。回收站通常只有一页，直接复用列表即可。
-// 跨页时取请求数较少的一种方式，大回收站按标签读分页总数，避免拉取全部正文。
-async function countTrashTags(
-  auth: AuthRequestOptions, filter: NoteFilter, first: NotePage, tagIds: string[], signal: AbortSignal,
-) {
-  const counts = new Map<string, number>();
-  const pages = Math.ceil(first.pagination.total / first.pagination.page_size);
-  if (pages - 1 >= tagIds.length) {
-    for (const tag of tagIds) {
-      const { pagination } = await listQuickNotes(auth, { ...filter, tag }, 1, signal, 1);
-      counts.set(tag, pagination.total);
-    }
-  } else {
-    addTags(counts, first.items);
-    for (let page = 2; page <= pages; page++) {
-      const result = await listQuickNotes(auth, filter, page, signal);
-      if (!result.items.length || result.pagination.page !== page) break;
-      addTags(counts, result.items);
-    }
-  }
-  return counts;
-}
-
 export function useQuickNoteFeed(auth: AuthRequestOptions, sessionKey: string, filter: NoteFilter, tags: QuickNoteTag[]) {
   const notes = useInfiniteQuery(noteListOptions(auth, sessionKey, filter));
-  const trashFilter: NoteFilter = { q: "", tag: "", sort: filter.sort, deleted: true };
-  const enabled = filter.deleted && tags.length > 0;
-  const trash = useInfiniteQuery({
-    ...noteListOptions(auth, sessionKey, trashFilter),
-    enabled,
-    select: data => data.pages[0],
-  });
-  const first = trash.data;
-  const multiplePages = !!first && first.pagination.total > first.pagination.page_size;
-  const tagIds = tags.map(tag => tag.id);
-  const totals = useQuery({
-    queryKey: ["quick-notes", sessionKey, "trash-tag-counts", filter.sort, tagIds, first?.pagination.total],
-    enabled: enabled && multiplePages && !trash.isFetching,
-    queryFn: ({ signal }) => countTrashTags(auth, trashFilter, first!, tagIds, signal),
-  });
 
-  if (!filter.deleted) return { notes, filterTags: tags };
-  const counts = new Map<string, number>();
-  if (first && !multiplePages) addTags(counts, first.items);
-  const available = multiplePages ? totals.data : counts;
-  const filterTags = tags.flatMap(tag => {
-    const count = available?.get(tag.id) ?? 0;
-    return count ? [{ ...tag, count }] : [];
+  // 旧版服务没有 deleted_count，复用已加载的未筛选页面，不逐页或逐标签发请求。
+  const legacy = filter.deleted && tags.some(tag => tag.deleted_count === undefined);
+  const unfiltered = useInfiniteQuery({
+    ...noteListOptions(auth, sessionKey, { ...filter, q: "", tag: "" }),
+    enabled: legacy,
   });
+  const loaded = new Map<string, number>();
+  if (legacy) {
+    for (const page of unfiltered.data?.pages ?? []) {
+      for (const note of page.items) {
+        for (const id of note.tag_ids) loaded.set(id, (loaded.get(id) ?? 0) + 1);
+      }
+    }
+  }
+
+  const filterTags = filter.deleted ? tags.flatMap(tag => {
+    const count = tag.deleted_count ?? loaded.get(tag.id) ?? 0;
+    return count > 0 ? [{ ...tag, count }] : [];
+  }) : tags;
+
   return {
-    notes, filterTags,
-    trashTotal: first?.pagination.total,
-    countsPending: enabled && (trash.isFetching || (multiplePages && totals.isPending)),
-    countsError: enabled && (trash.isError || (multiplePages && totals.isError)),
+    notes,
+    filterTags,
+    countsPending: legacy && unfiltered.isFetching,
+    countsError: legacy && unfiltered.isError,
   };
 }
