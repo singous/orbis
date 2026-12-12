@@ -27,7 +27,12 @@ const proxy = {
   "^/robots\\.txt$": { target: apiTarget, changeOrigin: true },
 } satisfies Record<string, ProxyOptions>;
 
+// UI tests also run in development mode, but without the skeleton plugin.
+// Sharing optimized chunks across these servers can load dnd-kit classes twice.
+const cacheScope = process.env.ORBIS_E2E_DIR ? "e2e" : process.env.VITEST ? "test" : "dev";
+
 export default defineConfig({
+  cacheDir: `node_modules/.vite/orbis-${cacheScope}`,
   plugins: [
     react(),
     tailwindcss({ optimize: false }),

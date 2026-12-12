@@ -181,6 +181,43 @@ test("the old address opens an exact group on the same shelf with the new notebo
   await expect(page.getByRole("heading", { name: "我的笔记本", exact: true })).toHaveCount(0);
 });
 
+test("notebook sidebar registers sortable rows and saves the sibling order after a drag", async ({ page }) => {
+  const [first, , last] = notes;
+  const notebook = notebooks[0];
+  const path = `/collections/${notebook.id}`;
+  const writes: unknown[] = [];
+  let items = [first, last];
+
+  await page.route(url => url.pathname.endsWith(path + "/documents") || url.pathname.endsWith(path + "/order"), async route => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      writes.push(request.postDataJSON());
+      items = [last, first].map((note, position) => ({ ...note, position }));
+    }
+    await route.fulfill({ json: { code: "OK", message: "", request_id: "directory-drag", data: request.method() === "PUT" ? {} : pageData(items) } });
+  });
+
+  await page.goto(path);
+  const sidebar = page.getByRole("navigation", { name: "笔记本文档" });
+  const links = sidebar.getByRole("link");
+  await expect(links).toHaveText([first.title, last.title]);
+  const from = await links.first().boundingBox();
+  const to = await links.last().boundingBox();
+  if (!from || !to) throw new Error("Expected both notebook rows to be visible");
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, to.y + to.height * 0.8, { steps: 12 });
+  await page.mouse.up();
+
+  await expect.poll(() => writes).toEqual([{
+    expected_directory_version: notebook.directory_version, parent_id: null, document_ids: [last.id, first.id],
+  }]);
+  await expect(links).toHaveText([last.title, first.title]);
+  await page.reload();
+  await expect(links).toHaveText([last.title, first.title]);
+});
+
 test("notebook map and sidebar search follow the real directory hierarchy", async ({ page }) => {
   await page.goto(`/collections/${notebooks[0].id}`);
   const shortcuts = page.getByRole("button", { name: "常用笔记本", exact: true });

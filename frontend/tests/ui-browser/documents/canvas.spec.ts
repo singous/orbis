@@ -10,6 +10,7 @@ test("resizing the notebook directory preserves editing space and keyboard acces
   const toolbar = page.getByRole("toolbar", { name: "文档格式" });
   const insert = toolbar.getByRole("button", { name: "插入内容" });
   const more = toolbar.getByRole("button", { name: "更多格式" });
+  const menu = page.getByRole("menu", { name: "更多格式" });
   const outline = page.getByRole("button", { name: "文档大纲", exact: true });
   const directory = page.getByRole("separator", { name: "调整笔记本目录宽度" });
   await expect(insert).toBeEnabled();
@@ -38,14 +39,19 @@ test("resizing the notebook directory preserves editing space and keyboard acces
   await expect(page.getByRole("menuitem", { name: "表格", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
+  await expect(menu).toBeHidden();
   await more.click();
   const italic = page.getByRole("menuitemcheckbox", { name: "斜体" });
   await expect(italic).not.toBeChecked();
   await italic.click();
+  await expect(menu).toBeHidden();
   await expect(page.getByRole("textbox", { name: "文档正文", exact: true })).toBeFocused();
   await more.click();
+  await expect(italic).toBeVisible();
   await expect(italic).toBeChecked();
-  await page.keyboard.press("Escape");
+  await italic.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
   await page.setViewportSize({ width: 1440, height: 900 });
   await directory.press("Home");
   await expect(more).toBeHidden();
