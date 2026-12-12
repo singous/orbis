@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { installSession, user, workspace } from "../fixtures/session";
 import { expectNoContinuingMotion, expectVisibleKeyboardFocus } from "../fixtures/media";
 import { settleNativeEditorSelection } from "../../e2e/helpers/editor-selection";
+import { documentNavWidth } from "../../e2e/helpers/workspace-rendering";
 
 const now = Date.parse("2026-11-01T00:00:00Z");
 const tag = { id: "00000000-0000-4000-8000-000000000010", name: "设计", version: 3, count: 1, created_at_ms: 1, updated_at_ms: 1 };
@@ -285,19 +286,23 @@ test("quick note expansion overrides compact heights at inclusive responsive bou
   const editor = composer.getByRole("textbox", { name: "随手记正文", exact: true });
   const records = page.getByRole("region", { name: "历史记录", exact: true });
   await editor.fill("调整宽度和展开时保留草稿");
-  for (const width of [1101, 1100, 651, 650, 390]) {
+  const twoColumnWidth = 849;
+  for (const width of [documentNavWidth + twoColumnWidth, documentNavWidth + twoColumnWidth - 1, 651, 650, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    const minimum = width <= 1100 ? "220px" : "320px";
-    const maximum = width <= 1100 ? "420px" : "520px";
+    const contentWidth = width <= 768 ? width : width - documentNavWidth;
+    await expect(page.locator(".workspace-main-area")).toHaveCSS("width", `${contentWidth}px`);
+    const compact = contentWidth < twoColumnWidth;
+    const minimum = compact ? "220px" : "320px";
+    const maximum = compact ? "420px" : "520px";
     await expect(editor).toHaveCSS("min-height", minimum);
     await expect(editor).toHaveCSS("max-height", maximum);
     await expect(editor).toHaveCSS("padding", width <= 650 ? "16px" : "16px 24px");
-    await expect(composer).toHaveCSS("position", width <= 1100 ? "static" : "sticky");
+    await expect(composer).toHaveCSS("position", compact ? "static" : "sticky");
     if (width <= 650) await expect(page.locator(".quick-notes-page")).toHaveCSS("padding", "16px");
     await expect(composer).not.toContainText("⌘ / Ctrl + Enter");
     await expect(page.locator(".quick-notes-heading>div>span").first()).toBeVisible({ visible: width > 650 });
     const columns = await page.locator(".quick-notes-layout").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
-    expect(columns).toBe(width <= 1100 ? 1 : 2);
+    expect(columns).toBe(compact ? 1 : 2);
     await composer.getByRole("button", { name: "展开编辑区", exact: true }).click();
     await expect(records).toBeHidden();
     await expect(editor).toHaveCSS("min-height", "520px");
