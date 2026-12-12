@@ -7,9 +7,9 @@ import { Card } from "@orbis/ui/card";
 import { reportError } from "../../shared/api/request-feedback";
 import { newUUID } from "../../shared/ids";
 import { useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "zustand";
-import { StickyNote, Tag, Tags, Layers, LayoutGrid, List } from "@orbis/ui/icons";
+import { ArrowLeft, StickyNote, Tag, Tags, Layers, LayoutGrid, List } from "@orbis/ui/icons";
 import { ToggleGroup, ToggleGroupItem } from "@orbis/ui/toggle-group";
 import { authStore, getAuthSessionKey } from "../../shared/auth/auth-store";
 import { useAuthRequest } from "../../shared/auth/use-auth-request";
@@ -25,7 +25,8 @@ import { ContentRenderer } from "../content/ContentRenderer";
 import { FileContentContext } from "../files/FileContent";
 import { useManagedFiles } from "../files/use-managed-files";
 import { canMutateWorkspaceContent } from "../workspace/capabilities";
-import { listQuickNotes, patchQuickNote, type NoteFilter, type QuickNote, type QuickNoteTag } from "./api";
+import { useQuickNoteFeed } from "./use-quick-note-feed";
+import { patchQuickNote, type NoteFilter, type QuickNote, type QuickNoteTag } from "./api";
 import { quickNoteTagsQueryOptions, quickNoteSummaryQueryOptions } from "./metadata-queries";
 import { editorBlocks } from "./QuickNoteEditor";
 import { QuickNoteComposer } from "./QuickNoteComposer";
@@ -89,10 +90,16 @@ function QuickNotesWorkspace() {
 
   useEffect(() => { const timer = setTimeout(() => setFilter(value => ({ ...value, q: search })), 250); return () => clearTimeout(timer); }, [search]);
   useEffect(() => { if (!expanded) return; const close = (event: KeyboardEvent) => { if (event.key === "Escape") setExpanded(false); }; window.addEventListener("keydown", close); return () => window.removeEventListener("keydown", close); }, [expanded]);
-  const notes = useInfiniteQuery({ queryKey: [...prefix, "list", filter], queryFn: ({ pageParam, signal }) => listQuickNotes(auth, filter, pageParam, signal), initialPageParam: 1, getNextPageParam: last => last.pagination.page * last.pagination.page_size < last.pagination.total ? last.pagination.page + 1 : undefined });
   const tags = useQuery(quickNoteTagsQueryOptions(auth, sessionKey));
   const summary = useQuery(quickNoteSummaryQueryOptions(auth, sessionKey));
   const tagItems = tags.data?.items ?? [];
+  const { notes, filterTags, trashTotal, countsPending, countsError } = useQuickNoteFeed(auth, sessionKey, filter, tagItems);
+  const total = filter.deleted ? trashTotal ?? summary.data?.deleted : summary.data?.total;
+  // 恢复当前标签下的最后一条记录后，自动回到回收站的全部记录。
+  useEffect(() => {
+    if (!filter.deleted || !filter.tag || countsPending || countsError || tags.isFetching || !tags.isSuccess) return;
+    if (!filterTags.some(tag => tag.id === filter.tag)) setFilter(current => ({ ...current, tag: "" }));
+  }, [filter.deleted, filter.tag, filterTags, countsPending, countsError, tags.isFetching, tags.isSuccess]);
   const items = [...new Map((notes.data?.pages.flatMap(page => page.items) ?? []).map(note => [note.id, note])).values()];
   const refresh = () => { void queryClient.invalidateQueries({ queryKey: prefix }); };
   async function runPatch(next: PendingPatch) {
@@ -104,17 +111,17 @@ function QuickNotesWorkspace() {
   }
   function chooseTag(tag: string) { setFilter(value => ({ ...value, tag })); }
   return <DocumentShell>
-    <div className="quick-notes-page mx-auto max-w-[1440px] p-6 min-[1201px]:px-[clamp(2rem,3vw,3.5rem)] min-[1201px]:pt-8 [@media(max-width:650px)]:p-4">
-      <PageHeader layout="compact" className="quick-notes-heading" title="随手记" description="把零散的想法，留在这里" actions={<>
+    <div className="quick-notes-page mx-auto max-w-[1440px] p-6 min-[1101px]:flex min-[1101px]:h-dvh min-[1101px]:flex-col min-[1201px]:px-[clamp(2rem,3vw,3.5rem)] min-[1201px]:pt-8 [@media(max-width:650px)]:p-4">
+      <PageHeader layout="compact" className="quick-notes-heading shrink-0" title="随手记" description="把零散的想法，留在这里" actions={<>
         {patch && !patching ? <Button onClick={() => void runPatch(patch)} variant="outline">重试操作</Button> : null}
         <ToggleGroup<"list" | "cards"> className="quick-notes-view" size="sm" spacing={1} aria-label="记录展示方式" value={[view]} onValueChange={([next]) => { if (next) setView(next); }}>
           {viewOptions.map(({ value, label, Icon }) => <ToggleGroupItem key={value} value={value} className="size-7 p-0" title={label} aria-label={label}><Icon size={17} /></ToggleGroupItem>)}
         </ToggleGroup>
       </>} />
-      <div className={cn("quick-notes-layout grid items-start gap-6 [@media(max-width:650px)]:gap-4", expanded ? "grid-cols-1" : "grid-cols-[minmax(300px,.8fr)_minmax(0,1.2fr)] [@media(max-width:1100px)]:grid-cols-1")}>
+      <div className={cn("quick-notes-layout grid items-start gap-6 min-[1101px]:min-h-0 min-[1101px]:flex-1 min-[1101px]:grid-rows-[minmax(0,1fr)] [@media(max-width:650px)]:gap-4", expanded ? "grid-cols-1" : "grid-cols-[minmax(300px,.8fr)_minmax(0,1.2fr)] [@media(max-width:1100px)]:grid-cols-1")}>
         <QuickNoteComposer userId={user.id} workspaceId={workspace.id} tags={tagItems} canEdit={canEdit} expanded={expanded} onToggleExpanded={() => setExpanded(value => !value)} onManageTags={() => setTagManager(true)} onSaved={() => { refresh(); setFilter(value => ({ ...value, q: "", tag: "", deleted: false })); setSearch(""); }} />
-        <section className={cn("quick-notes-feed min-w-0", expanded && "hidden")} aria-label="历史记录">
-          <div className="quick-notes-filters mb-4 flex items-center gap-2 [@media(max-width:650px)]:flex-wrap">
+        <section className={cn("quick-notes-feed min-w-0", expanded ? "hidden" : "min-[1101px]:flex min-[1101px]:min-h-0 min-[1101px]:flex-col min-[1101px]:self-stretch")} aria-label="历史记录">
+          <div className="quick-notes-filters mb-4 flex shrink-0 flex-wrap items-center gap-2">
             <SearchField
               className="quick-notes-search min-w-36 flex-1 max-[650px]:basis-full"
               type="text"
@@ -124,8 +131,27 @@ function QuickNotesWorkspace() {
               value={search}
               onValueChange={setSearch}
             />
-            <Combobox<NoteFilter["sort"]> items={sortOptions} value={filter.sort} onValueChange={sort => { if (sort !== null) setFilter(current => ({ ...current, sort })); }} label="记录排序" size="sm" className="w-40" popupProps={{ "role": "region", "aria-label": "记录排序选项" }} /><Button size="icon" aria-label={filter.deleted ? "返回全部记录" : "查看回收站"} title={filter.deleted ? "返回全部记录" : "查看回收站"} aria-pressed={filter.deleted} onClick={() => setFilter(current => ({ ...current, deleted: !current.deleted, tag: "" }))} variant="ghost"><Trash2 size={17} /></Button></div>
-          <div className="quick-notes-tag-filters mb-4 flex flex-wrap items-center gap-2">
+            <Combobox<NoteFilter["sort"]>
+              items={sortOptions}
+              value={filter.sort}
+              onValueChange={sort => { if (sort !== null) setFilter(current => ({ ...current, sort })); }}
+              label="记录排序"
+              size="sm"
+              className="w-fit shrink-0 justify-start gap-1.5 bg-transparent hover:bg-secondary"
+              popupProps={{ role: "region", "aria-label": "记录排序选项", className: "min-w-32" }}
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              className="shrink-0 hover:bg-secondary"
+              aria-label={filter.deleted ? "返回全部记录" : "查看回收站"}
+              startIcon={filter.deleted ? <ArrowLeft /> : <Trash2 />}
+              onClick={() => setFilter(current => ({ ...current, deleted: !current.deleted, tag: "" }))}
+            >
+              {filter.deleted ? "返回全部记录" : "回收站"}
+            </Button>
+          </div>
+          <div className="quick-notes-tag-filters mb-4 flex shrink-0 flex-wrap items-center gap-2 min-[1101px]:max-h-[25%] min-[1101px]:overflow-y-auto min-[1101px]:overscroll-contain">
             <ToggleGroup
               variant="filter"
               className="quick-notes-tag-toggle-group max-w-full flex-wrap justify-start"
@@ -134,23 +160,29 @@ function QuickNotesWorkspace() {
               onValueChange={([tag]) => { if (tag) chooseTag(tag === "all" ? "" : tag); }}
             >
               <ToggleGroupItem value="all" className={tagFilterClassName}>
-                {filter.deleted ? <Trash2 aria-hidden="true" /> : <Layers aria-hidden="true" />}
-                <span>{filter.deleted ? "回收站" : "全部"} {summary.data ? `(${filter.deleted ? summary.data.deleted : summary.data.total})` : ""}</span>
+                <Layers aria-hidden="true" />
+                <span>全部 {total !== undefined ? `(${total})` : ""}</span>
               </ToggleGroupItem>
-              {!filter.deleted && tagItems.map(tag => (
+              {filterTags.map(tag => (
                 <ToggleGroupItem key={tag.id} value={tag.id} className={tagFilterClassName}>
                   <Tag aria-hidden="true" />
                   <span className="min-w-0">{tag.name} ({tag.count})</span>
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            {canEdit ? <Button className="quick-notes-manage-tags" size="icon" aria-label="管理标签" title="管理标签" onClick={() => setTagManager(true)} variant="ghost"><Tags size={16} /></Button> : null}
+            {countsError ? <Button variant="ghost" size="sm" onClick={refresh}>重试加载回收站标签</Button> : null}
+            {canEdit && !filter.deleted ? <Button className="quick-notes-manage-tags" size="icon" aria-label="管理标签" title="管理标签" onClick={() => setTagManager(true)} variant="ghost"><Tags size={16} /></Button> : null}
           </div>
 
-          {notes.isPending ? <LoadingState label="正在加载随手记…" variant="cards" /> : null}
-          {!notes.isPending && !notes.isError && !items.length ? <Empty appearance="plain" className="quick-notes-empty min-h-[340px]" icon={<StickyNote className="size-14 rounded-2xl bg-sidebar-accent p-3 text-sidebar-accent-foreground" aria-hidden="true" />} title={filter.deleted ? "回收站是空的" : filter.q || filter.tag ? "没有找到匹配的记录" : "记下第一个想法"} description={filter.deleted ? "移入回收站的记录可以在这里恢复。" : filter.q || filter.tag ? "试试其他关键词或标签。" : "一句灵感、一段代码、一张图片，都可以从这里开始。"} /> : null}
-          <FileContentContext.Provider value={files}><div className={cn("quick-notes-records grid items-start gap-4", view === "cards" && "grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] [@media(max-width:1100px)]:grid-cols-2 [@media(max-width:650px)]:grid-cols-1")}>{items.map(note => <NoteCard key={note.id} note={note} tags={tagItems} canEdit={canEdit} disabled={Boolean(patch)} onEdit={() => setEditing(note)} onPatch={change => void runPatch({ id: note.id, body: { ...change, operation_id: newUUID(), expected_version: note.version } })} />)}</div></FileContentContext.Provider>
-          {notes.hasNextPage ? <Button className="quick-notes-load-more mx-auto mt-6 flex" onClick={() => void notes.fetchNextPage()} variant="outline" disabled={notes.isFetchingNextPage} focusableWhenDisabled={(notes.isFetchingNextPage)} aria-busy={notes.isFetchingNextPage || undefined}>{notes.isFetchingNextPage ? <Spinner aria-hidden="true" /> : null}加载更多</Button> : null}
+          <div
+            className="quick-notes-scroll min-w-0 min-[1101px]:-m-2 min-[1101px]:min-h-0 min-[1101px]:flex-1 min-[1101px]:overflow-y-auto min-[1101px]:overscroll-contain min-[1101px]:p-2"
+            key={JSON.stringify([filter.deleted, filter.tag, filter.q, filter.sort])}
+          >
+            {notes.isPending ? <LoadingState label="正在加载随手记…" variant="cards" /> : null}
+            {!notes.isPending && !notes.isError && !items.length ? <Empty appearance="plain" className="quick-notes-empty min-h-[340px]" icon={<StickyNote className="size-14 rounded-2xl bg-sidebar-accent p-3 text-sidebar-accent-foreground" aria-hidden="true" />} title={filter.q || filter.tag ? "没有找到匹配的记录" : filter.deleted ? "回收站是空的" : "记下第一个想法"} description={filter.q || filter.tag ? "试试其他关键词或标签。" : filter.deleted ? "移入回收站的记录可以在这里恢复。" : "一句灵感、一段代码、一张图片，都可以从这里开始。"} /> : null}
+            <FileContentContext.Provider value={files}><div className={cn("quick-notes-records grid items-start gap-4", view === "cards" && "grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] [@media(max-width:1100px)]:grid-cols-2 [@media(max-width:650px)]:grid-cols-1")}>{items.map(note => <NoteCard key={note.id} note={note} tags={tagItems} canEdit={canEdit} disabled={Boolean(patch)} onEdit={() => setEditing(note)} onPatch={change => void runPatch({ id: note.id, body: { ...change, operation_id: newUUID(), expected_version: note.version } })} />)}</div></FileContentContext.Provider>
+            {notes.hasNextPage ? <Button className="quick-notes-load-more mx-auto mt-6 flex" onClick={() => void notes.fetchNextPage()} variant="outline" disabled={notes.isFetchingNextPage} focusableWhenDisabled={(notes.isFetchingNextPage)} aria-busy={notes.isFetchingNextPage || undefined}>{notes.isFetchingNextPage ? <Spinner aria-hidden="true" /> : null}加载更多</Button> : null}
+          </div>
         </section>
       </div>
     </div>

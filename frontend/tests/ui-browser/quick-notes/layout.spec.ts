@@ -88,6 +88,112 @@ test("note cards share the raised hover and focus treatment and use blue tag chi
   await expect(card).toHaveCSS("box-shadow", shadow);
 });
 
+test("only the record list scrolls on desktop while controls and the composer stay in place", async ({ page }) => {
+  const records = Array.from({ length: 12 }, (_, index) => ({
+    ...note, id: `00000000-0000-4000-8000-${String(30 + index).padStart(12, "0")}`,
+  }));
+  await page.setViewportSize({ width: 1410, height: 978 });
+  await page.route(url => url.pathname.endsWith("/quick-notes") && url.pathname.includes("/api/"), route =>
+    route.fulfill({ json: { code: "OK", message: "", request_id: "scroll", data: pageData(records) } }));
+  await page.goto("/documents/quick-notes");
+  const cards = page.getByRole("article", { name: "随手记记录" });
+  await expect(cards).toHaveCount(records.length);
+  await page.evaluate(() => document.fonts.ready);
+  const sort = page.getByRole("combobox", { name: "记录排序", exact: true });
+  const gap = await sort.evaluate(button => {
+    const label = button.querySelector('[data-slot="select-value"]')!.getBoundingClientRect();
+    const arrow = button.querySelector("svg")!.getBoundingClientRect();
+    return arrow.left - label.right;
+  });
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThanOrEqual(8);
+  await expect(page.getByRole("button", { name: "查看回收站" })).toHaveText("回收站");
+  const still = page.locator(".quick-notes-heading, .quick-note-composer, .quick-notes-filters, .quick-notes-tag-filters");
+  const tops = () => still.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+  const before = await tops();
+  const list = page.locator(".quick-notes-scroll");
+  const firstTop = (await cards.first().boundingBox())!.y;
+  await list.hover();
+  await page.mouse.wheel(0, 380);
+  await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect((await cards.first().boundingBox())!.y).toBeLessThan(firstTop);
+  expect(await tops()).toEqual(before);
+  expect(await page.locator(".workspace-content").evaluate(el => el.scrollTop)).toBe(0);
+  await page.getByRole("button", { name: "卡片视图", exact: true }).click();
+  await list.hover();
+  await page.mouse.wheel(0, 2400);
+  await expect(cards.last()).toBeInViewport();
+  expect(await tops()).toEqual(before);
+});
+
+test("trash filters reflect deleted notes across pages, including restoration of the last tagged note", async ({ page }) => {
+  const other = { ...tag, id: "00000000-0000-4000-8000-000000000099", name: "仅正常记录", count: 5 };
+  const deleted = Array.from({ length: 21 }, (_, index) => ({
+    ...note, id: `00000000-0000-4000-8000-${String(40 + index).padStart(12, "0")}`,
+    deleted_at_ms: now, tag_ids: index === 20 ? [tag.id] : [],
+  }));
+  await page.route("**/api/v1/**", async route => {
+    const { pathname, searchParams } = new URL(route.request().url());
+    const reply = (data: unknown) => route.fulfill({ json: { code: "OK", message: "", request_id: "trash", data } });
+    if (pathname.endsWith("/quick-note-tags")) return reply(pageData([{ ...tag, count: 0 }, other]));
+    if (pathname.endsWith("/quick-notes/summary")) return reply({ deleted: deleted.length, total: 1, untagged: 0 });
+    if (route.request().method() === "PATCH" && pathname.endsWith(deleted.at(-1)!.id)) {
+      expect(route.request().postDataJSON().is_deleted).toBe(false);
+      return reply({ ...deleted.pop(), deleted_at_ms: null });
+    }
+    if (!pathname.endsWith("/quick-notes") || searchParams.get("deleted") !== "true") return route.fallback();
+    const pageNumber = Number(searchParams.get("page"));
+    const pageSize = Number(searchParams.get("page_size"));
+    const id = searchParams.get("tag_id");
+    const items = id ? deleted.filter(record => record.tag_ids.includes(id)) : deleted;
+    return reply({ items: items.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+      pagination: { page: pageNumber, page_size: pageSize, total: items.length } });
+  });
+  await page.goto("/documents/quick-notes");
+  const filters = page.getByRole("group", { name: "按标签筛选" });
+  await page.getByRole("button", { name: "查看回收站" }).click();
+  await expect(filters.getByRole("button")).toHaveText(["全部 (21)", "设计 (1)"]);
+  await expect(page.getByRole("button", { name: "管理标签", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("article", { name: "随手记记录" })).toHaveCount(20);
+  await filters.getByRole("button", { name: "设计 (1)" }).click();
+  const restore = page.getByRole("button", { name: "恢复记录", exact: true });
+  await expect(restore).toHaveCount(1);
+  await expect(filters.getByRole("button", { name: "设计 (1)" })).toHaveAttribute("aria-pressed", "true");
+  await restore.click();
+  await expect(filters.getByRole("button")).toHaveText(["全部 (20)"]);
+  await expect(filters.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+  await expect(restore).toHaveCount(20);
+  await page.getByRole("button", { name: "返回全部记录" }).click();
+  await expect(filters.getByRole("button", { name: "仅正常记录 (5)" })).toBeVisible();
+});
+
+test("large trash reads per-tag totals without fetching every page and keeps untagged records under All", async ({ page }) => {
+  const totals: string[] = [];
+  const accessedPages: number[] = [];
+  const deleted = { ...note, tag_ids: [], deleted_at_ms: now };
+  await page.route(url => url.pathname.endsWith("/quick-notes") && url.searchParams.get("deleted") === "true", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    const selected = params.get("tag_id");
+    const size = Number(params.get("page_size"));
+    if (selected && size === 1) totals.push(selected);
+    if (!selected) accessedPages.push(Number(params.get("page")));
+    const data = {
+      items: [selected ? { ...deleted, tag_ids: [tag.id] } : deleted],
+      pagination: { page: 1, page_size: size, total: selected ? 2 : 201 },
+    };
+    await route.fulfill({ json: { code: "OK", message: "", request_id: "trash-counts", data } });
+  });
+  await page.goto("/documents/quick-notes");
+  await page.getByRole("button", { name: "查看回收站" }).click();
+  const filters = page.getByRole("group", { name: "按标签筛选" });
+  await expect(filters.getByRole("button")).toHaveText(["全部 (201)", "设计 (2)"]);
+  expect(totals).toEqual([tag.id]);
+  expect(accessedPages).toEqual([1]);
+  await filters.getByRole("button", { name: "设计 (2)" }).click();
+  await expect(page.getByRole("article", { name: "随手记记录" }).getByText(tag.name, { exact: true })).toBeVisible();
+  await expect(filters.getByRole("button", { name: "全部 (201)" })).toHaveAttribute("aria-pressed", "false");
+});
+
 test("quick note expansion overrides compact heights at inclusive responsive boundaries", async ({ page }) => {
   await page.goto("/documents/quick-notes");
   const composer = page.getByRole("region", { name: "快速记录", exact: true });

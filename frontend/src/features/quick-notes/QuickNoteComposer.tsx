@@ -86,7 +86,7 @@ export function QuickNoteComposer({ userId, workspaceId, note, tags, onSaved, on
       expanded && "is-expanded",
       appearance === "home" && homeCardClassName,
       appearance === "home" && "home-note-composer relative top-auto flex flex-col focus-within:border-ring/50",
-      appearance === "default" && cardVariants({ className: "sticky top-4 rounded-xl border border-transparent focus-within:border-ring/55 [@media(max-width:1100px)]:static" }),
+      appearance === "default" && cardVariants({ className: "sticky top-4 rounded-xl border border-transparent focus-within:border-ring/55 min-[1101px]:max-h-full min-[1101px]:overflow-y-auto [@media(max-width:1100px)]:static" }),
       appearance === "dialog" && "static rounded-xl border-0 bg-card shadow-none",
     )}
     data-home-composer={appearance === "home" || undefined}

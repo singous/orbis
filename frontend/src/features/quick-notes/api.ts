@@ -16,8 +16,8 @@ export type QuickNoteTag = z.infer<typeof quickNoteTagSchema>;
 export type NoteWrite = { operation_id: string; expected_version: number; blocks: NativeBlock[]; tag_ids: string[] };
 export type NoteFilter = { q: string; tag: string; sort: "updated" | "created"; deleted: boolean };
 
-export async function listQuickNotes(auth: AuthRequestOptions, filter: NoteFilter, page: number, signal?: AbortSignal) {
-  const query = new URLSearchParams({ page: String(page), page_size: "20", sort: filter.sort, deleted: String(filter.deleted) });
+export async function listQuickNotes(auth: AuthRequestOptions, filter: NoteFilter, page: number, signal?: AbortSignal, pageSize = 20) {
+  const query = new URLSearchParams({ page: String(page), page_size: String(pageSize), sort: filter.sort, deleted: String(filter.deleted) });
   if (filter.q.trim()) query.set("q", filter.q.trim());
   if (filter.tag === "untagged") query.set("untagged", "true");
   else if (filter.tag) query.set("tag_id", filter.tag);
