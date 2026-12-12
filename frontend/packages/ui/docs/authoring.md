@@ -2,7 +2,7 @@
 
 组件属于 `src/<component>/index.tsx`，在文件底部显式导出，并登记 `package.json#exports`。应用只通过 `@orbis/ui/<component>` 使用；没有 root barrel，不导入包的内部目录。包内不引入路由、业务 schema、查询、应用状态或应用目录。
 
-通用组件采用 shadcn 的 `base-nova` 官方源码、默认样式与组合 API。Base UI 的 `render`、事件详情、受控与非受控属性以及原语类型均为正常公共能力。Props 直接来自实现的上游类型，消费者需要类型时使用 `ComponentProps<typeof Button>` 等派生方式；不再复制一套 owned Props、状态类型或旧组件接口。
+通用组件以 shadcn 的 `base-nova` 源码和组合 API 为基础，配色、视觉层级和交互状态遵循 [Orbis 界面设计规范](styling.md)。Base UI 的 `render`、事件详情、受控与非受控属性以及原语类型均为正常公共能力。Props 直接来自实现的上游类型，消费者需要类型时使用 `ComponentProps<typeof Button>` 等派生方式；不再复制一套 owned Props、状态类型或旧组件接口。
 
 Button 使用 `default`、`outline`、`secondary`、`ghost`、`destructive`、`link` 变体。组合元素使用 `render`；链接保留 Link/a 的语义。加载、业务文案和保存策略由消费者显式组合 `disabled`、`focusableWhenDisabled`、`aria-busy` 与 Spinner。旧 `loading`、`appearance`、`asChild`、`onPress` 和 `isPending` 接口已退出，不在新目录中复刻。
 

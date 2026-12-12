@@ -83,17 +83,20 @@ PNG/ICO 导出使用项目锁定的 Playwright 与 Chromium（首次使用需执
 
 ## UI 尺寸与交互规范
 
-通用控件采用 `packages/ui/` 中的官方 shadcn `base-nova` 源码、默认样式和组合 API。页面直接导入 `@orbis/ui/<component>`；产品文案、保存、草稿和确认策略由 feature 或有明确产品职责的 shared pattern 组合。HeroUI、旧控件包装、press 事件翻译及外观兼容样式已退出。
+[Orbis 界面设计规范](packages/ui/docs/styling.md) 统一说明配色、工作区背景、按钮层级、卡片边缘与交互状态。调整「开始」页时，先区分书架、笔记本卡片和单个笔记本首页的样式范围。
 
-主题使用标准语义角色，如 `bg-background`、`text-foreground`、`bg-primary`、`border-border` 和 `ring-ring`，默认字体为 Geist。应用品牌、正文、画布和网格的专有角色由 `src/styles/brand-tokens.css` 与所属领域维护；普通控件不再借 `--ob-*` 变量复刻旧视觉。样式入口为 `src/styles/globals.css`，具体规则见 [UI 样式契约](packages/ui/docs/styling.md)。
+页面通过 `@orbis/ui/<component>` 使用基于 shadcn `base-nova` 和 Base UI 的控件。产品文案、保存、草稿和确认策略由业务模块或共享业务组件负责。沿用组件的 `size` 与 `variant`，使用 Tailwind 工具类控制外部布局。
 
-| 原生组件 | 根字号 16px 时的默认尺寸 |
-| --- | --- |
-| Button | `sm` 28px，默认 32px，`lg` 36px |
-| Input / SelectTrigger | 默认 32px |
-| 图标按钮 | 按 Button 的 `icon-sm`、`icon`、`icon-lg` 档位 |
+根字号为 16 px 时，各档控件的参考尺寸如下，单位为 px。
 
-这些是原生组件参考值，不是还原旧界面的固定门禁。用 Tailwind 的标准间距、字号和圆角进行实际布局；窄屏允许换行或横向滚动。画布端口、网格行高、触控操作和正文排版由各自领域按真实交互维护，不套用普通表单尺寸。
+| 组件 | `xs` | `sm` | `default` | `lg` | `xl` |
+| --- | --- | --- | --- | --- | --- |
+| Button 高度、图标按钮边长 | 24 | 28 | 32 | 36 | 40 |
+| Input 高度 | 24 | 28 | 32 | 36 | 40 |
+| Textarea 最小高度 | 48 | 56 | 64 | 80 | 96 |
+| SelectTrigger 高度 | 24 | 30 | 32 | 40 | 48 |
+
+图标按钮依次使用 `icon-xs`、`icon-sm`、`icon`、`icon-lg`、`icon-xl`。Input 的数字 `size` 保留原生 HTML 语义。触控目标、画布端口、网格行高和正文排版由各自模块按实际场景处理。
 
 浮层保留原生焦点约束、Escape 关闭、返回焦点和生命周期，通过明确的 `OverlayScopeProvider` 继承局部阅读主题。Toolbar 成员显式组合 ToolbarButton 等原语；普通 Button 不会自动注册为工具栏成员。图标按钮提供可访问名称，加载状态显式组合 `disabled`、`focusableWhenDisabled`、`aria-busy` 和 Spinner。
 
