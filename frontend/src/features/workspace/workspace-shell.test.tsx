@@ -90,6 +90,9 @@ describe("WorkspaceShell (desktop surface)", () => {
     expect(screen.queryByRole("link", { name: "站点" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "我的站点" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "站点导航" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "侧栏" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "收起侧栏" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("separator", { name: "调整侧栏宽度" })).not.toBeInTheDocument();
   });
 
   it("reserves the function menu for areas with navigation", async () => {

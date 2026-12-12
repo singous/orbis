@@ -102,7 +102,7 @@ test("the home rail shows the document menu only after entering documents", asyn
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => selectedDocumentIcon.evaluate(element => getComputedStyle(element).animationName)).toBe("none");
   const preferredWidth = await page.locator(".workspace-main-navigation").evaluate(element => element.getBoundingClientRect().width);
-  await page.goto("/sites");
+  await page.goto("/settings/account");
   await page.getByRole("button", { name: "收起侧栏", exact: true }).click();
   await page.getByRole("link", { name: "在线文档", exact: true }).click();
   await page.getByRole("link", { name: "首页", exact: true }).click();

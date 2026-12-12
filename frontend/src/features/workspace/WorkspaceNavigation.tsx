@@ -2,7 +2,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@orbis/ui/c
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { workspaceFunctionLinkClassName, workspaceFunctionMenuClassName, workspaceFunctionNavClassName, workspaceNavFooterClassName } from "./workspace-navigation-styles";
-import { releaseFeatures } from "../../shared/release-features";
 import { StickyNote } from "@orbis/ui/icons";
 import { ChevronDown, Globe, History, Home, Search, Settings, Trash2, Users } from "../../shared/ui/icons";
 import { type ReactNode, useState } from "react";
@@ -78,6 +77,6 @@ export function WorkspaceNavigation() {
     case undefined: return null;
     case "documents": return <DocumentNavigation />;
     case "settings": return <SettingsNavigation />;
-    case "sites": return releaseFeatures.sites ? <MenuFrame label="站点导航"><NavLink to="/sites" className={navClass}><Globe size={18} />我的站点</NavLink></MenuFrame> : null;
+    case "sites": return <MenuFrame label="站点导航"><NavLink to="/sites" className={navClass}><Globe size={18} />我的站点</NavLink></MenuFrame>;
   }
 }

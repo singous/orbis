@@ -24,7 +24,7 @@ export function WorkspaceStartup({ loadingKind }: { loadingKind?: WorkspaceLoadi
         <div className={workspaceRailClassName} />
         {menu ? <div className="workspace-sidebar flex min-h-0 min-w-0 flex-1" /> : null}
       </div>
-      <section className={workspaceMainAreaClassName} aria-label="主工作区">
+      <section className={workspaceMainAreaClassName(pathname)} aria-label="主工作区">
         <section className={workspaceContentClassName(pathname, isDocument)}>
           <div className={cn(workspaceToolbarClassName, "workspace-startup-toolbar", !isDocument && "hidden max-[768px]:flex")} data-document-editor={isDocument || undefined}>
             <Button disabled size="icon" variant="ghost" aria-label="打开主导航" className={cn("flex-none", isDocument && "hidden max-[768px]:inline-flex")}><Menu aria-hidden="true" size={18} /></Button>

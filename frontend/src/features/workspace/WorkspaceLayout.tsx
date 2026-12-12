@@ -14,7 +14,7 @@ import { SidebarResizeHandle } from "./SidebarResizeHandle";
 import { useSidebarResize } from "./use-sidebar-resize";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { useWorkspaceSidebar } from "./use-workspace-sidebar";
-import { DEFAULT_SIDEBAR_PREFERENCES, SIDEBAR_MOTION_DURATION_MS, SIDEBAR_MOTION_EASING, type WorkspaceSidebarConfig } from "./workspace-sidebar-config";
+import { SIDEBAR_MOTION_DURATION_MS, SIDEBAR_MOTION_EASING, type WorkspaceSidebarConfig } from "./workspace-sidebar-config";
 import { BusinessRail } from "./BusinessRail";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { resolveWorkspaceArea, usesDocumentPageLayout } from "./workspace-areas";
@@ -37,7 +37,7 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
     : false);
   const showFunctionSidebar = Boolean(sidebarConfig);
   const sidebarId = sidebarConfig ? sidebarConfig.id ?? "workspace-sidebar" : undefined;
-  const preferences = sidebarConfig ? sidebarConfig.preferences ?? DEFAULT_SIDEBAR_PREFERENCES : DEFAULT_SIDEBAR_PREFERENCES;
+  const preferences = sidebarConfig ? sidebarConfig.preferences ?? area.menu?.preferences : undefined;
   const sidebarScope = `${workspace?.id ?? ""}:${pathname}:${sidebarConfig ? sidebarConfig.id ?? "workspace-sidebar" : "rail"}`;
   const { collapsed, animating, changeCollapsed } = useWorkspaceSidebar(sidebarScope, compact, navigationRef);
   const sidebarHidden = !showFunctionSidebar || (!compact && collapsed);
@@ -77,7 +77,7 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
             resizeHandle={sidebarResizeEnabled ? <SidebarResizeHandle {...sidebarResize} label={sidebarConfig.resizeLabel} controls={sidebarId} /> : undefined}
           /> : null}
         </div>
-        <section className={`${workspaceMainAreaClassName}${contextPanel && contextOpen ? " has-context" : ""}`} aria-label="主工作区">
+        <section className={workspaceMainAreaClassName(pathname, Boolean(contextPanel && contextOpen))} aria-label="主工作区">
           <section ref={contentScrollRef} className={workspaceContentClassName(pathname, contentLayout === "document")} inert={drawerOpen ? true : undefined}>
             {showToolbar ? (
               <header className={workspaceToolbarClassName} data-menu-collapsed={desktopMenuCollapsed || undefined} data-document-editor={documentSurface && contentLayout === "document" || undefined}>

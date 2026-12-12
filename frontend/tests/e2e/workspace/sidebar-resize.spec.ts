@@ -17,7 +17,7 @@ async function signIn(page: Page, request: APIRequestContext, notebook: boolean)
     const created = await request.post(workspacePath(session,"/collections"), { headers: { Authorization: `Bearer ${token}` }, data: { title: "目录宽度回归", sort_order: 0 } });
     expect(created.status()).toBe(201);
     await page.goto(`/collections/${(await created.json()).data.id}`);
-  } else await page.goto("/sites");
+  } else await page.goto("/settings/account");
 }
 
 const width = (page: Page) => page.locator(".workspace-main-navigation").evaluate((element) => element.getBoundingClientRect().width);
