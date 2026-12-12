@@ -17,6 +17,7 @@ export const cardVariants = cva(
           "bg-(--card-surface) hover:bg-(--card-surface-active) focus-within:bg-(--card-surface-active)",
           "has-[[aria-haspopup][aria-expanded=true]]:bg-(--card-surface-active)",
         ],
+        panel: "bg-card",
         artwork: "",
       },
     },

@@ -74,6 +74,7 @@ import { Spinner } from "@orbis/ui/spinner";
 <Toggle pressed onPressedChange={() => {}}>粗体</Toggle>;
 <Tabs value={0} onValueChange={() => {}}><TabsList><TabsTrigger value={0}>零</TabsTrigger></TabsList><TabsContent value={0}>内容</TabsContent></Tabs>;
 <Card render={<article />}><Badge variant="info">标签</Badge></Card>;
+<Card appearance="panel" render={<article />}>内容区</Card>;
 <a className={cardVariants({ appearance: "artwork" })} href="/home">首页</a>;
 // @ts-expect-error card appearances describe styling, not business types.
 <Card appearance="notebook" />;

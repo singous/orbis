@@ -28,7 +28,6 @@
     radial-gradient(ellipse 30% 28% at 48% 30%, #0008, transparent);
 }
 :root, [data-theme="light"] {
-  --ob-document-surface: #f4f5f2;
   --ob-document-block-ink: #2b303b;
   --ob-document-heading-ink: var(--foreground);
   --ob-document-quote-ink: #666666;
@@ -44,6 +43,7 @@
   --ob-document-link: #305f9d;
   --ob-notebook-map-line: #b7c7de;
   --ob-workspace-surface: #F2F4F7;
+  --ob-document-surface: var(--ob-workspace-surface);
   --ob-workspace-rail: var(--ob-workspace-surface);
   --ob-workspace-menu: var(--ob-workspace-surface);
   --ob-notebook-shelf: var(--ob-workspace-surface);

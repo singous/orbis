@@ -10,14 +10,14 @@
 | --- | --- | --- |
 | 内容区、普通面板 | 纯白 `#FFFFFF` | `--background`、`--card` |
 | 正文与辅助文字 | 主文字 `#101115`，辅助文字 `#606978` | `--foreground`、`--muted-foreground` |
-| 侧边导航、菜单栏、「开始」页笔记本列表 | 三处统一为 `#F2F4F7` | `--ob-workspace-rail`、`--ob-workspace-menu`、`--ob-notebook-shelf` 均引用 `--ob-workspace-surface` |
+| 侧边导航、菜单栏、「开始」页笔记本列表和笔记本首页外层 | 统一为 `#F2F4F7` | `--ob-workspace-rail`、`--ob-workspace-menu`、`--ob-notebook-shelf`、`--ob-document-surface` 均引用 `--ob-workspace-surface` |
 | 主操作 | 黑底 `#000000`，白字 `#FFFFFF` | `Button` 默认变体，`--primary`、`--primary-foreground` |
 | 有底色的次要操作 | 灰底 `#E7EAEF`，深色文字 `#22252C` | `Button variant="secondary"`，`--secondary`、`--secondary-foreground` |
-| 普通列表行、未选中的导航项和菜单项悬停 | 浅灰 `#F1F2F3` | `--accent` |
+| 普通列表行、未选中的导航项和菜单项悬停 | 浅灰 `#F2F4F7` | `--accent` |
 | 信息型 Chip、标签和局部强调 | 浅蓝底 `#E8EEFB`，蓝色文字或图标 `#1B5DDC` | `Badge variant="info"`，`--info`、`--info-foreground` |
 | 当前导航项 | 沿用信息色 | `--sidebar-accent`、`--sidebar-accent-foreground` |
 | 键盘焦点 | `#416FD3` | `--ring`、`focus-ring` |
-| 单个笔记本首页 | 浅灰遮罩 `#F4F5F2`，白色圆角内容面板 `#FFFFFF` | `--ob-document-surface`、`--card` |
+| 带卡片边缘的内容面板 | 常态和悬停均为纯白 `#FFFFFF` | `Card appearance="panel"`、`--card` |
 
 - **内容分组**优先靠留白、文字层级和底色色差。减少卡片边框和相邻列表项之间的分割线。表单输入、表格网格、拖放目标和键盘焦点仍需清晰可辨。
 - **按钮层级**由当前操作的重要性决定。「新建笔记本」「保存」「提交」等主操作用黑底白字。「新建分组」「加载更多」等需要常驻轮廓的次要操作共用灰底，在白底与灰底上均可辨认。工具栏图标、行内操作等低强调入口可用 `ghost`，需要明确边界时可用 `outline`。
@@ -27,7 +27,9 @@
 
 桌面端应用导航从顶部开始排列。侧栏开关以固定的应用导航栏为定位基准，图标中心与 Logo 中心在同一水平线上。按下、收起、展开和调整侧栏宽度时，图标始终停在原位。图标为 16 px，按钮为 20 px，点击区域为 24 px。展开和收起只改变可用宽度，右侧内容不额外增加顶部留白。窄屏抽屉保留关闭按钮的空间。
 
-「开始」页展示多个笔记本，打开其中一本后进入[笔记本首页](../../../src/features/documents/NotebookHomeLayout.tsx)。单个笔记本的遮罩铺满可用区域，保留白色内容面板与四周留白。
+[业务板块](../../../src/features/workspace/BusinessRail.tsx)用一整条白色圆角底包住「文档」「常用」等入口，边缘使用淡灰细线。背景随菜单项数量伸缩，Logo 和头像保持独立。侧栏目录标题只显示笔记本名称，保留链接和长标题截断。菜单项悬停时用浅灰底，在同色侧栏上通过文字和行内操作提示当前目标，选中态与键盘焦点独立呈现。
+
+[笔记本首页](../../../src/features/documents/NotebookHomeLayout.tsx)保留封面图标，白色内容面板与外层灰底通过卡片阴影区分。[脑图](../../../src/features/documents/NotebookMindMap.tsx)默认在标签栏与底部工具之间居中。使用说明固定在面板左下角，缩放与重置固定在右下角。展开、缩放和拖动只影响画布内部，重置后以 100% 居中。窄屏允许底部操作换行。
 
 ## 交互卡片
 
@@ -38,7 +40,7 @@
 | 常态 | 近白 `#FCFCFD` · `--card-surface` | 白色内侧高光和轻微底部阴影 · `--card-shadow` |
 | 悬停、卡内聚焦、操作菜单展开 | 纯白 `#FFFFFF` · `--card-surface-active` | 高光更清晰，底部阴影加深 · `--card-shadow-active` |
 
-- **卡面**使用 `Card`，通过 `render` 保留文章等原有语义。已有链接、按钮或拖拽节点可直接复用 `cardVariants()`。保留封面、书脊和纹理。整张卡片都是封面时，用 `appearance="artwork"` 只改变阴影。
+- **卡面**使用 `Card`，通过 `render` 保留文章等原有语义。已有链接、按钮或拖拽节点可直接复用 `cardVariants()`。需要保留纯白内容底色的面板用 `appearance="panel"`，整面封面用 `appearance="artwork"` 保留底图、书脊和纹理。这两种外观都只改变阴影。
 - **动效**只对背景色和阴影做 150 ms 过渡。卡片、标题和操作入口保持原位，尺寸不变。移出后，若焦点仍在卡内或操作菜单仍展开，继续保持提亮。阴影参数统一维护在[主题变量](../src/styles/tokens.css)中。
 - **操作入口**按权限和业务需要显示。以笔记本的「更多」为例，有编辑权限时，鼠标悬停或键盘聚焦即可在预留位置显示。打开菜单后保持可见，按 Esc 关闭后焦点回到触发按钮。触屏上始终可见。
 
@@ -65,5 +67,5 @@
 
 1. 只改配色或视觉反馈时，用同一份数据和相同视口核对位置、尺寸、间距和换行。移除可见边框时可以保留透明占位。
 2. 对照[组件示例](../src/card/index.stories.tsx)、[首页](../../../tests/ui-browser/home/layout.spec.ts)、[随手记](../../../tests/ui-browser/quick-notes/layout.spec.ts)和[笔记本列表](../../../tests/ui-browser/documents/layout.spec.ts)，跨页面核对次要按钮、蓝色标签和卡片。分别检查常态、悬停、移出、聚焦和菜单展开。封面颜色和纹理保持不变。
-3. 核对三处灰底和单个笔记本首页的遮罩。反复切换[侧栏](../../../tests/ui-browser/workspace/layout.spec.ts)，确认开关与 Logo 中心对齐，指针无需挪动即可再次点击，右侧标题和操作区不下移。
+3. 核对工作区灰底、业务板块白色圆角底和笔记本首页面板。切换脑图后，核对缩放、展开、拖动和重置时的居中及底部控件位置。反复切换[侧栏](../../../tests/ui-browser/workspace/layout.spec.ts)，确认开关与 Logo 中心对齐，指针无需挪动即可再次点击，右侧标题和操作区不下移。
 4. 桌面端检查明暗主题、键盘、鼠标、强制颜色和减少动态效果。窄屏用触控方式确认「更多」可达，弹窗可关闭。具体命令与视觉基线见[测试规范](testing.md)。

@@ -55,7 +55,7 @@ export function createNotebookSidebar(
 function NotebookSidebarTitle({ notebookId }: { notebookId: string }) {
   const notebook = useNotebook(notebookId).data;
   return (
-    <Link to={`/collections/${notebookId}`} className="notebook-menu-title focus-ring mt-1.5 flex min-h-(--ob-control-height-md) min-w-0 items-center gap-2 text-base font-semibold leading-6 tracking-[-.01em] text-foreground hover:text-primary [&>.notebook-icon]:shrink-0" title={notebook?.title}>
+    <Link to={`/collections/${notebookId}`} className="notebook-menu-title focus-ring mt-1.5 flex min-h-(--ob-control-height-md) min-w-0 items-center text-base font-semibold leading-6 tracking-[-.01em] text-foreground hover:text-primary" title={notebook?.title}>
       <NotebookIdentity notebook={notebook} variant="sidebar" />
     </Link>
   );

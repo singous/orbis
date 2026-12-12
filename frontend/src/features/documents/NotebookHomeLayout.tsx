@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Card } from "@orbis/ui/card";
 import { ArrowLeft, ChevronRight } from "../../shared/ui/icons";
 import { ListTree, Network } from "@orbis/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@orbis/ui/tabs";
@@ -17,7 +18,7 @@ export function NotebookHomeLayout({ groupName, identity, actions, notice, child
         <Link to="/documents" className="inline-flex items-center gap-2 rounded-sm hover:text-foreground"><ArrowLeft aria-hidden="true" size={14} />我的文档</Link>
         {groupName ? <><ChevronRight aria-hidden="true" size={12} /><span>{groupName}</span></> : null}
       </nav>
-      <article className="min-h-[calc(100dvh-97px)] rounded-xl bg-card p-8 max-[600px]:p-5" aria-label="笔记本首页">
+      <Card render={<article />} appearance="panel" className="flex min-h-[calc(100dvh-97px)] flex-col p-8 max-[600px]:p-5" aria-label="笔记本首页">
         <header className="notebook-page-header mb-7 flex flex-wrap items-start justify-between gap-4">
           {identity}
           {actions}
@@ -28,7 +29,7 @@ export function NotebookHomeLayout({ groupName, identity, actions, notice, child
           <p className="max-w-[46rem] text-[13px] leading-6 text-muted-foreground">笔记本就像一本书，让多篇文档结构化，方便知识的创作与沉淀。</p>
         </section>
         {children}
-      </article>
+      </Card>
     </div>
   );
 }
@@ -37,13 +38,13 @@ const viewTabClassName = "h-8 flex-none px-1 text-sm after:bg-(--ob-icon-blue) h
 
 export function NotebookHomeViews({ directory, mindMap }: { directory: ReactNode; mindMap?: ReactNode }) {
   return (
-    <Tabs defaultValue="directory" className="gap-2">
+    <Tabs defaultValue="directory" className="flex-1 gap-2">
       <TabsList variant="line" aria-label="笔记本视图" className="w-full justify-start gap-5 border-b border-transparent px-0 group-data-horizontal/tabs:h-10">
         <TabsTrigger value="directory" className={viewTabClassName}><ListTree aria-hidden="true" className="size-[14px]" />目录</TabsTrigger>
         <TabsTrigger value="mind-map" disabled={!mindMap} className={viewTabClassName}><Network aria-hidden="true" className="size-[14px]" />脑图</TabsTrigger>
       </TabsList>
       <TabsContent value="directory">{directory}</TabsContent>
-      {mindMap ? <TabsContent value="mind-map">{mindMap}</TabsContent> : null}
+      {mindMap ? <TabsContent value="mind-map" className="flex flex-col">{mindMap}</TabsContent> : null}
     </Tabs>
   );
 }

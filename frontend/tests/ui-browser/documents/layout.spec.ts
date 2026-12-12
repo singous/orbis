@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { expectNoContinuingMotion, expectVisibleKeyboardFocus } from "../fixtures/media";
 import { documentEditorHTTP, documentId } from "../fixtures/document-editor";
 
@@ -251,6 +251,86 @@ test("notebook map and sidebar search follow the real directory hierarchy", asyn
   await expect(sidebar.getByRole("link", { name: notes[2].title, exact: true })).toBeVisible();
 });
 
+test("the notebook panel keeps its white surface and the map controls stay in the bottom corners", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.setViewportSize({ width: 1410, height: 978 });
+  await page.goto(`/collections/${notebooks[0].id}`);
+  const panel = page.getByRole("article", { name: "笔记本首页" });
+  await expect(panel.getByRole("link", { name: notes[0].title, exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const bounds = (await panel.boundingBox())!;
+  const shadow = await panel.evaluate(el => getComputedStyle(el).boxShadow);
+  expect(shadow).not.toBe("none");
+  await panel.hover();
+  await expect(panel).not.toHaveCSS("box-shadow", shadow);
+  await expect(panel).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.mouse.move(0, 0);
+  await expect(panel).toHaveCSS("box-shadow", shadow);
+  await panel.getByRole("tab", { name: "脑图" }).click();
+  const map = panel.getByRole("region", { name: "笔记本目录脑图" });
+  await expect(map).toBeVisible();
+  const hint = panel.getByText(/^默认展示一级/);
+  const controls = panel.getByRole("group", { name: "脑图视图控制" });
+  const positions = () => Promise.all([panel.boundingBox(), map.boundingBox(), hint.boundingBox(), controls.boundingBox()]);
+  const initial = await positions();
+  const [surface, , caption, toolbar] = initial;
+  expect(surface).toEqual(bounds);
+  expect(caption!.x).toBe(bounds.x + 32);
+  expect(toolbar!.x + toolbar!.width).toBe(bounds.x + bounds.width - 32);
+  expect(toolbar!.y + toolbar!.height).toBe(bounds.y + bounds.height - 32);
+  expect(caption!.y + caption!.height / 2).toBe(toolbar!.y + toolbar!.height / 2);
+  await expectMapCentered(map);
+  await map.getByRole("button", { name: /展开脑图分支/ }).click();
+  await expect(map.getByRole("link", { name: notes[1].title })).toBeVisible();
+  expect(await positions()).toEqual(initial);
+  for (const name of ["放大脑图", "放大脑图", "缩小脑图", "重置脑图视图"]) {
+    await controls.getByRole("button", { name }).click();
+    expect(await positions()).toEqual(initial);
+  }
+  await expectMapCentered(map);
+});
+
+async function expectMapCentered(map: Locator) {
+  await expect.poll(() => map.evaluate(region => {
+    const frame = region.getBoundingClientRect();
+    const graph = region.firstElementChild!.getBoundingClientRect();
+    const dx = graph.left + graph.width / 2 - frame.left - region.clientWidth / 2;
+    const dy = graph.top + graph.height / 2 - frame.top - region.clientHeight / 2;
+    return Math.max(Math.abs(dx), Math.abs(dy));
+  })).toBeLessThanOrEqual(0.5);
+}
+
+test("overflowing maps pan inside the viewport and reset to the center", async ({ page }) => {
+  const items = Array.from({ length: 12 }, (_, index) => ({
+    ...notes[0], id: `00000000-0000-4000-8000-${String(index + 100).padStart(12, "0")}`, position: index, title: `文档 ${index + 1}`,
+  }));
+  await page.route(url => url.pathname.endsWith(`/collections/${notebooks[0].id}/documents`), route =>
+    route.fulfill({ json: { code: "OK", message: "", request_id: "large-notebook-map", data: pageData(items) } }),
+  );
+  await page.setViewportSize({ width: 898, height: 888 });
+  await page.goto(`/collections/${notebooks[0].id}`);
+  await page.getByRole("tab", { name: "脑图" }).click();
+  const map = page.getByRole("region", { name: "笔记本目录脑图" });
+  const controls = page.getByRole("group", { name: "脑图视图控制" });
+  await expectMapCentered(map);
+  const initial = await controls.boundingBox();
+  const scroll = () => map.evaluate(el => ({ x: el.scrollLeft, y: el.scrollTop }));
+  const before = await scroll();
+  expect(before.x).toBeGreaterThan(0);
+  expect(before.y).toBeGreaterThan(0);
+  const { x, y } = (await map.boundingBox())!;
+  await page.mouse.move(x + 150, y + 120);
+  await page.mouse.down();
+  await page.mouse.move(x + 190, y + 160, { steps: 4 });
+  await page.mouse.up();
+  expect((await scroll()).y).toBeLessThan(before.y);
+  expect(await controls.boundingBox()).toEqual(initial);
+  await controls.getByRole("button", { name: "重置脑图视图" }).click();
+  await expectMapCentered(map);
+  await page.setViewportSize({ width: 1410, height: 978 });
+  await expectMapCentered(map);
+});
+
 for (const viewport of [{ width: 898, height: 888 }, { width: 1410, height: 978 }]) {
   test(`sidebar toggle stays level with the logo and the shelf stays in place at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -367,7 +447,7 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
     await expect(backdrop).toHaveCSS("padding", width === 390 ? "12px" : "28px");
     expect(notebook.padding).toBe(width === 390 ? "20px" : "32px");
     if (theme === "light") {
-      await expect(backdrop).toHaveCSS("background-color", "rgb(244, 245, 242)");
+      await expect(backdrop).toHaveCSS("background-color", "rgb(242, 244, 247)");
       await expect(cover).toHaveCSS("background-color", "rgb(255, 255, 255)");
     }
     expect(parseFloat(notebook.radius)).toBeGreaterThan(0);
@@ -395,12 +475,16 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
     expect(sidebarMetrics.back.height).toBeGreaterThanOrEqual(24);
     expect(sidebarMetrics.title.height).toBeGreaterThanOrEqual(24);
     expect(sidebarMetrics.title.width).toBeGreaterThan(0);
+    await expect(sidebar.locator(".notebook-menu-title")).toHaveText(notebooks[0].title);
+    await expect(sidebar.locator(".notebook-menu-title .notebook-icon")).toHaveCount(0);
+    await expect(cover.locator(".notebook-page-header .notebook-icon")).toBeVisible();
     await expect(sidebar.getByRole("button", { name: "定位当前文档", exact: true })).toBeDisabled();
 
     const firstRow = sidebar.locator('[data-note-id="00000000-0000-4000-8000-000000000006"] > .document-context-row');
     const actions = firstRow.locator(".document-context-actions");
     await expect(actions).toHaveCSS("width", "0px");
     await firstRow.hover();
+    if (theme === "light") await expect(firstRow).toHaveCSS("background-color", "rgb(242, 244, 247)");
     await expect.poll(() => actions.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(48);
     await expect(firstRow.getByRole("button", { name: "新建子文档 开始使用", exact: true })).toBeVisible();
     await firstRow.getByRole("button", { name: "文档操作 开始使用", exact: true }).click();

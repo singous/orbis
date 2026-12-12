@@ -31,4 +31,14 @@ export const Resource: StoryObj<typeof meta> = {
   },
 };
 
+export const Panel: StoryObj<typeof meta> = {
+  render: () => (
+    <Card appearance="panel" render={<article />} className="grid gap-3 p-8">
+      <strong>项目资料</strong>
+      <p>内容面板在聚焦和悬停时保留原有底色。</p>
+      <Button variant="secondary" className="w-fit">管理权限</Button>
+    </Card>
+  ),
+};
+
 export const Dark: StoryObj<typeof meta> = { ...Resource, globals: { theme: "dark" } };

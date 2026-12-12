@@ -8,7 +8,7 @@ Button 使用 `default`、`outline`、`secondary`、`ghost`、`destructive`、`l
 
 有底色的次要操作统一用 `Button variant="secondary"`。信息型 Chip 和标签使用 `Badge variant="info"`。需要交互的筛选项保留 Toggle 或 ToggleGroup 的按压语义。
 
-从 `@orbis/ui/card` 导入 `Card` 和 `cardVariants`。用 `<Card render={<article />} />` 保留原有语义，已有链接或拖拽节点可直接使用 `cardVariants()`。整面封面使用 `appearance="artwork"` 或 `cardVariants({ appearance: "artwork" })` 保留底图。卡片的点击、菜单权限和拖拽由业务组件处理。
+从 `@orbis/ui/card` 导入 `Card` 和 `cardVariants`。用 `<Card render={<article />} />` 保留原有语义，已有链接或拖拽节点可直接使用 `cardVariants()`。内容面板使用 `appearance="panel"` 保持当前主题的面板底色。整面封面使用 `appearance="artwork"` 或 `cardVariants({ appearance: "artwork" })` 保留底图。卡片的点击、菜单权限和拖拽由业务组件处理。
 
 Select 使用 Select/SelectTrigger/SelectValue/SelectContent/SelectItem 组合，选项标签需要在首次打开前显示时给 Root 提供 `items`。可见标签、描述和错误消息由表单拥有者与触发器显式关联。Dialog 使用 DialogHeader/Title/Description/Footer 组合标题和正文，采用上游的关闭与焦点 API。产品文案、请求生命周期、空值转换和保存失败恢复留在 `src/shared/ui` 的业务组合或相应 feature。
 

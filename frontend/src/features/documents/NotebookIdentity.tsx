@@ -10,10 +10,10 @@ type NotebookIdentityProps = {
   | { variant: "sidebar"; metadata?: never }
 );
 
-/** 笔记本的同一视觉身份，在封面、卡片和目录中保留各自的阅读层级。 */
+/** 侧栏只显示标题，笔记本封面保留图标和统计信息。 */
 export function NotebookIdentity({ notebook, variant, metadata }: NotebookIdentityProps) {
   const title = notebook?.title ?? "正在加载…";
-  if (variant === "sidebar") return <><NotebookIcon icon={notebook?.icon} size="sm" /><span className="truncate">{title}</span></>;
+  if (variant === "sidebar") return <span className="truncate">{title}</span>;
   if (!notebook) return <NotebookCoverPending metadata={metadata} />;
   return <NotebookCoverIdentity title={title} metadata={metadata}
     icon={<NotebookIcon icon={notebook.icon} size="lg" className="h-16 w-[54px] rounded-lg max-[600px]:size-11" />}

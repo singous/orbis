@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { ChevronDown, Maximize, Minus, Plus } from "@orbis/ui/icons";
@@ -17,6 +17,7 @@ const CHILD_GAP = 134;
 const BRANCH_STEP = 90;
 const CHILD_STEP = 46;
 const MAP_PADDING = 24;
+const DEFAULT_ZOOM = 100;
 const MIN_ZOOM = 50;
 const MAX_ZOOM = 150;
 const ZOOM_STEP = 25;
@@ -42,21 +43,41 @@ function layoutMindMap(items: NoteTreeItem[], expanded: ReadonlySet<string>) {
 
   const branches = items.map(note => visit(note));
   const rowsHeight = row ? (row - 1) * rowStep + NODE_HEIGHT : 0;
-  const height = Math.max(408, MAP_PADDING * 2 + rowsHeight);
-  const offset = (height - (MAP_PADDING * 2 + rowsHeight)) / 2;
-  for (const node of nodes) node.y += offset;
+  const height = MAP_PADDING * 2 + rowsHeight;
   const rootY = branches.length ? (branches[0].y + branches[branches.length - 1].y) / 2 : height / 2;
   return { nodes, rootY, height, width: right + MAP_PADDING };
+}
+
+function centerViewport(region: HTMLDivElement) {
+  region.scrollLeft = (region.scrollWidth - region.clientWidth) / 2;
+  region.scrollTop = (region.scrollHeight - region.clientHeight) / 2;
 }
 
 export function NotebookMindMap({ notebookId, title }: { notebookId: string; title: string }) {
   const tree = useNoteTree(notebookId);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
-  const [zoom, setZoom] = useState(100);
+  const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
   const map = useMemo(() => layoutMindMap(tree.data?.items ?? [], expanded), [tree.data, expanded]);
-  const scale = zoom / 100;
+  const scale = zoom / DEFAULT_ZOOM;
+  const showDefaultView = tree.isSuccess && map.nodes.length > 0 && zoom === DEFAULT_ZOOM;
+
+  // 小图由自动外边距居中。大图只在打开、复位和视口尺寸改变时对齐，拖动时保留位置。
+  useLayoutEffect(() => {
+    const region = scroller.current;
+    if (!region || !showDefaultView) return;
+    const center = () => centerViewport(region);
+    center();
+    const observer = new ResizeObserver(center);
+    observer.observe(region, { box: "border-box" });
+    return () => observer.disconnect();
+  }, [showDefaultView]);
+
+  function resetView() {
+    if (zoom === DEFAULT_ZOOM && scroller.current) centerViewport(scroller.current);
+    setZoom(DEFAULT_ZOOM);
+  }
 
   function startPan(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || event.pointerType === "touch" || (event.target as Element).closest("a,button")) return;
@@ -77,9 +98,19 @@ export function NotebookMindMap({ notebookId, title }: { notebookId: string; tit
   if (!map.nodes.length) return <p className="rounded-lg bg-sidebar p-6 text-sm text-muted-foreground">新建文档后，脑图会显示笔记本的目录结构。</p>;
 
   return (
-    <div className="grid gap-3.5">
-      <div ref={scroller} role="region" aria-label="笔记本目录脑图" tabIndex={0} className="max-h-[min(55dvh,600px)] min-h-48 min-w-0 cursor-grab overflow-auto overscroll-contain rounded-lg active:cursor-grabbing" onPointerDown={startPan} onPointerMove={pan} onLostPointerCapture={() => { drag.current = null; }}>
-        <div className="relative overflow-hidden min-[1280px]:ms-24" style={{ width: map.width * scale, height: map.height * scale }}>
+    <div className="flex min-w-0 flex-1 flex-col gap-3.5">
+      {/* 画布只占面板剩余空间。节点数量和缩放比例只影响内部滚动范围。 */}
+      <div
+        ref={scroller}
+        role="region"
+        aria-label="笔记本目录脑图"
+        tabIndex={0}
+        className="flex min-h-48 min-w-0 flex-1 cursor-grab overflow-auto overscroll-contain rounded-lg [contain:size] active:cursor-grabbing"
+        onPointerDown={startPan}
+        onPointerMove={pan}
+        onLostPointerCapture={() => { drag.current = null; }}
+      >
+        <div className="relative m-auto shrink-0 overflow-hidden" style={{ width: map.width * scale, height: map.height * scale }}>
           <div className="absolute start-0 top-0 origin-top-left" style={{ width: map.width, height: map.height, transform: `scale(${scale})` }}>
             <svg className="pointer-events-none absolute inset-0 text-(--ob-notebook-map-line)" width={map.width} height={map.height} fill="none" stroke="currentColor" aria-hidden="true">
               {map.nodes.map(({ note, x, y, parent }) => {
@@ -104,13 +135,13 @@ export function NotebookMindMap({ notebookId, title }: { notebookId: string; tit
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>默认展示一级 · 点击箭头逐层展开 · 点击标题打开页面</span>
-        <div className="flex items-center gap-1">
+        <div role="group" aria-label="脑图视图控制" className="ms-auto flex shrink-0 items-center gap-1">
           <Button type="button" size="icon-sm" variant="ghost" aria-label="缩小脑图" disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(value => value - ZOOM_STEP)}><Minus aria-hidden="true" /></Button>
           <output aria-label="脑图缩放比例" className="min-w-10 text-center tabular-nums">{zoom}%</output>
           <Button type="button" size="icon-sm" variant="ghost" aria-label="放大脑图" disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(value => value + ZOOM_STEP)}><Plus aria-hidden="true" /></Button>
-          <Button type="button" size="icon-sm" variant="ghost" aria-label="重置脑图视图" onClick={() => { setZoom(100); scroller.current?.scrollTo(0, 0); }}><Maximize aria-hidden="true" /></Button>
+          <Button type="button" size="icon-sm" variant="ghost" aria-label="重置脑图视图" onClick={resetView}><Maximize aria-hidden="true" /></Button>
         </div>
       </div>
     </div>
