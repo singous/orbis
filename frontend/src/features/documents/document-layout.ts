@@ -1,5 +1,11 @@
 import { cn } from "@orbis/ui/cn";
 
+// 封面页头的两个按钮沿用 34 px 的局部尺寸，和标题行对齐。
+const notebookActionHeight = "h-[34px]";
+export const notebookHeaderActions = {
+  create: cn(notebookActionHeight, "gap-2 px-3!"),
+  more: cn(notebookActionHeight, "aspect-square w-auto"),
+};
 
 const highlightedTreeFocus = "forced-colors:group-focus-within/document-row:focus-visible:outline-[HighlightText]!";
 
@@ -10,7 +16,12 @@ export const documentTreeStyles = {
   tools: "document-tree-tools flex gap-0",
   tree: "document-context-tree grid grid-cols-[minmax(0,1fr)] gap-0",
   item: "document-context-item min-w-0 [&+.document-context-item]:mt-1 data-[dragging=true]:relative data-[dragging=true]:z-2 data-[dragging=true]:opacity-65 data-[dragging=true]:[&_.document-context-link]:cursor-grabbing data-[drop-target=true]:[&>.document-context-row]:outline-solid data-[drop-target=true]:[&>.document-context-row]:outline-2 data-[drop-target=true]:[&>.document-context-row]:outline-primary data-[drop-target=true]:[&>.document-context-row]:-outline-offset-2",
-  row: "document-context-row group/document-row flex min-h-[38px] min-w-0 items-center gap-0 rounded-md py-0 pe-1 ps-[calc(4px+var(--document-depth,0)*var(--document-tree-indent))] [--document-row-actions-width:0px] data-[editable=true]:[--document-row-actions-width:calc(2*var(--ob-control-height-sm))] pointer-coarse:data-[editable=true]:[--document-row-actions-width:var(--ob-control-height-sm)] @max-[190px]/document-directory:data-[editable=true]:[--document-row-actions-width:var(--ob-control-height-sm)] text-foreground [--ob-tree-control-color:var(--muted-foreground)] transition-colors duration-(--ob-motion-feedback) hover:bg-(--accent) hover:text-(--accent-foreground) hover:[--ob-tree-control-color:var(--accent-foreground)] focus-within:bg-(--accent) focus-within:text-(--accent-foreground) focus-within:[--ob-tree-control-color:var(--accent-foreground)] [&:has([data-menu-open=true])]:bg-(--accent) [&:has([data-menu-open=true])]:text-(--accent-foreground) [&:has([data-menu-open=true])]:[--ob-tree-control-color:var(--accent-foreground)] data-[document-drag-row=true]:touch-pan-y data-[document-drag-row=true]:select-none data-[document-drag-row=true]:[&_.document-context-link]:cursor-pointer motion-reduce:transition-none",
+  row: (active: boolean) => cn(
+    "document-context-row group/document-row flex min-h-[38px] min-w-0 items-center gap-0 rounded-md py-0 pe-1 ps-[calc(4px+var(--document-depth,0)*var(--document-tree-indent))] [--document-row-actions-width:0px] data-[editable=true]:[--document-row-actions-width:calc(2*var(--ob-control-height-sm))] pointer-coarse:data-[editable=true]:[--document-row-actions-width:var(--ob-control-height-sm)] @max-[190px]/document-directory:data-[editable=true]:[--document-row-actions-width:var(--ob-control-height-sm)] transition-colors duration-(--ob-motion-feedback) data-[document-drag-row=true]:touch-pan-y data-[document-drag-row=true]:select-none data-[document-drag-row=true]:[&_.document-context-link]:cursor-pointer motion-reduce:transition-none",
+    active
+      ? "is-active bg-sidebar-accent text-sidebar-accent-foreground [--ob-tree-control-color:var(--sidebar-accent-foreground)]"
+      : "text-foreground [--ob-tree-control-color:var(--muted-foreground)] hover:bg-(--accent) hover:text-(--accent-foreground) hover:[--ob-tree-control-color:var(--accent-foreground)] focus-within:bg-(--accent) focus-within:text-(--accent-foreground) focus-within:[--ob-tree-control-color:var(--accent-foreground)] [&:has([data-menu-open=true])]:bg-(--accent) [&:has([data-menu-open=true])]:text-(--accent-foreground) [&:has([data-menu-open=true])]:[--ob-tree-control-color:var(--accent-foreground)]",
+  ),
   link: cn("document-context-link flex min-w-0 flex-1 items-center self-stretch px-0.5 py-2 text-[13px] font-normal leading-5 text-inherit no-underline focus-visible:rounded-sm focus-ring focus-visible:-outline-offset-2 [&>span]:min-w-0 [&>span]:truncate", highlightedTreeFocus),
   prefix: "document-tree-prefix flex w-[var(--document-tree-toggle-column,var(--ob-control-height-sm))] shrink-0 items-center justify-center",
   disclosure: cn("document-tree-disclosure grid h-(--ob-control-height-sm) w-(--ob-control-height-sm) min-w-(--ob-control-height-sm) shrink-0 place-items-center p-0 aria-expanded:bg-transparent text-[color:var(--ob-tree-control-color,var(--muted-foreground))] [&>svg]:transition-transform [&>svg]:duration-(--ob-motion-feedback) aria-[expanded=false]:[&>svg]:-rotate-90 motion-reduce:[&>svg]:transition-none", highlightedTreeFocus),

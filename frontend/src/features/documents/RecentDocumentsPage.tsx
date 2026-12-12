@@ -10,6 +10,7 @@ import { ArrowDown, ArrowUpRight, BookOpen, Copy, MoreHorizontal } from "@orbis/
 import type { Note } from "../../shared/api/schemas";
 import { reportError } from "../../shared/api/request-feedback";
 import { LoadingState } from "../../shared/ui/LoadingState";
+import { documentColumnClassName } from "../../shared/ui/PageContainer";
 import { PageHeader } from "../../shared/ui/PageHeader";
 import { DocumentKindIcon } from "./DocumentKindIcon";
 import { DocumentLink } from "./DocumentLink";
@@ -67,7 +68,7 @@ export function RecentDocumentsPage() {
   return (
     <DocumentShell>
       <div className="min-h-full bg-card">
-        <div className="mx-auto w-full max-w-[1440px] px-[clamp(20px,3.25vw,44px)] pt-[37px] pb-10 max-[640px]:pt-6">
+        <div className={`${documentColumnClassName} pb-10`}>
           <PageHeader title="最近编辑" description="数据表、画板与文档，按最后编辑时间排序" className="mb-7 border-0 pb-0 max-[641px]:pb-0" />
           <div className="mb-7 flex flex-wrap items-center gap-3">
             <SearchField

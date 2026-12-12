@@ -18,6 +18,7 @@ import { authStore } from "../../shared/auth/auth-store";
 import { ChevronDown, FilePlus2, Home, MoreHorizontal, Pin, Plus, Settings2 } from "../../shared/ui/icons";
 import { canMutateWorkspaceContent } from "../workspace/capabilities";
 import { usePinnedNotebooks } from "./pinned-notebooks";
+import { notebookHeaderActions } from "./document-layout";
 import { NotebookIdentity } from "./NotebookIdentity";
 import { notebookSidebarLayout } from "./NotebookSidebarLayout";
 import { NotebookShortcuts } from "./NotebookShortcuts";
@@ -143,7 +144,7 @@ export function NotebookCreateAction({ creation, placement = "sidebar" }: { crea
       <DropdownMenuTrigger
         disabled={creation.creating}
         render={header ? (
-          <Button type="button" size="sm" className="h-[34px] gap-2 px-3!" aria-label="新建内容" startIcon={<Plus />} endIcon={<ChevronDown />}>
+          <Button type="button" size="sm" className={notebookHeaderActions.create} aria-label="新建内容" startIcon={<Plus />} endIcon={<ChevronDown />}>
             新建
           </Button>
         ) : (

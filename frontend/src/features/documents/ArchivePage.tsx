@@ -163,6 +163,7 @@ export function ArchivePage() {
   return (
     <DocumentShell>
       <PageContainer
+        column="document"
         title="回收站"
         description={
           canRestore

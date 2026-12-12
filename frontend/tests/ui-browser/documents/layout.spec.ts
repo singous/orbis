@@ -254,6 +254,58 @@ test("notebook map and sidebar search follow the real directory hierarchy", asyn
   await expect(sidebar.getByRole("link", { name: notes[2].title, exact: true })).toBeVisible();
 });
 
+test("current document keeps its navigation colors through hover, the menu and focus return", async ({ page }) => {
+  await documentEditorHTTP(page);
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto(`/documents/${documentId}`);
+  const row = page.locator(".document-context-row.is-active");
+  const link = row.locator('[aria-current="page"]');
+  const more = row.getByRole("button", { name: /^文档操作/ });
+  const expectCurrent = async () => {
+    await expect(row).toHaveCSS("background-color", "rgb(232, 238, 251)");
+    await expect(link).toHaveCSS("color", "rgb(27, 93, 220)");
+  };
+  await expectCurrent();
+  await link.hover();
+  await expect(more).toBeVisible();
+  await expectCurrent();
+  await more.click();
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("menu", { name: /^文档操作/ })).toBeVisible();
+  await expectCurrent();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await expectCurrent();
+});
+
+test("document sections share a desktop heading position", async ({ page }) => {
+  await page.route("**/quick-notes/summary", route => route.fulfill({
+    json: { code: "OK", message: "", request_id: "summary", data: { total: 0, untagged: 0, deleted: 0 } },
+  }));
+  // 最近编辑有纵向滚动条，其他三页可完整放下。
+  const many = Array.from({ length: 20 }, (_, index) => ({
+    ...notes[0], id: `00000000-0000-4000-8000-${String(400 + index).padStart(12, "0")}`, title: `文档 ${index}`,
+  }));
+  await page.route(url => url.pathname.endsWith("/documents") && !url.pathname.includes("/collections/") && url.pathname.includes("/api/"),
+    route => route.fulfill({ json: { code: "OK", message: "", request_id: "long-list", data: pageData(many) } }));
+  for (const width of [1410, 1200, 1920]) {
+    await page.setViewportSize({ width, height: 978 });
+    let origin: { x: number; y: number } | undefined;
+    for (const path of ["/documents", "/documents/recent", "/documents/quick-notes", "/documents/archive"]) {
+      await page.goto(path);
+      const heading = page.locator("#workspace-main-content h1").first();
+      await expect(heading).toBeVisible();
+      if (path === "/documents/recent") {
+        await expect.poll(() => page.locator(".workspace-content").evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const { x, y } = (await heading.boundingBox())!;
+      origin ??= { x, y };
+      expect({ x, y }, `${path} at ${width}px`).toEqual(origin);
+    }
+  }
+});
+
 test("the notebook header aligns navigation and keeps the bright create button keyboard accessible", async ({ page }) => {
   await page.setViewportSize({ width: 1410, height: 978 });
   await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
@@ -274,6 +326,9 @@ test("the notebook header aligns navigation and keeps the bright create button k
   const primary = page.getByRole("button", { name: "新建内容", exact: true });
   await expect(primary).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expect(primary.locator("[data-icon]")).toHaveCount(2);
+  await expect(primary).toHaveCSS("height", "34px");
+  const more = page.getByRole("article", { name: "笔记本首页" }).getByRole("button", { name: "笔记本操作", exact: true });
+  expect(await more.boundingBox()).toMatchObject({ width: 34, height: 34 });
   const center = async (item: Locator) => {
     const rect = (await item.boundingBox())!;
     return rect.y + rect.height / 2;
@@ -424,6 +479,7 @@ test("the shelf highlights the whole card without resizing it or changing the co
   await expect(cover).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await expect(shelf).toHaveCSS("background-color", "rgb(242, 244, 247)");
+  await expect(shelf.locator('.page-actions [data-icon="inline-start"]')).toHaveCount(2);
   await expect(shelf.getByRole("button", { name: "新建分组", exact: true })).toHaveCSS("background-color", "rgb(231, 234, 239)");
   await expect(card).toHaveCSS("background-color", "rgb(252, 252, 253)");
   await expect(more).toHaveCSS("opacity", "0");
