@@ -18,7 +18,7 @@ export function NotebookShelfLayout({ description, actions, children }: { descri
 
 export function NotebookShelfActions({ onCreateGroup, onCreateNotebook }: { onCreateGroup?: () => void; onCreateNotebook?: () => void }) {
   return <>
-    <Button variant="secondary" size="lg" className="gap-[7px] bg-(--ob-notebook-create-group) px-3.5 text-[13px] font-semibold hover:bg-[color-mix(in_oklab,var(--ob-notebook-create-group),var(--foreground)_5%)]" disabled={!onCreateGroup} onClick={onCreateGroup}><FolderPlus aria-hidden="true" />新建分组</Button>
+    <Button variant="secondary" size="lg" className="gap-[7px] px-3.5 text-[13px] font-semibold" disabled={!onCreateGroup} onClick={onCreateGroup}><FolderPlus aria-hidden="true" />新建分组</Button>
     <Button size="lg" className="gap-[7px] px-3.5 text-[13px] font-semibold" disabled={!onCreateNotebook} onClick={onCreateNotebook}><Plus aria-hidden="true" />新建笔记本</Button>
   </>;
 }

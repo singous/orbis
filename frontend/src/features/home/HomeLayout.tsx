@@ -2,9 +2,12 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { SearchField } from "@orbis/ui/search-field";
 import { ArrowRight } from "@orbis/ui/icons";
 import { Button } from "@orbis/ui/button";
+import { cardVariants } from "@orbis/ui/card";
 import { cn } from "@orbis/ui/cn";
 
-export const homeCardClassName = "home-card min-w-0 rounded-xl border border-transparent bg-card p-4 min-[541px]:p-6";
+export const homeCardClassName = cardVariants({
+  className: "home-card min-w-0 rounded-xl border border-transparent p-4 min-[541px]:p-6",
+});
 
 /** 首页与启动占位共用几何，加载完成时保持列宽、留白和标题位置。 */
 export function HomeSurface({ className, ...props }: ComponentProps<"div">) {

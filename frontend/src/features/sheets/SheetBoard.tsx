@@ -1,3 +1,4 @@
+import { cardVariants } from "@orbis/ui/card";
 import { Pagination } from "@orbis/ui/pagination";
 import "./grid.css";
 import { cn } from "@orbis/ui/cn";
@@ -189,7 +190,9 @@ function ColumnRecords({
                 style={{ transform: `translateY(${item.start}px)` }}
               >
                 <article
-                  className="sheet-board-card m-0 flex w-full cursor-pointer flex-col items-stretch gap-3 rounded-[12px] border border-border bg-card p-4 text-left [box-shadow:var(--shadow-sm)] hover:border-border hover:[box-shadow:var(--shadow-md)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className={cardVariants({
+                    className: "sheet-board-card m-0 flex w-full cursor-pointer flex-col items-stretch gap-3 rounded-[12px] border border-transparent p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  })}
                   draggable={!readOnly && !c.busy}
                   onDragStart={(e) =>
                     e.dataTransfer.setData(

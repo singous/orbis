@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "zustand";
 import { z } from "zod";
+import { Badge } from "@orbis/ui/badge";
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@orbis/ui/dropdown-menu";
@@ -144,7 +145,7 @@ export function DocumentOverviewPage() {
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="min-w-0"><CollapsibleTrigger className={groupTitleClassName}>
           <ChevronDown className={cn("shrink-0", collapsed && "-rotate-90")} size={16} aria-hidden="true" /><span className="truncate">{group.name}</span>
-          {group.is_default ? <span className={countClassName}>默认</span> : null}<span className={countClassName}>{items.length} 个笔记本</span>
+          {group.is_default ? <Badge variant="info" className="h-6 rounded-md border-0 text-[11px]">默认</Badge> : null}<span className={countClassName}>{items.length} 个笔记本</span>
         </CollapsibleTrigger></h2>
         {canEdit ? <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" aria-label={`在 ${group.name} 新建笔记本`} onClick={() => setDialog({ type: "notebook", groupId: group.id })}><Plus aria-hidden="true" />笔记本</Button>

@@ -83,7 +83,7 @@ PNG/ICO 导出使用项目锁定的 Playwright 与 Chromium（首次使用需执
 
 ## UI 尺寸与交互规范
 
-[Orbis 界面设计规范](packages/ui/docs/styling.md) 统一说明配色、工作区背景、按钮层级、卡片边缘与交互状态。调整「开始」页时，先区分书架、笔记本卡片和单个笔记本首页的样式范围。
+[Orbis 界面设计规范](packages/ui/docs/styling.md) 统一说明配色、工作区导航、按钮层级、Chip、标签和交互卡片。按用途选择公共变体，同类控件跨页面复用。
 
 页面通过 `@orbis/ui/<component>` 使用基于 shadcn `base-nova` 和 Base UI 的控件。产品文案、保存、草稿和确认策略由业务模块或共享业务组件负责。沿用组件的 `size` 与 `variant`，使用 Tailwind 工具类控制外部布局。
 

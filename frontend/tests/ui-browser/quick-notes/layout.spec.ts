@@ -60,6 +60,29 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
   });
 }
 
+test("note cards share the raised hover and focus treatment and use blue tag chips", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto("/documents/quick-notes");
+  const card = page.getByRole("article", { name: "随手记记录" });
+  const chip = card.getByText(tag.name, { exact: true });
+  await expect(chip).toHaveCSS("background-color", "rgb(232, 238, 251)");
+  await expect(chip).toHaveCSS("color", "rgb(27, 93, 220)");
+  await expect(card).toHaveCSS("background-color", "rgb(252, 252, 253)");
+  await page.evaluate(() => document.fonts.ready);
+  const initial = await card.boundingBox();
+  const shadow = await card.evaluate(element => getComputedStyle(element).boxShadow);
+  expect(shadow).not.toBe("none");
+  await card.hover();
+  await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(card).not.toHaveCSS("box-shadow", shadow);
+  expect(await card.boundingBox()).toEqual(initial);
+  await card.getByRole("button").first().focus();
+  await page.mouse.move(0, 0);
+  await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.getByRole("button", { name: "卡片视图", exact: true }).focus();
+  await expect(card).toHaveCSS("box-shadow", shadow);
+});
+
 test("quick note expansion overrides compact heights at inclusive responsive boundaries", async ({ page }) => {
   await page.goto("/documents/quick-notes");
   const composer = page.getByRole("region", { name: "快速记录", exact: true });

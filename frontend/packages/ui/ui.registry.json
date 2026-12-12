@@ -87,8 +87,8 @@
       "sourceChecksum": "sha256:ccc20021cdcbf0fb23c0d4d28f1da4adde8e51ba59f4b11dd2722ed97a5ee3a4",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1793597672507,
-      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles."
+      "updatedAt": 1797087683029,
+      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Adds an optional info variant for blue tags and chips, with a system-color fallback."
     },
     "spinner": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/spinner.json",

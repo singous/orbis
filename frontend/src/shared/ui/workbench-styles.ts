@@ -1,3 +1,5 @@
+import { cardVariants } from "@orbis/ui/card";
+
 /** Shared Orbis workbench geometry; uncommon dimensions preserve the existing layouts. */
 export const workbenchStyles = {
   section: "workbench-section mb-[38px] max-[560px]:mb-[30px]",
@@ -6,7 +8,9 @@ export const workbenchStyles = {
   sectionCount: "text-xs leading-[18px] text-muted-foreground",
   more: "workbench-more inline-flex items-center gap-[5px] whitespace-nowrap text-xs font-normal leading-[18px] text-muted-foreground hover:text-foreground",
   resourceGrid: "workbench-resource-grid grid grid-cols-2 gap-x-4 gap-y-[13px] max-[850px]:grid-cols-1",
-  resourceCard: "workbench-resource-card flex min-h-[84px] min-w-0 items-center gap-[17px] rounded-[15px] border border-transparent bg-card px-5 py-[17px] transition-colors duration-(--ob-motion-feedback) hover:bg-accent motion-reduce:transition-none max-[560px]:gap-3 max-[560px]:p-4",
+  resourceCard: cardVariants({
+    className: "workbench-resource-card flex min-h-[84px] min-w-0 items-center gap-[17px] rounded-[15px] border border-transparent px-5 py-[17px] max-[560px]:gap-3 max-[560px]:p-4",
+  }),
   resourceIcon: "workbench-resource-icon grid size-10 shrink-0 place-items-center rounded-xl text-(--muted-foreground)",
   resourceCopy: "workbench-resource-copy flex min-w-0 flex-1 flex-col gap-[5px]",
   resourceTitle: "m-0 truncate text-sm font-medium leading-5 text-foreground",

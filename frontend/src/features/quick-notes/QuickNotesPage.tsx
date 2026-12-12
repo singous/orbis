@@ -3,7 +3,7 @@ import { SearchField } from "@orbis/ui/search-field";
 import { Spinner } from "@orbis/ui/spinner";
 import { cn } from "@orbis/ui/cn";
 import { PageHeader } from "../../shared/ui/PageHeader";
-import { cardSurfaceClassName } from "../../shared/ui/surface-styles";
+import { Card } from "@orbis/ui/card";
 import { reportError } from "../../shared/api/request-feedback";
 import { newUUID } from "../../shared/ids";
 import { useEffect, useRef, useState } from "react";
@@ -57,13 +57,13 @@ function NoteCard({ note, tags, canEdit, disabled, onEdit, onPatch }: { note: Qu
     { id: "archive", label: "移入回收站", Icon: Trash2, run: () => onPatch({ is_deleted: true }) },
   ];
   // 截断高度与上面的溢出测量保持相同像素值，缩放后也保留展开入口。
-  return <article className={cn(cardSurfaceClassName, "quick-note-card rounded-xl px-6 py-4 transition-colors hover:bg-accent forced-colors:hover:bg-card [@media(max-width:650px)]:px-4")} aria-label="随手记记录">
+  return <Card render={<article />} className="quick-note-card border border-transparent px-6 py-4 [@media(max-width:650px)]:px-4" aria-label="随手记记录">
     <header className="quick-note-card-heading mb-4 flex flex-wrap items-center gap-2 text-xs leading-5 text-(--muted-foreground)"><time dateTime={new Date(note.updated_at_ms).toISOString()}>更新于 {noteTime.format(note.updated_at_ms)}</time>{note.is_pinned ? <Pin aria-label="已置顶" size={14} /> : null}
       {canEdit ? <div className="quick-note-card-actions ms-auto flex items-center gap-0.5 text-muted-foreground">{actions.map(({ id, label, Icon, run }) => <Button key={id} size="icon-sm" disabled={disabled} aria-label={label} title={label} onClick={run} variant="ghost"><Icon size={15} /></Button>)}</div> : null}
     </header>
     <div className={cn("quick-note-card-content quick-note-content overflow-hidden text-sm leading-(--ob-prose-body-leading) wrap-anywhere", expanded ? "max-h-none" : "max-h-[320px]")} ref={content}><ContentRenderer blocks={editorBlocks(note.blocks)} /></div>
-    <footer className="quick-note-card-footer mt-3 flex items-end justify-between gap-2"><div className="quick-note-card-tags flex min-w-0 flex-wrap gap-1">{note.tag_ids.map(id => <Badge key={id} className="h-auto max-w-full wrap-anywhere" variant="secondary">{tags.find(tag => tag.id === id)?.name ?? "标签"}</Badge>)}</div>{overflow || expanded ? <Button size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} variant="ghost"><ChevronDown size={14} />{expanded ? "收起" : "展开"}</Button> : null}</footer>
-  </article>;
+    <footer className="quick-note-card-footer mt-3 flex items-end justify-between gap-2"><div className="quick-note-card-tags flex min-w-0 flex-wrap gap-1">{note.tag_ids.map(id => <Badge key={id} className="h-auto max-w-full wrap-anywhere" variant="info">{tags.find(tag => tag.id === id)?.name ?? "标签"}</Badge>)}</div>{overflow || expanded ? <Button size="sm" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} variant="ghost"><ChevronDown size={14} />{expanded ? "收起" : "展开"}</Button> : null}</footer>
+  </Card>;
 }
 
 type PendingPatch = { id: string; body: { operation_id: string; expected_version: number; is_pinned?: boolean; is_deleted?: boolean } };
@@ -128,7 +128,7 @@ function QuickNotesWorkspace() {
             <ToggleGroup className="quick-notes-tag-toggle-group max-w-full flex-wrap justify-start" aria-label="按标签筛选" value={[filter.tag || "all"]}
               onValueChange={([tag]) => { if (tag) chooseTag(tag === "all" ? "" : tag); }}>
               <ToggleGroupItem value="all" className="max-w-full whitespace-normal wrap-anywhere">{filter.deleted ? "回收站" : "全部"} {summary.data ? `(${filter.deleted ? summary.data.deleted : summary.data.total})` : ""}</ToggleGroupItem>
-              {!filter.deleted && tagItems.map(tag => <ToggleGroupItem key={tag.id} value={tag.id} className="max-w-full whitespace-normal wrap-anywhere">{tag.name} ({tag.count})</ToggleGroupItem>)}
+              {!filter.deleted && tagItems.map(tag => <ToggleGroupItem key={tag.id} value={tag.id} className="max-w-full whitespace-normal wrap-anywhere aria-pressed:bg-info aria-pressed:text-info-foreground">{tag.name} ({tag.count})</ToggleGroupItem>)}
             </ToggleGroup>
             {canEdit ? <Button className="quick-notes-manage-tags" size="icon" aria-label="管理标签" title="管理标签" onClick={() => setTagManager(true)} variant="ghost"><Tags size={16} /></Button> : null}
           </div>

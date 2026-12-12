@@ -6,6 +6,7 @@ import { InlineAlert } from "@orbis/ui/inline-alert";
 import { authStore } from "../../shared/auth/auth-store";
 import { reportError } from "../../shared/api/request-feedback";
 import { formatDate } from "../../shared/format/date";
+import { cardVariants } from "@orbis/ui/card";
 import { Button, buttonVariants } from "@orbis/ui/button";
 import { ArrowRight, CalendarDays, FileText } from "@orbis/ui/icons";
 import { illustrationTextureClassName } from "../../shared/ui/surface-styles";
@@ -126,7 +127,14 @@ export function HomePage() {
                 const cover = notebookCover(notebook.id);
                 return <Link
                   key={notebook.id}
-                  className={`home-notebook focus-ring relative isolate flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border-s-4 border-(--ob-book-spine) p-3 text-(--ob-book-cover-ink) transition-colors hover:bg-accent hover:text-accent-foreground motion-reduce:transition-none @min-[30rem]/home:flex-col @min-[30rem]/home:items-start @min-[30rem]/home:gap-3 ${cover.surface}`}
+                  className={cardVariants({
+                    appearance: "artwork",
+                    className: [
+                      "home-notebook focus-ring relative isolate flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border-s-4 border-(--ob-book-spine) p-3 text-(--ob-book-cover-ink)",
+                      "@min-[30rem]/home:flex-col @min-[30rem]/home:items-start @min-[30rem]/home:gap-3",
+                      cover.surface,
+                    ],
+                  })}
                   to={`/collections/${notebook.id}`}
                   title={notebook.title}
                 >

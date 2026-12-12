@@ -4,6 +4,7 @@ import path from "node:path";
 const geometryTokens = new Set(["available-width", "available-height", "anchor-width", "anchor-height", "transform-origin"]);
 const standardThemeTokens = new Set([
   "background", "foreground", "card", "card-foreground", "popover", "popover-foreground", "primary", "primary-foreground",
+  "card-surface", "card-surface-active", "card-shadow", "card-shadow-active", "info", "info-foreground",
   "secondary", "secondary-foreground", "muted", "muted-foreground", "accent", "accent-foreground", "destructive",
   "border", "input", "ring", "radius", "radius-sm", "radius-md", "radius-lg", "radius-xl", "radius-2xl", "radius-3xl", "radius-4xl",
   "font-sans", "font-heading", "font-mono", "spacing", "ease-out",
@@ -204,6 +205,7 @@ const globalStyleRules = {
     ["@layer base / @media (forced-colors: active)", [":root", '[data-theme="light"]', '[data-theme="dark"]', ".light", ".dark"], [
       "--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground",
       "--primary", "--primary-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground",
+      "--info", "--info-foreground", "--card-surface", "--card-surface-active",
       "--accent", "--accent-foreground", "--destructive", "--border", "--input", "--ring",
       "--sidebar", "--sidebar-foreground", "--sidebar-primary", "--sidebar-primary-foreground",
       "--sidebar-accent", "--sidebar-accent-foreground", "--sidebar-border", "--sidebar-ring",

@@ -25,7 +25,7 @@ import { Spinner } from "@orbis/ui/spinner";
 | 输入与选择 | `input`、`input-group`、`search-field`、`textarea`、`field`、`select`、`combobox`、`radio-group`、`checkbox`、`color-picker` |
 | 导航与组织 | `tabs`、`pagination`、`breadcrumb`、`collapsible`、`separator` |
 | 浮层 | `dialog`、`alert-dialog`、`sheet`、`dropdown-menu`、`popover`、`tooltip`、`portal` |
-| 信息与反馈 | `avatar`、`badge`、`kbd`、`empty`、`inline-alert`、`toast`、`spinner`、`progress`、`skeleton` |
+| 信息与反馈 | `card`、`avatar`、`badge`、`kbd`、`empty`、`inline-alert`、`toast`、`spinner`、`progress`、`skeleton` |
 
 Button 的 `render`、复合 Select/Dialog/Avatar、原生事件和上游类型可直接使用。架构检查禁止重新引入旧 shared 控件适配层。
 

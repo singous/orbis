@@ -212,7 +212,7 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
               <p className="truncate font-medium" title={member.name}>{member.name}</p>
               <p className="truncate text-xs text-muted-foreground" title={member.email}>{member.email}</p>
             </div>
-            <Badge variant="secondary">{member.role === "editor" ? "可编辑" : "可查看"}</Badge>
+            <Badge variant={member.role === "editor" ? "info" : "secondary"}>{member.role === "editor" ? "可编辑" : "可查看"}</Badge>
             <ConfirmAction
               title="移除协作者"
               description={`移除 ${member.name} 的这份文档授权。工作区成员已有的权限仍由工作区管理。`}

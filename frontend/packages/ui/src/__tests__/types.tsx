@@ -17,6 +17,7 @@ import { Checkbox } from "@orbis/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@orbis/ui/tabs";
 import { Toggle } from "@orbis/ui/toggle";
 import { Badge } from "@orbis/ui/badge";
+import { Card, cardVariants } from "@orbis/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@orbis/ui/avatar";
 import { Spinner } from "@orbis/ui/spinner";
 
@@ -72,6 +73,10 @@ import { Spinner } from "@orbis/ui/spinner";
 <Checkbox id="field" checked={false} onCheckedChange={checked => { const value: boolean = checked; void value; }} ref={createRef<HTMLElement>()} />;
 <Toggle pressed onPressedChange={() => {}}>粗体</Toggle>;
 <Tabs value={0} onValueChange={() => {}}><TabsList><TabsTrigger value={0}>零</TabsTrigger></TabsList><TabsContent value={0}>内容</TabsContent></Tabs>;
+<Card render={<article />}><Badge variant="info">标签</Badge></Card>;
+<a className={cardVariants({ appearance: "artwork" })} href="/home">首页</a>;
+// @ts-expect-error card appearances describe styling, not business types.
+<Card appearance="notebook" />;
 <Badge variant="outline" render={<a href="/" />}>链接</Badge>;
 // @ts-expect-error native Badge uses variant rather than the old tone contract.
 <Badge tone="neutral">标签</Badge>;

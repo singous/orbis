@@ -1,3 +1,4 @@
+import { cardVariants } from "@orbis/ui/card";
 import { Pagination } from "@orbis/ui/pagination";
 import { tableEmptyClassName } from "./table-chrome";
 import { reportError } from "../../shared/api/request-feedback";
@@ -117,7 +118,9 @@ function BoardColumn({
         {page?.records.map((record) => (
           <button
             type="button"
-            className="flex flex-col gap-[9px] rounded-[7px] border border-border bg-card p-3 text-left text-inherit [box-shadow:var(--ob-shadow-table-card)] focus-visible:outline-2 focus-visible:outline-primary"
+            className={cardVariants({
+              className: "flex flex-col gap-[9px] rounded-[7px] border border-transparent p-3 text-left text-inherit focus-visible:outline-2 focus-visible:outline-primary",
+            })}
             draggable={!host.readOnly}
             onDragStart={(event) =>
               event.dataTransfer.setData(

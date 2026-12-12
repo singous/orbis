@@ -40,13 +40,20 @@ test("neutral desktop hover highlights targets without moving the rows", async (
   for (const target of [
     page.getByRole("link", { name: "最近编辑", exact: true }),
     row,
-    page.locator(".home-notebook").first(),
   ]) {
     const before = await target.boundingBox();
     await target.hover();
     await expect(target).toHaveCSS("background-color", "rgb(241, 242, 243)");
     expect(await target.boundingBox()).toEqual(before);
   }
+  const book = page.locator(".home-notebook").first();
+  const cover = await book.evaluate(el => getComputedStyle(el).backgroundColor);
+  const bounds = await book.boundingBox();
+  const shadow = await book.evaluate(el => getComputedStyle(el).boxShadow);
+  await book.hover();
+  await expect(book).not.toHaveCSS("box-shadow", shadow);
+  await expect(book).toHaveCSS("background-color", cover);
+  expect(await book.boundingBox()).toEqual(bounds);
 });
 
 for (const theme of ["light", "dark"]) for (const forcedColors of ["none", "active"] as const) {

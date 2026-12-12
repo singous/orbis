@@ -1,4 +1,5 @@
 import { cn } from "@orbis/ui/cn";
+import { Card } from "@orbis/ui/card";
 import { Button } from "@orbis/ui/button";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -25,13 +26,7 @@ export function NotebookCard({ notebook, noteCount, actions, recent, indexLoadin
 
   const cover = notebookCover(notebook.id);
   return (
-    <article className={cn(
-      "notebook-overview-card group/notebook min-w-0 rounded-xl bg-(--ob-notebook-card) shadow-(--ob-notebook-shadow)",
-      "transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none",
-      "hover:bg-(--ob-notebook-card-active) hover:shadow-(--ob-notebook-shadow-active)",
-      "focus-within:bg-(--ob-notebook-card-active) focus-within:shadow-(--ob-notebook-shadow-active)",
-      "has-[[aria-expanded=true]]:bg-(--ob-notebook-card-active) has-[[aria-expanded=true]]:shadow-(--ob-notebook-shadow-active)",
-    )}>
+    <Card render={<article />} className="notebook-overview-card group/notebook">
       <Link to={href} title={notebook.title} className={cn(
         "notebook-overview-card-link focus-ring relative isolate flex overflow-hidden rounded-t-xl border-(--ob-book-spine) text-(--ob-book-cover-ink) focus-visible:-outline-offset-2",
         compact ? "min-h-12 items-center gap-2.5 border-s-4 px-3 py-2" : "h-[139px] flex-col items-start justify-between border-s-[10px] py-[17px] ps-4 pe-3",
@@ -53,6 +48,6 @@ export function NotebookCard({ notebook, noteCount, actions, recent, indexLoadin
           </DocumentLink></li>,
         )}</ul> : <p className="px-0.5 py-2 text-xs text-muted-foreground">{onRetry ? <>无法读取最近更新。<Button variant="link" size="xs" className="h-auto p-0 text-inherit underline" onClick={onRetry}>重试</Button></> : indexLoading ? "正在读取最近更新…" : noteCount === 0 ? "还没有文档" : "暂无最近更新"}</p>}
       </div>
-    </article>
+    </Card>
   );
 }

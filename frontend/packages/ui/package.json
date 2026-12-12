@@ -8,6 +8,7 @@
     "./cn": "./src/cn.ts",
     "./styles.css": "./src/styles/styles.css",
     "./button": "./src/button/index.tsx",
+    "./card": "./src/card/index.tsx",
     "./button-group": "./src/button-group/index.tsx",
     "./input": "./src/input/index.tsx",
     "./textarea": "./src/textarea/index.tsx",
