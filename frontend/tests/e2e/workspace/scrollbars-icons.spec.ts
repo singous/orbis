@@ -65,21 +65,21 @@ test("the global scrollbar skin preserves wheel and keyboard scrolling", async (
   await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
 });
 
-test("home and documents have separate rail links and share the document menu", async ({ page, request }) => {
+test("the home rail shows the document menu only after entering documents", async ({ page, request }) => {
   await signIn(page, request);
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("heading", { name: "首页", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "文档导航", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "文档导航", exact: true })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "业务板块" }).getByRole("link", { name: "首页", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("region", { name: "侧栏", exact: true })).toBeVisible();
-  await expect(page.getByRole("separator", { name: "调整侧栏宽度", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "侧栏", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("separator", { name: "调整侧栏宽度", exact: true })).toHaveCount(0);
   for (const theme of ["light", "dark"] as const) {
     await page.evaluate((mode) => { document.documentElement.dataset.theme = mode; document.documentElement.classList.toggle("dark", mode === "dark"); }, theme);
     const selected = page.locator('.rail-action[aria-current="page"]');
     await expect(selected).toHaveCount(1);
     await expect(selected).toHaveAccessibleName("首页");
     await expect(selected.locator("svg")).toBeVisible();
-    const navigation = await page.locator(".rail-action .orbis-icon, .workspace-function-link .orbis-icon, .workspace-header .orbis-icon").evaluateAll((icons) => icons.map((icon) => ({
+    const navigation = await page.locator(".rail-action > svg").evaluateAll((icons) => icons.map((icon) => ({
       color: getComputedStyle(icon).color,
       stroke: getComputedStyle(icon).strokeWidth,
       width: icon.getBoundingClientRect().width,
@@ -87,9 +87,9 @@ test("home and documents have separate rail links and share the document menu", 
       inherited: getComputedStyle(icon.parentElement!).color,
       background: getComputedStyle(icon.parentElement!).backgroundImage,
     })));
-    expect(navigation.length).toBeGreaterThanOrEqual(4);
+    expect(navigation.length).toBeGreaterThanOrEqual(2);
     expect(navigation.every(icon => parseFloat(icon.stroke) > 0 && icon.width > 0 && icon.height > 0)).toBe(true);
-    await expect.poll(() => page.locator(".rail-action .orbis-icon, .workspace-function-link .orbis-icon, .workspace-header .orbis-icon").evaluateAll((icons) => icons.filter((icon) => getComputedStyle(icon).color !== getComputedStyle(icon.parentElement!).color).length)).toBe(0);
+    await expect.poll(() => page.locator(".rail-action > svg").evaluateAll((icons) => icons.filter((icon) => getComputedStyle(icon).color !== getComputedStyle(icon.parentElement!).color).length)).toBe(0);
     expect(navigation.every((icon) => icon.background === "none")).toBe(true);
   }
   expect(await page.locator('.rail-action[aria-current="page"] > svg').evaluate(element => getComputedStyle(element).animationName)).toBe("none");
@@ -115,7 +115,7 @@ test("home and documents have separate rail links and share the document menu", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "打开主导航", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "业务板块", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "文档导航", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "文档导航", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "关闭侧栏", exact: true }).click();
   await expect(page.getByRole("button", { name: "打开主导航", exact: true })).toBeFocused();
   await page.setViewportSize({ width: 1440, height: 1000 });

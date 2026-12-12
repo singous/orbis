@@ -36,6 +36,9 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "首页", exact: true })).toBeVisible();
   await expect(home).toHaveAttribute("aria-current", "page");
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "72px");
+  await expect(page.locator(".workspace-sidebar, .workspace-menu-toggle")).toHaveCount(0);
   await expect(rail.getByRole("link")).toHaveText(["首页", "文档"]);
   await expect(rail.getByRole("link", { name: "在线文档" })).not.toHaveAttribute("aria-current");
   const values = await rail.locator("a").evaluateAll(links => links.map(link => {
@@ -57,5 +60,8 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await page.emulateMedia({ reducedMotion: "reduce" });
   await home.hover();
   await expectNoContinuingMotion(rail);
+  await rail.getByRole("link", { name: "在线文档" }).click();
+  await expect(menu.getByRole("link", { name: "开始" })).toBeVisible();
+  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "252px");
   if (process.env.ORBIS_ICON_EVIDENCE) appendFileSync(process.env.ORBIS_ICON_EVIDENCE, JSON.stringify({ theme, values }) + "\n");
 });

@@ -32,7 +32,9 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
   const { mainNavigationOpen, setMainNavigationOpen, setDocumentContextOpen, documentContextExpanded,
     drawerOpen, navigationRef, contextRef, contentScrollRef, closeAfterLink } = useWorkspaceDrawers(compact, contextOpen);
   useWorkspaceSearch(drawerOpen);
-  const sidebarConfig: WorkspaceSidebarConfig | false = sidebar ?? { title: <h2>{area.sidebarTitle}</h2>, content: accessToken ? <WorkspaceNavigation /> : null };
+  const sidebarConfig: WorkspaceSidebarConfig | false = sidebar ?? (area.menu
+    ? { title: <h2>{area.menu.title}</h2>, content: accessToken ? <WorkspaceNavigation /> : null }
+    : false);
   const showFunctionSidebar = Boolean(sidebarConfig);
   const sidebarId = sidebarConfig ? sidebarConfig.id ?? "workspace-sidebar" : undefined;
   const preferences = sidebarConfig ? sidebarConfig.preferences ?? DEFAULT_SIDEBAR_PREFERENCES : DEFAULT_SIDEBAR_PREFERENCES;

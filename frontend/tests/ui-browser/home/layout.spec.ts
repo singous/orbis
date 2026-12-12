@@ -38,7 +38,7 @@ test("neutral desktop hover highlights targets without moving the rows", async (
   await expect(page.locator(".home-document-list > li").first()).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
   await expect(page.locator(".home-note-composer")).toHaveCSS("border-left-color", "rgba(0, 0, 0, 0)");
   for (const target of [
-    page.getByRole("link", { name: "最近编辑", exact: true }),
+    page.getByRole("link", { name: "在线文档", exact: true }),
     row,
   ]) {
     const before = await target.boundingBox();
@@ -138,6 +138,7 @@ test("home startup uses the shared responsive panel geometry", async ({ page }) 
   try {
     const home = page.locator(".workspace-loading-home");
     await expect(home).toBeVisible();
+    await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "72px");
     await expect(home.locator(".home-grid > .home-card")).toHaveCount(4);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });

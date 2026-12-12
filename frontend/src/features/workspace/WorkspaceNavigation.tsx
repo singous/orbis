@@ -74,9 +74,8 @@ export function WorkspaceNavigation() {
   const { pathname } = useLocation();
   const area = resolveWorkspaceArea(pathname);
 
-  switch (area.id) {
-    case "home":
-    case "search":
+  switch (area.menu?.id) {
+    case undefined: return null;
     case "documents": return <DocumentNavigation />;
     case "settings": return <SettingsNavigation />;
     case "sites": return releaseFeatures.sites ? <MenuFrame label="站点导航"><NavLink to="/sites" className={navClass}><Globe size={18} />我的站点</NavLink></MenuFrame> : null;

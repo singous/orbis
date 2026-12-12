@@ -92,32 +92,34 @@ describe("WorkspaceShell (desktop surface)", () => {
     expect(screen.queryByRole("navigation", { name: "站点导航" })).not.toBeInTheDocument();
   });
 
-  it("shows home once in the business rail and keeps document shortcuts in the sidebar", async () => {
+  it("reserves the function menu for areas with navigation", async () => {
     const actor = userEvent.setup();
     renderShell("/home");
     const rail = screen.getByRole("complementary", { name: "应用导航" });
-    const menu = screen.getByRole("navigation", { name: "文档导航" });
-    expect(within(rail).getByRole("link", { name: "首页" })).toHaveAttribute("aria-current", "page");
-    expect(within(menu).queryByRole("link", { name: "首页" })).not.toBeInTheDocument();
-    expect(within(rail).queryByRole("button", { name: /新建资产|搜索/ })).not.toBeInTheDocument();
     const documents = within(rail).getByRole("link", { name: "在线文档" });
+    expect(within(rail).getByRole("link", { name: "首页" })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).queryByRole("button", { name: /新建资产|搜索/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "文档导航" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "收起侧栏" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("separator", { name: "调整侧栏宽度" })).not.toBeInTheDocument();
     await actor.hover(documents);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await actor.click(within(menu).getByRole("link", { name: "开始" }));
+    await actor.click(documents);
     expect(screen.getByRole("status", { name: "current path" })).toHaveTextContent("/documents");
+    const menu = screen.getByRole("navigation", { name: "文档导航" });
+    expect(within(menu).getByRole("link", { name: "开始" })).toHaveAttribute("aria-current", "page");
+    expect(within(menu).getByRole("link", { name: "回收站" })).toBeVisible();
   });
 
-  it("keeps home reachable from a collapsed document sidebar and can reopen the active menu", async () => {
+  it("restores the document menu after visiting home from a collapsed sidebar", async () => {
     const actor = userEvent.setup();
     renderShell("/documents/quick-notes");
     const rail = screen.getByRole("navigation", { name: "业务板块" });
-    const home = within(rail).getByRole("link", { name: "首页" });
     await actor.click(screen.getByRole("button", { name: "收起侧栏" }));
-    await actor.click(home);
+    await actor.click(within(rail).getByRole("link", { name: "首页" }));
     expect(screen.getByRole("status", { name: "current path" })).toHaveTextContent("/home");
-    expect(home).toHaveAttribute("aria-current", "page");
-    await actor.click(screen.getByRole("button", { name: "收起侧栏" }));
-    await actor.click(home);
+    expect(screen.queryByRole("button", { name: "展开侧栏" })).not.toBeInTheDocument();
+    await actor.click(within(rail).getByRole("link", { name: "在线文档" }));
     expect(screen.getByRole("navigation", { name: "文档导航" })).toBeVisible();
   });
 
@@ -156,7 +158,7 @@ describe("WorkspaceShell (desktop surface)", () => {
 
     expect(home).toHaveAttribute("aria-current", "page");
     expect(within(rail).getByRole("link", { name: "在线文档" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("link", { name: "回收站" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "回收站" })).not.toBeInTheDocument();
   });
 
   it("resets collapse when switching areas and returning to a previous tab", async () => {
@@ -238,9 +240,9 @@ describe("WorkspaceShell (desktop surface)", () => {
     expect(screen.getByRole("button", { name: "打开用户菜单" })).toBeInTheDocument();
   });
 
-  it("opens global search without replacing the current page or its URL", async () => {
+  it("opens global search from the document menu without replacing the current page or its URL", async () => {
     const actor = userEvent.setup();
-    renderShell("/home");
+    renderShell("/documents");
 
     const trigger = screen.getByRole("button", { name: "搜索文档" });
     await actor.click(trigger);
@@ -248,7 +250,7 @@ describe("WorkspaceShell (desktop surface)", () => {
     await actor.type(input, "设计 规范");
 
     const destination = new URL(screen.getByLabelText("current path").textContent ?? "", "https://orbis.test");
-    expect(destination.pathname).toBe("/home");
+    expect(destination.pathname).toBe("/documents");
     expect(destination.search).toBe("");
     await actor.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "全局搜索" })).not.toBeInTheDocument());

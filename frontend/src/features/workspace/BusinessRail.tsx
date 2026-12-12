@@ -19,9 +19,9 @@ const railLinkClassName = cn(
 
 export function BusinessRail({ collapsed, onExpand, onClose, children }: { collapsed: boolean; onExpand: () => void; onClose?: () => void; children?: ReactNode }) {
   const { pathname } = useLocation();
-  const area = resolveWorkspaceArea(pathname).id;
-  const home = area === "home";
-  const documents = area === "documents" || area === "search";
+  const area = resolveWorkspaceArea(pathname);
+  const home = area.id === "home";
+  const documents = area.menu?.id === "documents";
   const links = [
     { to: DEFAULT_WORKSPACE_PATH, label: "首页", name: "首页", active: home, Icon: home ? RiLayoutGridFill : RiLayoutGridLine },
     { to: "/documents", label: "文档", name: "在线文档", active: documents, Icon: documents ? RiFileCopy2Fill : RiFileCopy2Line },

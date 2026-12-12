@@ -38,7 +38,7 @@ test('document overview shares the shell and exposes its function menu alongside
     const documents = await frame('/documents');
     expect({ radius: documents.radius, border: documents.border }).toEqual({ radius: '0px', border: '0px' });
     expect(documents).toMatchObject({ gap: 0, padding: '0px', railX: 0, railWidth: 252 });
-    expect(documents.railWidth).toBe(home.railWidth);
+    expect(home.railWidth).toBe(72);
     await expect(page.getByRole('navigation', { name: '文档导航', exact: true })).toBeVisible();
     const navigation = page.getByRole('navigation', { name: '文档导航', exact: true });
     await expect(navigation.getByRole('link', { name: '开始', exact: true })).toHaveAttribute('href', '/documents');

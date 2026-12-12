@@ -1,13 +1,15 @@
 import { matchPath } from "react-router-dom";
 export const DEFAULT_WORKSPACE_PATH = "/home";
 
-/** Route ownership also supplies the loading title and the secondary menu title. */
+const documentMenu = { id: "documents", title: "文档" } as const;
+
+/** Both startup and the live frame reserve a second column only for areas with a menu. */
 const WORKSPACE_AREAS = [
-  { id: "search", title: "全局搜索", sidebarTitle: "文档", roots: ["/search"] },
-  { id: "home", title: "首页", sidebarTitle: "文档", roots: [DEFAULT_WORKSPACE_PATH] },
-  { id: "documents", title: "在线文档", sidebarTitle: "文档", roots: ["/documents", "/collections", "/sheets"] },
-  { id: "sites", title: "站点发布", sidebarTitle: "站点发布", roots: ["/sites"] },
-  { id: "settings", title: "全部设置", sidebarTitle: "全部设置", roots: ["/settings"] },
+  { id: "search", title: "全局搜索", menu: documentMenu, roots: ["/search"] },
+  { id: "home", title: "首页", menu: null, roots: [DEFAULT_WORKSPACE_PATH] },
+  { id: "documents", title: "在线文档", menu: documentMenu, roots: ["/documents", "/collections", "/sheets"] },
+  { id: "sites", title: "站点发布", menu: { id: "sites", title: "站点发布" }, roots: ["/sites"] },
+  { id: "settings", title: "全部设置", menu: { id: "settings", title: "全部设置" }, roots: ["/settings"] },
 ] as const;
 
 type WorkspaceArea = (typeof WORKSPACE_AREAS)[number];
