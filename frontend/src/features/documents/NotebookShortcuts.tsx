@@ -1,4 +1,5 @@
 import { Button } from "@orbis/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@orbis/ui/tooltip";
 import { cn } from "@orbis/ui/cn";
 import { Popover, PopoverContent, PopoverTrigger, popoverActionClassName } from "@orbis/ui/popover";
 import { ArrowLeft, Check, LibraryBig } from "@orbis/ui/icons";
@@ -20,7 +21,16 @@ export function NotebookShortcuts({ notebookId }: { notebookId: string }) {
   const pinned = notebooks.data?.items.filter(notebook => isPinned(notebook.id)) ?? [];
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger openOnHover delay={180} closeDelay={180} render={<Button variant="ghost" className={workspaceRailActionClassName} aria-label="常用笔记本"><LibraryBig aria-hidden="true" className="size-[22px]" /><span className="text-[11px]">常用</span></Button>} />
+      <Tooltip disabled={open}>
+        <TooltipTrigger render={
+          <PopoverTrigger openOnHover delay={650} closeDelay={180} render={
+            <Button variant="ghost" className={workspaceRailActionClassName} aria-label="常用笔记本">
+              <LibraryBig aria-hidden="true" className="size-[22px]" />
+            </Button>
+          } />
+        } />
+        <TooltipContent side="right" sideOffset={8}>常用笔记本</TooltipContent>
+      </Tooltip>
       <PopoverContent aria-label="常用笔记本" appearance="menu" size="sm" className="w-56 max-h-(--available-height) overflow-auto" side="right" align="start" sideOffset={2}>
         <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">常用笔记本</div>
         {pinned.map(notebook => <Link key={notebook.id} to={`/collections/${notebook.id}`} aria-current={notebook.id === notebookId ? "page" : undefined} onClick={() => setOpen(false)} className={cn(popoverActionClassName, notebook.id === notebookId && "bg-sidebar-accent hover:bg-sidebar-accent")}>

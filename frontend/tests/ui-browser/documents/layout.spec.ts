@@ -221,9 +221,12 @@ test("notebook sidebar registers sortable rows and saves the sibling order after
 test("notebook map and sidebar search follow the real directory hierarchy", async ({ page }) => {
   await page.goto(`/collections/${notebooks[0].id}`);
   const shortcuts = page.getByRole("button", { name: "常用笔记本", exact: true });
+  await expect(shortcuts).toHaveText("");
   await shortcuts.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("常用笔记本");
   const popup = page.getByRole("dialog", { name: "常用笔记本", exact: true });
   await expect(popup.getByRole("link", { name: notebooks[0].title, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(popup).toBeHidden();
 
