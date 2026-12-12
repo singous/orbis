@@ -26,11 +26,14 @@ export function NotebookCard({ notebook, noteCount, actions, recent, indexLoadin
   const cover = notebookCover(notebook.id);
   return (
     <article className={cn(
-      "notebook-overview-card min-w-0 rounded-xl",
-      compact ? "bg-card" : "bg-(--ob-notebook-card)",
+      "notebook-overview-card group/notebook min-w-0 rounded-xl bg-(--ob-notebook-card) shadow-(--ob-notebook-shadow)",
+      "transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none",
+      "hover:bg-(--ob-notebook-card-active) hover:shadow-(--ob-notebook-shadow-active)",
+      "focus-within:bg-(--ob-notebook-card-active) focus-within:shadow-(--ob-notebook-shadow-active)",
+      "has-[[aria-expanded=true]]:bg-(--ob-notebook-card-active) has-[[aria-expanded=true]]:shadow-(--ob-notebook-shadow-active)",
     )}>
       <Link to={href} title={notebook.title} className={cn(
-        "notebook-overview-card-link focus-ring relative isolate flex overflow-hidden rounded-t-xl border-(--ob-book-spine) text-(--ob-book-cover-ink) transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:-outline-offset-2",
+        "notebook-overview-card-link focus-ring relative isolate flex overflow-hidden rounded-t-xl border-(--ob-book-spine) text-(--ob-book-cover-ink) focus-visible:-outline-offset-2",
         compact ? "min-h-12 items-center gap-2.5 border-s-4 px-3 py-2" : "h-[139px] flex-col items-start justify-between border-s-[10px] py-[17px] ps-4 pe-3",
         cover.surface,
       )}>

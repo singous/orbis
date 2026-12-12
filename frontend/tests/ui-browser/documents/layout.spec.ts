@@ -251,6 +251,43 @@ test("notebook map and sidebar search follow the real directory hierarchy", asyn
   await expect(sidebar.getByRole("link", { name: notes[2].title, exact: true })).toBeVisible();
 });
 
+test("the shelf highlights the whole card without resizing it or changing the cover", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto("/documents");
+  const shelf = page.locator(".notebook-overview");
+  const card = shelf.getByRole("region", { name: group.name, exact: true }).locator(".notebook-overview-card").first();
+  const cover = card.getByRole("link", { name: notebooks[0].title, exact: true });
+  const more = card.getByRole("button", { name: /^笔记本操作/ });
+  await expect(cover).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(shelf).toHaveCSS("background-color", "rgb(242, 244, 247)");
+  await expect(shelf.getByRole("button", { name: "新建分组", exact: true })).toHaveCSS("background-color", "rgb(231, 234, 239)");
+  await expect(card).toHaveCSS("background-color", "rgb(252, 252, 253)");
+  await expect(more).toHaveCSS("opacity", "0");
+  const bounds = await card.boundingBox();
+  const restingShadow = await card.evaluate(element => getComputedStyle(element).boxShadow);
+  const coverColor = await cover.evaluate(element => getComputedStyle(element).backgroundColor);
+  expect(restingShadow).not.toBe("none");
+
+  await cover.hover();
+  await expect(more).toHaveCSS("opacity", "1");
+  await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(card).not.toHaveCSS("box-shadow", restingShadow);
+  await expect(cover).toHaveCSS("background-color", coverColor);
+  expect(await card.boundingBox()).toEqual(bounds);
+
+  await page.mouse.move(0, 0);
+  await expect(card).toHaveCSS("box-shadow", restingShadow);
+  await expect(more).toHaveCSS("opacity", "0");
+  await more.focus();
+  await expect(more).toHaveCSS("opacity", "1");
+  await more.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "编辑笔记本" })).toBeVisible();
+  await expect(more).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+});
+
 for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
   test(`document workbench ${theme} at ${width}px keeps layout and navigation`, async ({ page }, info) => {
     await page.addInitScript(theme => localStorage.setItem("orbis.appearance", theme), theme);

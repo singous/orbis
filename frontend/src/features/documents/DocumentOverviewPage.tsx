@@ -113,7 +113,20 @@ export function DocumentOverviewPage() {
       onRetry={!notebook.preview && legacyIndex.isError ? () => void legacyIndex.retry() : undefined} actions={<>
       {releaseFeatures.documentFavorites ? <Tooltip><TooltipTrigger render={<Button size="icon-xs" className={cn("notebook-overview-pin", pinned && "is-pinned text-primary [&_svg]:fill-current")} aria-label={pinLabel} aria-pressed={pinned} onClick={() => togglePin(notebook.id)} variant="ghost"><Pin aria-hidden="true" /></Button>} /><TooltipContent>{pinLabel}</TooltipContent></Tooltip> : null}
       {canEdit ? <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={`笔记本操作：${notebook.title}`}><MoreHorizontal aria-hidden="true" /></Button>} />
+        <DropdownMenuTrigger render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`笔记本操作：${notebook.title}`}
+            className={cn(
+              "[@media(hover:hover)_and_(pointer:fine)]:opacity-0",
+              "group-hover/notebook:opacity-100 group-focus-within/notebook:opacity-100 aria-expanded:opacity-100",
+              "group-hover/notebook:bg-card group-hover/notebook:shadow-md aria-expanded:shadow-md",
+            )}
+          >
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        } />
         <DropdownMenuContent size="sm" align="end">
           {noteCount === 0 ? <DropdownMenuItem disabled={createNote.isPending} onClick={() => void createFirstDocument(notebook).catch(reportError)}><Plus aria-hidden="true" />新建文档</DropdownMenuItem> : null}
           <DropdownMenuItem onClick={() => setDialog({ type: "edit-notebook", notebook })}><Settings2 aria-hidden="true" />编辑笔记本</DropdownMenuItem>
