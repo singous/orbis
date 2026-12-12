@@ -72,5 +72,14 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await rail.getByRole("link", { name: "在线文档" }).click();
   await expect(menu.getByRole("link", { name: "开始" })).toBeVisible();
   await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", `${documentNavWidth}px`);
+  const bot = rail.getByRole("button", { name: "Bot", exact: true });
+  await bot.hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: "搭建自己的智能体" })).toBeVisible();
+  await bot.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/documents$/);
+  await page.keyboard.press("Tab");
+  await expect(rail.getByRole("button", { name: "资产库" })).toBeFocused();
+  await expect(page.getByRole("tooltip").filter({ hasText: "资产库 · 暂未开放" })).toBeVisible();
   if (process.env.ORBIS_ICON_EVIDENCE) appendFileSync(process.env.ORBIS_ICON_EVIDENCE, JSON.stringify({ theme, values }) + "\n");
 });

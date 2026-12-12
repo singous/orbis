@@ -1,7 +1,10 @@
 import { buttonVariants, Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@orbis/ui/tooltip";
-import { RiFileCopy2Fill, RiFileCopy2Line, RiHome4Fill, RiHome4Line } from "@remixicon/react";
+import {
+  RiArchiveDrawerLine, RiBookOpenLine, RiBrainLine, RiFileCopy2Fill, RiFileCopy2Line,
+  RiHome4Fill, RiHome4Line, RiPuzzleLine, RiRobot2Line,
+} from "@remixicon/react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -11,6 +14,14 @@ import { workspaceRailActionClassName, workspaceRailIconClassName } from "./work
 import { DEFAULT_WORKSPACE_PATH, resolveWorkspaceArea } from "./workspace-areas";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { WorkspaceAccountMenu } from "./WorkspaceAccountMenu";
+
+const plannedAreas = [
+  { name: "Bot", description: "搭建自己的智能体", Icon: RiRobot2Line },
+  { name: "资产库", description: "管理在 Orbis 中创建的资产", Icon: RiArchiveDrawerLine },
+  { name: "知识库", description: "整理和检索知识", Icon: RiBookOpenLine },
+  { name: "记忆空间", description: "管理智能体的长期记忆", Icon: RiBrainLine },
+  { name: "插件", description: "管理 Skill、MCP 和工具", Icon: RiPuzzleLine },
+];
 
 const railLinkClassName = cn(
   buttonVariants({ variant: "ghost" }),
@@ -55,6 +66,26 @@ export function BusinessRail({ collapsed, onExpand, onClose, children }: { colla
           </Tooltip>
         ))}
         {children}
+        {plannedAreas.map(({ name, description, Icon }) => (
+          <Tooltip key={name}>
+            <TooltipTrigger render={
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled
+                focusableWhenDisabled
+                aria-label={name}
+                className={cn(workspaceRailActionClassName, "cursor-not-allowed text-muted-foreground")}
+              >
+                <Icon aria-hidden="true" className={workspaceRailIconClassName} />
+              </Button>
+            } />
+            <TooltipContent side="right" sideOffset={8} className="flex-col items-start gap-0.5">
+              <span className="font-medium">{name} · 暂未开放</span>
+              <span className="opacity-80">{description}</span>
+            </TooltipContent>
+          </Tooltip>
+        ))}
       </nav>
       <div className="rail-bottom mt-auto pt-7"><WorkspaceAccountMenu /></div>
     </aside>
