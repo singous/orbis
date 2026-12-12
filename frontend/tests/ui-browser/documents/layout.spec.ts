@@ -251,6 +251,46 @@ test("notebook map and sidebar search follow the real directory hierarchy", asyn
   await expect(sidebar.getByRole("link", { name: notes[2].title, exact: true })).toBeVisible();
 });
 
+for (const viewport of [{ width: 898, height: 888 }, { width: 1410, height: 978 }]) {
+  test(`sidebar toggle stays level with the logo and the shelf stays in place at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/documents");
+    const rail = page.getByRole("complementary", { name: "应用导航" });
+    const firstCard = page.locator(".notebook-overview-card").first();
+    await expect(firstCard).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const brand = rail.getByRole("button", { name: "切换工作空间" });
+    expect((await brand.boundingBox())!.y).toBeLessThanOrEqual(8);
+    const logo = (await brand.locator("svg").boundingBox())!;
+    const heading = page.getByRole("heading", { name: "我的文档", exact: true });
+    const elements = [
+      brand,
+      rail.getByRole("link", { name: "在线文档" }),
+      heading,
+      page.getByRole("button", { name: "新建分组", exact: true }),
+      firstCard,
+    ];
+    const tops = () => Promise.all(elements.map(async element => (await element.boundingBox())!.y));
+    const initial = await tops();
+    const navigation = page.locator(".workspace-main-navigation");
+    const icon = page.locator(".workspace-menu-toggle svg");
+    const position = (await icon.boundingBox())!;
+    expect(position.y + position.height / 2).toBe(logo.y + logo.height / 2);
+
+    for (const [name, width] of [["收起侧栏", "72px"], ["展开侧栏", "252px"]] as const) {
+      const toggle = page.getByRole("button", { name, exact: true });
+      await toggle.hover();
+      await page.mouse.down();
+      expect(await icon.boundingBox()).toEqual(position);
+      await page.mouse.up();
+      await expect(navigation).toHaveCSS("width", width);
+      expect(await icon.boundingBox()).toEqual(position);
+      expect(await tops()).toEqual(initial);
+      expect(position.x + position.width).toBeLessThan((await heading.boundingBox())!.x);
+    }
+  });
+}
+
 test("the shelf highlights the whole card without resizing it or changing the cover", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
   await page.goto("/documents");

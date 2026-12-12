@@ -65,7 +65,7 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
               aria-controls={sidebarId} aria-expanded={!sidebarHidden}
               aria-label={sidebarHidden ? sidebarConfig.expandLabel ?? "展开侧栏" : sidebarConfig.collapseLabel ?? "收起侧栏"}
               onClick={() => changeCollapsed(!sidebarHidden)}>
-              {sidebarHidden ? <PanelLeftOpen aria-hidden="true" className="size-5" /> : <PanelLeftClose aria-hidden="true" className="size-5" />}
+              {sidebarHidden ? <PanelLeftOpen aria-hidden="true" className="size-4" /> : <PanelLeftClose aria-hidden="true" className="size-4" />}
             </Button>
           ) : null}
           {sidebarConfig ? <WorkspaceSidebar
@@ -76,7 +76,7 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
           /> : null}
         </div>
         <section className={`${workspaceMainAreaClassName}${contextPanel && contextOpen ? " has-context" : ""}`} aria-label="主工作区">
-          <section ref={contentScrollRef} className={`${workspaceContentClassName}${contentLayout === "document" ? " workspace-document-content" : ""}${desktopMenuCollapsed && !showToolbar ? " pt-11" : ""}`} inert={drawerOpen ? true : undefined}>
+          <section ref={contentScrollRef} className={`${workspaceContentClassName}${contentLayout === "document" ? " workspace-document-content" : ""}`} inert={drawerOpen ? true : undefined}>
             {showToolbar ? (
               <header className={workspaceToolbarClassName} data-menu-collapsed={desktopMenuCollapsed || undefined} data-document-editor={documentSurface && contentLayout === "document" || undefined}>
                 <Button type="button" aria-label="打开主导航" aria-expanded={mainNavigationOpen} size="icon" className={mobileDrawerControlClassName} onClick={() => { setMainNavigationOpen(true); setDocumentContextOpen(false); }} variant="ghost"><Menu aria-hidden="true" size={18} /></Button>

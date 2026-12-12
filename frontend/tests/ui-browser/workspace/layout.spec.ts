@@ -45,14 +45,16 @@ for (const surface of ["web", "desktop"] as const) for (const theme of ["light",
       await resize.dblclick();
       await expect(navigation).toHaveCSS("width", "252px");
       const collapse = page.getByRole("button", { name: "收起侧栏", exact: true });
-      expect(await collapse.boundingBox()).toEqual({ x: 88, y: 16, width: 24, height: 24 });
+      const toggleBounds = (await collapse.boundingBox())!;
+      expect(toggleBounds).toMatchObject({ width: 20, height: 20 });
+      await expect(collapse.locator("svg")).toHaveCSS("width", "16px");
       await collapse.click();
       await expect(navigation).toHaveCSS("width", "72px");
       await expect(page.locator(".workspace-sidebar")).toHaveCSS("width", "0px");
       await expect(page.locator(".workspace-sidebar")).toHaveAttribute("aria-hidden", "true");
       expect((await main.boundingBox())!.x).toBe(72);
       const expand = page.getByRole("button", { name: "展开侧栏", exact: true });
-      expect(await expand.boundingBox()).toEqual({ x: 88, y: 16, width: 24, height: 24 });
+      expect(await expand.boundingBox()).toEqual(toggleBounds);
       await expect(expand).toBeFocused();
       await expand.click();
       await expect(navigation).toHaveCSS("width", "252px");
