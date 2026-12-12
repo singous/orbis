@@ -22,7 +22,7 @@ import { ChevronDown, Plus } from "@orbis/ui/icons";
 
 `startIcon` 和 `endIcon` 接收 React 元素，组件把它们标记为装饰图标。直接传入的子元素保持原有结构。组合元素使用 `render`，链接保留 Link/a 的语义。加载、业务文案和保存策略由消费者显式组合 `disabled`、`focusableWhenDisabled`、`aria-busy` 与 Spinner。旧 `loading`、`appearance`、`asChild`、`onPress` 和 `isPending` 接口已退出，不在新目录中复刻。
 
-信息型 Chip 和标签使用 `Badge variant="info"`。需要交互的筛选项保留 Toggle 或 ToggleGroup 的按压语义。
+信息型 Chip 和标签使用 `Badge variant="info"`。可切换的分类筛选使用 `ToggleGroup variant="filter"`，通过图标和文字组合内容，图标标记为装饰。保留 Toggle 的按压语义、键盘焦点和受控选择逻辑。
 
 从 `@orbis/ui/card` 导入 `Card` 和 `cardVariants`。用 `<Card render={<article />} />` 保留原有语义，已有链接或拖拽节点可直接使用 `cardVariants()`。内容面板使用 `appearance="panel"` 保持当前主题的面板底色。整面封面使用 `appearance="artwork"` 或 `cardVariants({ appearance: "artwork" })` 保留底图。卡片的点击、菜单权限和拖拽由业务组件处理。
 

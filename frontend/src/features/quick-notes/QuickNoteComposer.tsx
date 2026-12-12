@@ -74,12 +74,12 @@ export function QuickNoteComposer({ userId, workspaceId, note, tags, onSaved, on
     } finally { saveLock.current = false; if (mounted.current) setSaving(false); }
   }
   const hasContent = hasNoteContent(draft.blocks);
-  const saveStatus = saved ? "已记下" : !persisted || draft.pending || hasContent ? "未保存" : "仅自己可见";
+  const saveStatus = saved ? "已记下" : !persisted || draft.pending || hasContent ? "未保存" : "";
   const tagPicker = <Popover><PopoverTrigger render={<Button variant="outline" size="sm" />} className="quick-note-tag-picker" aria-label="添加标签"><TagIcon aria-hidden="true" />添加标签</PopoverTrigger><PopoverContent className="quick-note-tag-options max-h-64 overflow-y-auto" aria-label="标签选项">
     {tags.filter(tag => !draft.tag_ids.includes(tag.id)).map(tag => <Button key={tag.id} className="h-auto w-full justify-start whitespace-normal" type="button" disabled={locked || draft.tag_ids.length >= 20} onClick={() => update({ ...draft, tag_ids: [...draft.tag_ids, tag.id] })} variant="ghost">{tag.name}</Button>)}
     <Button className="w-full justify-start" type="button" disabled={locked} onClick={onManageTags} variant="ghost"><Plus aria-hidden="true" />管理标签</Button>
   </PopoverContent></Popover>;
-  const saveButton = <Button variant="default" className={appearance === "home" ? "ms-auto" : undefined} disabled={(saving) || (!canEdit || !hasContent || uploading)} onClick={() => void submit(conflict)} focusableWhenDisabled={(saving) && !(!canEdit || !hasContent || uploading)} aria-busy={saving || undefined}>{saving ? <Spinner aria-hidden="true" /> : null}{saving ? "正在保存" : conflict ? "将当前内容另存为新记录" : draft.pending ? "重试保存" : note ? "保存修改" : "记一下"}</Button>;
+  const saveButton = <Button variant="default" className="ms-auto" disabled={(saving) || (!canEdit || !hasContent || uploading)} onClick={() => void submit(conflict)} focusableWhenDisabled={(saving) && !(!canEdit || !hasContent || uploading)} aria-busy={saving || undefined}>{saving ? <Spinner aria-hidden="true" /> : null}{saving ? "正在保存" : conflict ? "将当前内容另存为新记录" : draft.pending ? "重试保存" : note ? "保存修改" : "记一下"}</Button>;
   return <section
     className={cn(
       "quick-note-composer min-w-0",
@@ -105,7 +105,6 @@ export function QuickNoteComposer({ userId, workspaceId, note, tags, onSaved, on
       <footer className="quick-note-composer-footer flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
         {tagPicker}
         <span className="quick-note-save-status text-xs leading-5 text-muted-foreground" aria-live="polite">{saveStatus}</span>
-        <span className="quick-note-shortcut ms-auto text-xs leading-5 text-muted-foreground max-[651px]:hidden">⌘ / Ctrl + Enter</span>
         {saveButton}
       </footer>
     )}

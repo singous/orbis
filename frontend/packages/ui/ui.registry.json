@@ -186,8 +186,8 @@
       "sourceChecksum": "sha256:f06447a03bcc1e510f3a50d5e7735bd82bdc17bc77849596709727c215bcc20e",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1796045611218,
-      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. The shared size variants also cover compact xs and extra-large xl controls."
+      "updatedAt": 1797090647714,
+      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. The shared size variants also cover compact xs and extra-large xl controls. Adds a filter variant for icon and label options with a blue selected state."
     },
     "sheet": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/sheet.json",

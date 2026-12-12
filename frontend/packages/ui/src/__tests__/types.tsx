@@ -3,7 +3,7 @@ import { Collapsible, CollapsibleTrigger } from "../collapsible";
 import { KbdGroup } from "../kbd";
 import { Progress } from "../progress";
 import { Separator } from "../separator";
-import { ToggleGroup } from "../toggle-group";
+import { ToggleGroup, ToggleGroupItem } from "../toggle-group";
 import { createRef } from "react";
 import { Button } from "@orbis/ui/button";
 import { ToolbarOverflow } from "@orbis/ui/toolbar-overflow";
@@ -95,6 +95,7 @@ import { Spinner } from "@orbis/ui/spinner";
 <KbdGroup ref={createRef<HTMLElement>()} />;
 <Progress value={null} />;
 <Separator orientation="vertical" />;
+<ToggleGroup variant="filter" aria-label="按标签筛选"><ToggleGroupItem value="all">全部</ToggleGroupItem></ToggleGroup>;
 <ToggleGroup<"list" | "cards"> value={["list"]} onValueChange={values => { const selection: ("list" | "cards")[] = values; void selection; }} />;
 // @ts-expect-error a group only accepts its declared options.
 <ToggleGroup<"list" | "cards"> value={["missing"]} />;

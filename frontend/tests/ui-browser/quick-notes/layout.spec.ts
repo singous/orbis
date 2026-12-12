@@ -66,6 +66,9 @@ test("note cards share the raised hover and focus treatment and use blue tag chi
   const card = page.getByRole("article", { name: "随手记记录" });
   await expect(page.locator(".workspace-content")).toHaveCSS("background-color", "rgb(242, 244, 247)");
   await expect(page.locator(".quick-note-composer")).toHaveCSS("background-color", "rgb(252, 252, 253)");
+  const composer = page.getByRole("region", { name: "快速记录" });
+  await expect(composer).not.toContainText("仅自己可见");
+  await expect(composer).not.toContainText("⌘ / Ctrl + Enter");
   const chip = card.getByText(tag.name, { exact: true });
   await expect(chip).toHaveCSS("background-color", "rgb(232, 238, 251)");
   await expect(chip).toHaveCSS("color", "rgb(27, 93, 220)");
@@ -100,7 +103,7 @@ test("quick note expansion overrides compact heights at inclusive responsive bou
     await expect(editor).toHaveCSS("padding", width <= 650 ? "16px" : "16px 24px");
     await expect(composer).toHaveCSS("position", width <= 1100 ? "static" : "sticky");
     await expect(page.locator(".quick-notes-page")).toHaveCSS("padding", width <= 650 ? "16px" : "24px");
-    await expect(composer.locator(".quick-note-shortcut")).toBeVisible({ visible: width > 650 });
+    await expect(composer).not.toContainText("⌘ / Ctrl + Enter");
     await expect(page.locator(".quick-notes-heading>div>span").first()).toBeVisible({ visible: width > 650 });
     const columns = await page.locator(".quick-notes-layout").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
     expect(columns).toBe(width <= 1100 ? 1 : 2);
