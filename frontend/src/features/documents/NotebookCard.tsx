@@ -26,15 +26,15 @@ export function NotebookCard({ notebook, noteCount, actions, recent, indexLoadin
   const cover = notebookCover(notebook.id);
   return (
     <article className={cn(
-      "notebook-overview-card min-w-0 rounded-xl shadow-sm ring-1 ring-border transition-shadow hover:shadow-md motion-reduce:transition-none",
-      compact ? "bg-card" : "min-h-[280px] bg-(--ob-notebook-card)",
+      "notebook-overview-card min-w-0 rounded-xl ring-1 ring-border transition-shadow hover:shadow-sm hover:ring-ring/50 focus-within:ring-ring/50 motion-reduce:transition-none",
+      compact ? "bg-card" : "bg-(--ob-notebook-card)",
     )}>
       <Link to={href} title={notebook.title} className={cn(
         "notebook-overview-card-link focus-ring relative isolate flex overflow-hidden rounded-t-xl border-(--ob-book-spine) text-(--ob-book-cover-ink) focus-visible:-outline-offset-2",
         compact ? "min-h-12 items-center gap-2.5 border-s-4 px-3 py-2" : "h-[139px] flex-col items-start justify-between border-s-[10px] py-[17px] ps-4 pe-3",
         cover.surface,
       )}>
-        <img src={cover.artwork} alt="" className="pointer-events-none absolute inset-y-0 end-0 -z-10 h-full w-[min(48%,112px)] object-cover object-left" />
+        <img src={cover.artwork} alt="" className="pointer-events-none absolute inset-y-0 end-0 -z-10 h-full w-[min(48%,112px)] object-cover object-left opacity-60" />
         <NotebookIcon icon={notebook.icon} size="sm" className="size-5 rounded-none bg-transparent text-inherit [&>svg]:size-5" />
         <h3 className={cn("max-w-full font-semibold", compact ? "truncate text-sm" : "line-clamp-2 [font-family:var(--ob-book-cover-font)] text-2xl wrap-anywhere", "leading-tight")}>{notebook.title}</h3>
       </Link>

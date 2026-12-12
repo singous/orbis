@@ -127,11 +127,11 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
           </div>
         ))}
       </form>
-      <section className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/35 p-3.5" aria-label="协作邀请链接">
+      <section className="flex min-w-0 flex-wrap items-center gap-3 border-y border-border py-5" aria-label="协作邀请链接">
         <h3 className="flex w-full items-center gap-2 font-semibold"><Link2 size={16} aria-hidden="true" />邀请链接</h3>
         <Combobox
           label="链接邀请权限"
-          className="min-w-24 justify-between bg-background"
+          className="min-w-24 justify-between bg-muted"
           value={link?.role ?? linkRole}
           items={permissions}
           disabled={write.isPending}

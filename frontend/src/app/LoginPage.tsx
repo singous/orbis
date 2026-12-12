@@ -79,7 +79,7 @@ export function LoginPage({ mode }: { mode: "login" | "setup" }) {
         </div>
         <footer className="text-center text-xs leading-[18px] text-muted-foreground">让学习和工作，轻一点。</footer>
       </section>
-      <aside className="sticky top-0 hidden h-dvh min-h-160 min-w-0 flex-col overflow-hidden bg-ob-auth-showcase px-8 pt-[clamp(36px,5vh,64px)] pb-8 text-ob-auth-showcase-foreground min-[901px]:flex min-[1101px]:px-[clamp(28px,3.7vw,60px)] forced-colors:hidden" aria-label="关于 Orbis">
+      <aside className="sticky top-0 hidden h-dvh min-h-160 min-w-0 flex-col overflow-hidden border-s border-ob-auth-showcase-border bg-ob-auth-showcase bg-linear-to-br from-ob-auth-showcase from-20% to-(--ob-auth-showcase-glow) px-8 pt-[clamp(36px,5vh,64px)] pb-8 text-ob-auth-showcase-foreground min-[901px]:flex min-[1101px]:px-[clamp(28px,3.7vw,60px)] forced-colors:hidden" aria-label="关于 Orbis">
         <div>
           <p className="mb-[18px] text-[11px] leading-[18px] font-medium tracking-[.13em]">A LITTLE SPACE FOR BIG IDEAS</p>
           <h2 className="m-0 text-[clamp(34px,3.2vw,48px)] leading-[1.25] font-[650] tracking-[-.035em]">给好想法，<br />留个好位置。</h2>

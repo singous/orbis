@@ -13,7 +13,7 @@ export function WorkspaceSidebar({ config, hidden, onClose, resizeHandle }: {
   const id = config.id ?? "workspace-sidebar";
   const separateTitle = config.titlePlacement === "below-header";
   return <section id={id} className="workspace-sidebar relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" aria-label={config.label ?? "侧栏"} aria-hidden={hidden || undefined} inert={hidden || undefined}>
-    <div className="workspace-sidebar-inner flex h-full min-h-0 w-(--sidebar-width) flex-col max-[768px]:w-full">
+    <div className="workspace-sidebar-inner flex h-full min-h-0 w-(--sidebar-width) flex-col border-e border-sidebar-border max-[768px]:w-full">
       <header className={cn("workspace-sidebar-header flex min-h-14 items-center gap-2 px-4", separateTitle ? "min-[768px]:ps-12" : "min-[768px]:min-h-[104px] min-[768px]:pt-16")}>
         {config.leadingActions}
         {separateTitle ? <div className="flex-1" /> : <div className="workspace-sidebar-title min-w-0 flex-1 [&_h2]:text-base [&_h2]:font-semibold">{config.title}</div>}

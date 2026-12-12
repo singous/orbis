@@ -3,19 +3,18 @@ import { SearchField } from "@orbis/ui/search-field";
 import { ArrowRight } from "@orbis/ui/icons";
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
-import { cardSurfaceClassName } from "../../shared/ui/surface-styles";
 
-export const homeCardClassName = `${cardSurfaceClassName} home-card rounded-2xl p-4 shadow-none min-[541px]:p-6`;
+export const homeCardClassName = "home-card min-w-0 rounded-xl border border-border bg-card p-4 min-[541px]:p-6";
 
 /** 首页与启动占位共用几何，加载完成时保持列宽、留白和标题位置。 */
 export function HomeSurface({ className, ...props }: ComponentProps<"div">) {
-  return <div {...props} className={cn("home-page mx-auto min-h-full w-full max-w-[1440px] p-4 text-sm text-foreground min-[541px]:p-6 min-[1201px]:px-[clamp(2rem,3vw,3.5rem)] min-[1201px]:pt-8", className)} />;
+  return <div {...props} className={cn("home-page @container/home mx-auto min-h-full w-full max-w-[1440px] p-4 text-sm text-foreground min-[541px]:p-6 min-[1201px]:px-[clamp(2rem,3vw,3.5rem)] min-[1201px]:pt-8 [@media(min-width:1001px)_and_(max-height:850px)]:pt-5", className)} />;
 }
 
 export function HomeHeader({ onSearch }: { onSearch?: (keyword: string) => void }) {
   const [keyword, setKeyword] = useState("");
   return (
-    <header className="home-header mb-6 flex flex-wrap items-center justify-between gap-4 min-[541px]:flex-nowrap min-[541px]:gap-6">
+    <header className="home-header mb-5 flex flex-wrap items-center justify-between gap-4 min-[541px]:flex-nowrap min-[541px]:gap-6">
       <h1 className="m-0 text-2xl font-semibold tracking-tight">首页</h1>
       <form
         role="search"
@@ -26,7 +25,7 @@ export function HomeHeader({ onSearch }: { onSearch?: (keyword: string) => void 
         }}
       >
         <SearchField
-          className="home-search-group bg-muted/40"
+          className="home-search-group bg-card"
           aria-label="搜索文档"
           placeholder="搜索你的知识…"
           disabled={!onSearch}
@@ -34,7 +33,7 @@ export function HomeHeader({ onSearch }: { onSearch?: (keyword: string) => void 
           onValueChange={setKeyword}
           onKeyDown={event => { if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault(); }}
           endAction={
-            <Button variant="ghost" type="submit" size="icon-sm" aria-label="搜索" disabled={!onSearch}>
+            <Button variant="ghost" type="submit" size="icon-sm" className="transition-colors" aria-label="搜索" disabled={!onSearch}>
               <ArrowRight aria-hidden="true" />
             </Button>
           }
@@ -45,11 +44,12 @@ export function HomeHeader({ onSearch }: { onSearch?: (keyword: string) => void 
 }
 
 export function HomeGrid({ className, ...props }: ComponentProps<"div">) {
-  return <div {...props} className={cn("home-grid grid grid-cols-1 gap-4 min-[1001px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] min-[1201px]:grid-cols-[minmax(0,1.39fr)_minmax(0,1fr)]", className)} />;
+  return <div {...props} className={cn("home-grid grid grid-cols-1 gap-4 @min-[44rem]/home:gap-y-7 @min-[44rem]/home:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[57rem]/home:grid-cols-[minmax(0,1.39fr)_minmax(0,1fr)]", className)} />;
 }
 
-export function HomeCard({ className, ...props }: ComponentProps<"section">) {
-  return <section {...props} className={cn(homeCardClassName, className)} />;
+export function HomeCard({ className, plain, ...props }: ComponentProps<"section"> & { plain?: boolean }) {
+  const surface = plain ? "home-card min-w-0 @max-[44rem]/home:pt-3" : homeCardClassName;
+  return <section {...props} className={cn(surface, className)} />;
 }
 
 export function HomeCardHeading({ title, description, actions, className }: { title: string; description?: string; actions?: ReactNode; className?: string }) {

@@ -20,7 +20,7 @@ export function BusinessRail({ collapsed, onExpand, onClose, children }: { colla
       {onClose ? <Button className="rail-mobile-close absolute start-5 top-3" type="button" size="icon-sm" aria-label="关闭侧栏" onClick={onClose} variant="ghost"><X aria-hidden="true" /></Button> : null}
       <WorkspaceSwitcher />
       <nav className="workspace-business-nav flex flex-col items-center gap-7" aria-label="业务板块">
-        <Link to="/documents" aria-label="在线文档" aria-current={active ? "page" : undefined} className={buttonVariants({ variant: "ghost", className: "rail-action h-[60px] w-[52px] flex-col gap-1.5" })} onClick={event => {
+        <Link to="/documents" aria-label="在线文档" aria-current={active ? "page" : undefined} className={buttonVariants({ variant: "ghost", className: "rail-action h-[60px] w-[52px] flex-col gap-1.5 text-sidebar-foreground aria-[current=page]:text-sidebar-accent-foreground" })} onClick={event => {
           if (active && collapsed && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
             event.preventDefault();
             onExpand();

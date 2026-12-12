@@ -38,8 +38,8 @@ export function WorkspaceLoadingContent({ loadingKind }: { loadingKind?: Workspa
     <HomeGrid>
       <HomeCard className="home-welcome"><HomeCardHeading title="嗨，欢迎回来。" /></HomeCard>
       <HomeCard><HomeCardHeading title="快速记录" /></HomeCard>
-      <HomeCard className="workspace-loading-panel"><HomeCardHeading title="最近编辑" /></HomeCard>
-      <HomeCard className="workspace-loading-panel"><HomeCardHeading title="灵感足迹" /></HomeCard>
+      <HomeCard plain className="workspace-loading-panel"><HomeCardHeading title="最近编辑" /></HomeCard>
+      <HomeCard plain className="workspace-loading-panel"><HomeCardHeading title="灵感足迹" /></HomeCard>
     </HomeGrid>
   </HomeSurface>;
   if (area.id === "documents") return <div className={pageColumnClassName}><LoadingState label="正在加载文档区…" /></div>;

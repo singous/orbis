@@ -25,7 +25,7 @@ import { usePinnedNotebooks } from "./pinned-notebooks";
 import { useArchiveDocumentGroup, useArchiveNotebook, useCreateDocumentGroup, useCreateNote, useCreateNotebook, useDocumentGroup, useDocumentGroups, useNotebooks, useUpdateDocumentGroup } from "./queries";
 import { ResourceDialog } from "./ResourceDialog";
 
-const countClassName = "inline-flex min-h-6 shrink-0 items-center rounded-md bg-sidebar-accent px-2 text-[11px] font-medium text-foreground";
+const countClassName = "inline-flex min-h-6 shrink-0 items-center rounded-md bg-muted px-2 text-[11px] font-medium text-muted-foreground";
 const groupTitleClassName = "flex min-h-8 min-w-0 items-center gap-2 rounded-md text-left text-[15px] font-semibold hover:text-primary";
 const groupIdSchema = z.string().uuid();
 

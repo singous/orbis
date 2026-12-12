@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { createShare, listShares, revokeShare, type ShareTarget } from "./api";
 import { Input } from "@orbis/ui/input";
 
-const modeButtonClassName = "flex-1 text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm";
+const modeButtonClassName = "h-10 rounded-none border-b-2 px-1 text-muted-foreground aria-pressed:border-b-(--ob-icon-blue) aria-pressed:text-foreground hover:bg-transparent hover:text-foreground";
 
 const CollaboratorManagement = lazy(() => import("./CollaboratorManagement").then(module => ({ default: module.CollaboratorManagement })));
 
@@ -109,7 +109,7 @@ export function ShareDialog({
     >
       <DialogContent
         finalFocus={finalFocus}
-        className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto shadow-xl sm:max-w-[34rem] sm:p-6"
+        className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto shadow-lg sm:max-w-[34rem] sm:p-6"
       >
         <DialogHeader className="flex-row items-center gap-3 pe-6 text-start">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sidebar-accent text-sidebar-accent-foreground">
@@ -123,7 +123,7 @@ export function ShareDialog({
           </div>
         </DialogHeader>
         {target.noteId && collaborators && publicSharing ? (
-          <div className="flex gap-1 rounded-xl bg-muted/70 p-1" role="group" aria-label="分享方式">
+          <div className="flex gap-5 border-b border-border" role="group" aria-label="分享方式">
             <Button
               variant="ghost"
               aria-pressed={mode === "collaborators"}

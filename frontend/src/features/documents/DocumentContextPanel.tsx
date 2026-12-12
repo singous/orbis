@@ -208,7 +208,7 @@ function DocumentItem({ note, depth, parentId, activeNoteId, canEdit, reordering
   </div>;
 
   return <div ref={sortable?.ref} className={documentTreeStyles.item} data-note-id={note.id} data-parent-id={group} data-dragging={sortable?.isDragSource} data-drop-target={sortable?.isDropTarget}>
-    <div ref={bindRow} data-document-drag-row={sortable ? "true" : undefined} data-editable={canEdit} aria-busy={reordering || undefined} style={{ "--document-depth": depth } as CSSProperties} className={cn(documentTreeStyles.row, note.id === activeNoteId && "is-active bg-sidebar-accent text-foreground [--ob-tree-control-color:var(--foreground)]")}>
+    <div ref={bindRow} data-document-drag-row={sortable ? "true" : undefined} data-editable={canEdit} aria-busy={reordering || undefined} style={{ "--document-depth": depth } as CSSProperties} className={cn(documentTreeStyles.row, note.id === activeNoteId && "is-active bg-sidebar-accent text-sidebar-accent-foreground [--ob-tree-control-color:var(--sidebar-accent-foreground)]")}>
       {prefix}
       <DocumentLink noteId={note.id} to={`/documents/${note.id}`} data-document-row-link draggable={false} aria-current={note.id === activeNoteId ? "page" : undefined} aria-describedby={sortable ? dragInstructionsId : undefined} aria-keyshortcuts={sortable ? "Alt+ArrowUp Alt+ArrowDown" : undefined} className={cn(documentTreeStyles.link, note.id === activeNoteId && "is-active font-semibold")} title={note.title} onClick={onNavigate} onKeyDown={handleSortKey}>
         <span>{note.title}</span>
