@@ -89,12 +89,12 @@ export function QuickNoteEditor({ initialValue, onChange, onSubmit, onError, onB
       homeActions ? "flex min-h-0 flex-1 flex-col [--ob-quick-note-editor-min-height:calc(4*var(--ob-control-height-lg))] @min-[44rem]/home:[--ob-quick-note-editor-min-height:calc(3*var(--ob-control-height-lg))] [--ob-quick-note-editor-max-height:20rem] [--ob-quick-note-editor-padding:12px_12px_32px]" : "[--ob-quick-note-editor-padding:16px_24px] [@media(max-width:650px)]:[--ob-quick-note-editor-padding:16px]",
       !homeActions && (expanded ? "[--ob-quick-note-editor-min-height:calc(100dvh-380px)] [--ob-quick-note-editor-max-height:none]" : "[--ob-quick-note-editor-min-height:320px] [--ob-quick-note-editor-max-height:calc(100dvh-380px)] [@media(max-width:1100px)]:[--ob-quick-note-editor-min-height:220px] [@media(max-width:1100px)]:[--ob-quick-note-editor-max-height:420px]"),
     )} data-home-editor={Boolean(homeActions) || undefined}>
-      <Toolbar className={cn("quick-note-tools flex flex-wrap items-center gap-1 border-b border-border group-has-[.tiptap:focus-visible]:border-primary", homeActions ? "order-1 px-0 py-2 [&_svg]:size-4" : "p-3")} aria-label="随手记格式">
+      <Toolbar className={cn("quick-note-tools flex flex-wrap items-center gap-1 border-b border-transparent", homeActions ? "order-1 px-0 py-2 [&_svg]:size-4" : "p-3")} aria-label="随手记格式">
         {tool("插入图片", <Image size={17} />, () => imageInput.current?.click())}
         {tool("待办清单", <ListChecks size={17} />, editor => editor.chain().focus().toggleTaskList().run(), active?.task)}
         {tool("插入链接", <Link2 size={17} />, editor => { setLink(String(editor.getAttributes("link").href ?? ""));  setLinkOpen(true); })}
         {tool("添加附件", <Paperclip size={17} />, () => uploadInput.current?.click())}
-        <span className="quick-note-tool-divider mx-1 h-4.5 w-px bg-(--border)" aria-hidden="true" />
+        <span className="quick-note-tool-divider mx-1 h-4.5 w-px bg-transparent" aria-hidden="true" />
         {tool("加粗", <Bold size={17} />, editor => editor.chain().focus().toggleBold().run(), active?.bold)}
         {tool("斜体", <Italic size={17} />, editor => editor.chain().focus().toggleItalic().run(), active?.italic)}
         {tool("无序列表", <List size={17} />, editor => editor.chain().focus().toggleBulletList().run(), active?.list)}

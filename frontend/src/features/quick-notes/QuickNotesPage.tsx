@@ -57,7 +57,7 @@ function NoteCard({ note, tags, canEdit, disabled, onEdit, onPatch }: { note: Qu
     { id: "archive", label: "移入回收站", Icon: Trash2, run: () => onPatch({ is_deleted: true }) },
   ];
   // 截断高度与上面的溢出测量保持相同像素值，缩放后也保留展开入口。
-  return <article className={cn(cardSurfaceClassName, "quick-note-card rounded-xl px-6 py-4 shadow-none transition-colors hover:border-ring/45 focus-within:border-ring/60 [@media(max-width:650px)]:px-4")} aria-label="随手记记录">
+  return <article className={cn(cardSurfaceClassName, "quick-note-card rounded-xl px-6 py-4 transition-colors hover:bg-accent forced-colors:hover:bg-card [@media(max-width:650px)]:px-4")} aria-label="随手记记录">
     <header className="quick-note-card-heading mb-4 flex flex-wrap items-center gap-2 text-xs leading-5 text-(--muted-foreground)"><time dateTime={new Date(note.updated_at_ms).toISOString()}>更新于 {noteTime.format(note.updated_at_ms)}</time>{note.is_pinned ? <Pin aria-label="已置顶" size={14} /> : null}
       {canEdit ? <div className="quick-note-card-actions ms-auto flex items-center gap-0.5 text-muted-foreground">{actions.map(({ id, label, Icon, run }) => <Button key={id} size="icon-sm" disabled={disabled} aria-label={label} title={label} onClick={run} variant="ghost"><Icon size={15} /></Button>)}</div> : null}
     </header>

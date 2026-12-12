@@ -103,7 +103,7 @@ export function MemberSettingsPage() {
       <PageContainer title="成员与权限" description="管理工作空间中的协作者与访问权限。">
 
         {canManage ? (
-          <section className="workbench-member-invite mb-[34px] max-w-[860px] border-b border-border pb-7">
+          <section className="workbench-member-invite mb-[34px] max-w-[860px] border-b border-transparent pb-7">
             <div className="mb-5 flex items-center gap-3">
               <div className="grid size-[38px] place-items-center rounded-xl bg-(--accent) text-foreground"><UserPlus aria-hidden="true" size={18} /></div>
               <div><h2 className="text-base font-semibold">邀请成员</h2><p className="mt-1 text-xs text-muted-foreground">{mailQuery.data?.enabled ? "邀请链接会通过邮件发送。" : "当前邮件服务未启用，邀请发送不可用。"}</p></div>
@@ -123,7 +123,7 @@ export function MemberSettingsPage() {
             {membersQuery.data?.items.map((member) => {
               const actorCanChange = canManage && (workspace?.role === "owner" || member.role !== "admin");
               return (
-                <div key={member.user_id} className="workbench-member-row flex flex-wrap items-center gap-4 border-b border-border px-1 py-[19px]">
+                <div key={member.user_id} className="workbench-member-row flex flex-wrap items-center gap-4 border-b border-transparent hover:bg-accent px-1 py-[19px]">
                   <Avatar size="sm"><AvatarFallback>{(member.display_name || member.email).slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
                   <div className="min-w-[180px] flex-1"><div className="text-sm font-semibold">{member.display_name || member.email}</div><div className="mt-1 text-xs text-muted-foreground">{member.email}</div></div>
                   <div className="flex items-center gap-2">
@@ -154,7 +154,7 @@ export function MemberSettingsPage() {
             <SectionHeading title="待处理邀请" description="过期后需要重新发送" />
             <div className="workbench-member-list overflow-hidden">
               {pendingInvitations.map((item) => (
-                <div key={item.id} className="workbench-member-row flex flex-wrap items-center gap-4 border-b border-border px-1 py-[19px]">
+                <div key={item.id} className="workbench-member-row flex flex-wrap items-center gap-4 border-b border-transparent hover:bg-accent px-1 py-[19px]">
                   <Users aria-hidden="true" size={18} className="text-muted-foreground" />
                   <div className="min-w-[200px] flex-1"><div className="text-sm font-semibold">{item.email}</div><div className="mt-1 text-xs text-muted-foreground">{item.role} · {item.email_sent ? "已发送" : "发送失败"}</div></div>
                   <Button type="button" variant="ghost" size="icon-sm" aria-label={`重发 ${item.email}`} onClick={() => resendMutation.mutate(item.id)}><RefreshCw aria-hidden="true" size={14} /></Button>

@@ -23,7 +23,7 @@ export function NotebookHomeLayout({ groupName, identity, actions, notice, child
           {actions}
         </header>
         {notice}
-        <section className="notebook-home-intro mb-7 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border pt-5" aria-labelledby="notebook-welcome-heading">
+        <section className="notebook-home-intro mb-7 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-transparent pt-5" aria-labelledby="notebook-welcome-heading">
           <h2 id="notebook-welcome-heading" className="text-sm font-medium">关于这个笔记本</h2>
           <p className="max-w-[46rem] text-[13px] leading-6 text-muted-foreground">笔记本就像一本书，让多篇文档结构化，方便知识的创作与沉淀。</p>
         </section>
@@ -33,12 +33,12 @@ export function NotebookHomeLayout({ groupName, identity, actions, notice, child
   );
 }
 
-const viewTabClassName = "h-8 flex-none px-1 text-sm after:bg-(--ob-icon-blue) data-active:font-semibold";
+const viewTabClassName = "h-8 flex-none px-1 text-sm after:bg-(--ob-icon-blue) hover:bg-accent data-active:font-semibold";
 
 export function NotebookHomeViews({ directory, mindMap }: { directory: ReactNode; mindMap?: ReactNode }) {
   return (
     <Tabs defaultValue="directory" className="gap-2">
-      <TabsList variant="line" aria-label="笔记本视图" className="w-full justify-start gap-5 border-b border-border px-0 group-data-horizontal/tabs:h-10">
+      <TabsList variant="line" aria-label="笔记本视图" className="w-full justify-start gap-5 border-b border-transparent px-0 group-data-horizontal/tabs:h-10">
         <TabsTrigger value="directory" className={viewTabClassName}><ListTree aria-hidden="true" className="size-[14px]" />目录</TabsTrigger>
         <TabsTrigger value="mind-map" disabled={!mindMap} className={viewTabClassName}><Network aria-hidden="true" className="size-[14px]" />脑图</TabsTrigger>
       </TabsList>

@@ -105,7 +105,7 @@ export function DocumentFormatToolbar({ active, paragraph = "paragraph", actions
         <DropdownMenuItem icon={<Table2 />} onClick={actions?.onTable}>表格</DropdownMenuItem>
         <DropdownMenuItem icon={<Paperclip />} onClick={actions?.onUpload}>上传媒体或附件</DropdownMenuItem>
       </ToolbarOverflow>
-      <ToolbarButton focusableWhenDisabled={false} disabled={!actions} render={<Button ref={insertButtonRef} type="button" className={cn(editorToolbarControlClassName, "orbis-tiptap-insert ml-auto border-border text-foreground hover:bg-muted aria-expanded:bg-sidebar-accent @min-[39rem]/format:in-[.document-format-host]:ms-1")} aria-label="插入内容" aria-expanded={menuOpen} onClick={actions?.onInsert} variant="ghost"><Plus size={15} />插入</Button>} />
+      <ToolbarButton focusableWhenDisabled={false} disabled={!actions} render={<Button ref={insertButtonRef} type="button" className={cn(editorToolbarControlClassName, "orbis-tiptap-insert ml-auto border-transparent text-foreground hover:bg-accent aria-expanded:bg-sidebar-accent @min-[39rem]/format:in-[.document-format-host]:ms-1")} aria-label="插入内容" aria-expanded={menuOpen} onClick={actions?.onInsert} variant="ghost"><Plus size={15} />插入</Button>} />
     </Toolbar>
   );
 }

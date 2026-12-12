@@ -26,7 +26,7 @@ export const notebookDirectoryStyles = {
   row: "document-main-row [--ob-tree-control-color:var(--muted-foreground)] hover:[--ob-tree-control-color:var(--accent-foreground)] flex min-h-10 min-w-0 items-center gap-0 rounded-md px-1 transition-colors duration-(--ob-motion-feedback) hover:bg-(--accent) motion-reduce:transition-none",
   link: "document-main-link flex min-w-0 flex-1 items-center gap-3.5 px-0 py-1 text-foreground focus-visible:rounded-xl focus-ring focus-visible:outline-offset-2 max-[600px]:flex-wrap max-[600px]:gap-2",
   title: "document-main-title min-w-0 truncate text-sm font-normal leading-5 max-[600px]:flex-[1_1_100%]",
-  leader: "document-main-leader h-px min-w-4 flex-1 bg-border/70 max-[600px]:hidden",
+  leader: "document-main-leader h-px min-w-4 flex-1 bg-transparent max-[600px]:hidden",
   time: "min-w-[100px] shrink-0 whitespace-nowrap text-end text-xs leading-5 tracking-[-.02em] text-(--muted-foreground) max-[600px]:block max-[600px]:min-w-0 max-[600px]:text-start max-[600px]:text-xs max-[600px]:leading-[18px]",
   children: "document-main-children min-w-0 ps-7 max-[600px]:ps-4",
 };

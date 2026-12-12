@@ -4,7 +4,7 @@ import { ArrowRight } from "@orbis/ui/icons";
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 
-export const homeCardClassName = "home-card min-w-0 rounded-xl border border-border bg-card p-4 min-[541px]:p-6";
+export const homeCardClassName = "home-card min-w-0 rounded-xl border border-transparent bg-card p-4 min-[541px]:p-6";
 
 /** 首页与启动占位共用几何，加载完成时保持列宽、留白和标题位置。 */
 export function HomeSurface({ className, ...props }: ComponentProps<"div">) {
@@ -25,7 +25,7 @@ export function HomeHeader({ onSearch }: { onSearch?: (keyword: string) => void 
         }}
       >
         <SearchField
-          className="home-search-group bg-card"
+          className="home-search-group border-transparent bg-muted/65"
           aria-label="搜索文档"
           placeholder="搜索你的知识…"
           disabled={!onSearch}

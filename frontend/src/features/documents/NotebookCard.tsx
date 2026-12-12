@@ -26,11 +26,11 @@ export function NotebookCard({ notebook, noteCount, actions, recent, indexLoadin
   const cover = notebookCover(notebook.id);
   return (
     <article className={cn(
-      "notebook-overview-card min-w-0 rounded-xl ring-1 ring-border transition-shadow hover:shadow-sm hover:ring-ring/50 focus-within:ring-ring/50 motion-reduce:transition-none",
+      "notebook-overview-card min-w-0 rounded-xl",
       compact ? "bg-card" : "bg-(--ob-notebook-card)",
     )}>
       <Link to={href} title={notebook.title} className={cn(
-        "notebook-overview-card-link focus-ring relative isolate flex overflow-hidden rounded-t-xl border-(--ob-book-spine) text-(--ob-book-cover-ink) focus-visible:-outline-offset-2",
+        "notebook-overview-card-link focus-ring relative isolate flex overflow-hidden rounded-t-xl border-(--ob-book-spine) text-(--ob-book-cover-ink) transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:-outline-offset-2",
         compact ? "min-h-12 items-center gap-2.5 border-s-4 px-3 py-2" : "h-[139px] flex-col items-start justify-between border-s-[10px] py-[17px] ps-4 pe-3",
         cover.surface,
       )}>
@@ -44,7 +44,7 @@ export function NotebookCard({ notebook, noteCount, actions, recent, indexLoadin
           {actions ? <div className="flex shrink-0 items-center gap-0.5">{actions}</div> : null}
         </div>
         {recent?.length ? <ul className={cn("m-0 grid list-none p-0", compact ? "gap-0.5" : "gap-2")}>{recent.map(note =>
-          <li key={note.id} className="min-w-0"><DocumentLink noteId={note.id} to={`/documents/${note.id}`} title={note.title} className="flex min-h-[23px] min-w-0 items-center gap-[7px] rounded-sm text-xs hover:bg-sidebar-accent [&_svg]:text-muted-foreground">
+          <li key={note.id} className="min-w-0"><DocumentLink noteId={note.id} to={`/documents/${note.id}`} title={note.title} className="flex min-h-[23px] min-w-0 items-center gap-[7px] rounded-sm text-xs hover:bg-accent [&_svg]:text-muted-foreground">
             <DocumentKindIcon note={note} size={13} /><span className="min-w-0 flex-1 truncate">{note.title}</span>
             <time className="shrink-0 text-[10px] text-muted-foreground" dateTime={new Date(note.updated_at_ms).toISOString()}>{formatNotebookEditDay(note.updated_at_ms, now)}</time>
           </DocumentLink></li>,

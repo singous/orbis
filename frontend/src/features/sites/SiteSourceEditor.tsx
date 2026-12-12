@@ -43,12 +43,12 @@ function SourceBinding({
   const fieldId = useId();
   const notebookChoices = [...(!notebook ? [{ value: binding.notebook_id, label: "当前来源不可用" }] : []), ...notebookOptions.map(item => ({ value: item.id, label: item.title }))];
   const rootChoices = [{ value: "", label: "整个笔记本" }, ...flatTree.map(item => ({ value: item.id, label: item.title }))];
-  return <article className="mb-3.5 overflow-hidden rounded-[13px] border border-border bg-card">
-    <header className="flex items-center justify-between gap-4 border-b border-border px-[15px] py-[13px]">
+  return <article className="mb-3.5 overflow-hidden rounded-[13px] border border-transparent bg-card">
+    <header className="flex items-center justify-between gap-4 border-b border-transparent px-[15px] py-[13px]">
       <div className="grid gap-[2px]"><strong className="text-sm font-semibold">{notebook?.title ?? "来源笔记本不可用"}</strong><span className="text-xs tracking-[.05em] text-muted-foreground uppercase">来源 {index + 1}</span></div>
       {!disabled ? <SiteReorderControls appearance="source" first={index === 0} last={index === source.notebooks.length - 1} upLabel={`上移来源 ${index + 1}`} downLabel={`下移来源 ${index + 1}`} removeLabel={`移除来源 ${index + 1}`} onMove={onMove} onRemove={onRemove} /> : null}
     </header>
-    <div className="grid grid-cols-1 gap-[11px] border-b border-border px-[15px] py-3.5 min-[721px]:grid-cols-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-sm [&_label]:text-muted-foreground [&_input]:min-w-0">
+    <div className="grid grid-cols-1 gap-[11px] border-b border-transparent px-[15px] py-3.5 min-[721px]:grid-cols-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-sm [&_label]:text-muted-foreground [&_input]:min-w-0">
       <div className="grid gap-2"><label htmlFor={`${fieldId}-notebook`}>来源笔记本</label><Combobox items={notebookChoices} disabled={disabled} value={binding.notebook_id} onValueChange={notebook_id => { if (notebook_id !== null) onChange({ notebook_id, root_note_id: null, label: binding.label ?? null }); }} label={`来源笔记本 ${index + 1}`} id={`${fieldId}-notebook`} className="w-full" popupProps={{ "role": "region", "aria-label": "来源笔记本选项" }} search={{ mode: "local", placement: "popup", placeholder: "搜索笔记本…" }} /></div>
       <div className="grid gap-2"><label htmlFor={`${fieldId}-root`}>内容范围</label><Combobox items={rootChoices} disabled={disabled || tree.isPending} value={binding.root_note_id ?? ""} onValueChange={rootId => { if (rootId !== null) onChange({ ...binding, root_note_id: rootId || null }); }} label={`内容范围 ${index + 1}`} id={`${fieldId}-root`} className="w-full" popupProps={{ "role": "region", "aria-label": "内容范围选项" }} /></div>
       <SiteField>栏目名称<Input aria-label={`栏目名称 ${index + 1}`} disabled={disabled} value={binding.label ?? ""} placeholder={notebook?.title ?? "默认使用笔记本名称"} onChange={(event) => onChange({ ...binding, label: event.target.value || null })} /></SiteField>

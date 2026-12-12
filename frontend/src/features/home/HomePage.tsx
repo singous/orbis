@@ -8,6 +8,7 @@ import { reportError } from "../../shared/api/request-feedback";
 import { formatDate } from "../../shared/format/date";
 import { Button, buttonVariants } from "@orbis/ui/button";
 import { ArrowRight, CalendarDays, FileText } from "@orbis/ui/icons";
+import { illustrationTextureClassName } from "../../shared/ui/surface-styles";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { canMutateWorkspaceContent } from "../workspace/capabilities";
 import { WorkspaceShell } from "../workspace/WorkspaceShell";
@@ -30,7 +31,7 @@ function HomeStat({ label, total, to = "/documents" }: { label: string; total?: 
   return (
     <Link
       to={to}
-      className="focus-ring flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-2 py-1 text-xs text-muted-foreground first:ps-0 hover:text-foreground min-[541px]:ps-5"
+      className="focus-ring flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-2 py-1 text-xs text-muted-foreground first:ps-0 hover:bg-accent hover:text-foreground min-[541px]:ps-5"
     >
       <strong className="min-w-0 truncate text-xl font-semibold text-foreground tabular-nums">{total ?? "—"}</strong>
       <span className="whitespace-nowrap">{label}</span>
@@ -79,7 +80,10 @@ export function HomePage() {
         action={<Button size="sm" variant="outline" onClick={() => failedQueries.forEach(query => void query.refetch())}>重新加载</Button>}
       >部分内容加载失败。</InlineAlert> : null}
       <HomeGrid>
-        <HomeCard className="home-welcome flex flex-col overflow-hidden border-(--ob-home-edge) bg-linear-to-bl from-(--ob-home-wash) via-card via-65% to-card" aria-label="欢迎回来">
+        <HomeCard
+          className={`home-welcome relative flex flex-col overflow-hidden bg-[image:var(--ob-home-wash)] before:mask-[radial-gradient(ellipse_50%_77%_at_94%_42%,black,transparent)] ${illustrationTextureClassName}`}
+          aria-label="欢迎回来"
+        >
           <div className="home-welcome-main relative flex min-h-[calc(5*var(--ob-control-height-lg))] flex-1 items-start pb-24 @min-[27rem]/home:items-center @min-[27rem]/home:pb-4">
             <div className="home-welcome-copy relative z-1 min-w-0 @min-[27rem]/home:max-w-[64%]">
               <time className="mb-4 flex items-center gap-2 text-xs font-medium text-muted-foreground" dateTime={new Date(now).toISOString()}><CalendarDays className="text-(--ob-icon-blue)" size={15} aria-hidden="true" />{greetingDate.format(now)}</time>
@@ -93,7 +97,7 @@ export function HomePage() {
             </div>
             <img className="home-welcome-art pointer-events-none absolute end-0 bottom-0 h-auto max-h-56 w-32 object-contain @min-[27rem]/home:bottom-4 @min-[27rem]/home:w-[36%] @min-[57rem]/home:w-[40%]" src="/images/home/welcome-stationery.webp" alt="" width="320" height="320" />
           </div>
-          <nav className="home-stats grid grid-cols-3 divide-x divide-border border-t border-border pt-3" aria-label="内容统计">
+          <nav className="home-stats grid grid-cols-3 divide-x divide-transparent border-t border-transparent pt-3" aria-label="内容统计">
             <HomeStat total={notesQuery.isSuccess ? notesQuery.data.pagination.total : undefined} label="篇文档" />
             <HomeStat total={notebooksQuery.isSuccess ? notebooksQuery.data.pagination.total : undefined} label="本笔记本" />
             <HomeStat total={quickNotes.summary.isSuccess ? quickNotes.summary.data.total : undefined} label="条随手记" to="/documents/quick-notes" />
@@ -108,13 +112,13 @@ export function HomePage() {
           {notesQuery.isSuccess && !notes.length ? <div className="home-empty flex min-h-[calc(5*var(--ob-control-height-lg))] flex-col items-center justify-center text-muted-foreground"><FileText className="home-ui-icon size-4.5 flex-none" aria-hidden="true" /><p className="mt-3">还没有可继续的文档</p><Link className={buttonVariants({ variant: "ghost" })} to="/documents">从第一个笔记本开始<ArrowRight aria-hidden="true" /></Link></div> : null}
           <ul className="home-document-list m-0 list-none p-0">{notes.slice(0, 3).map(note => {
             const notebook = notebookById.get(note.notebook_id);
-            return <li className="border-b border-border/75 last:border-0" key={note.id}><Link to={`/documents/${note.id}`} className="home-document-row group flex min-h-(--ob-control-height-md) min-w-0 items-center gap-2 rounded-lg px-0 py-2.5 text-foreground hover:bg-accent focus-visible:bg-accent focus-ring min-[541px]:gap-3 min-[541px]:px-2">
+            return <li className="border-b border-transparent last:border-0" key={note.id}><Link to={`/documents/${note.id}`} className="home-document-row group flex min-h-(--ob-control-height-md) min-w-0 items-center gap-2 rounded-lg px-0 py-2.5 text-foreground hover:bg-accent focus-visible:bg-accent focus-ring min-[541px]:gap-3 min-[541px]:px-2">
               <span className="home-ui-icon grid size-8 shrink-0 place-items-center rounded-md bg-muted/60"><DocumentKindIcon note={note} size={18} /></span>
               <span className="home-document-copy flex min-w-0 flex-1 flex-col gap-1"><strong className="truncate font-medium">{note.title || "未命名文档"}</strong><span className="flex items-center gap-1 text-xs text-muted-foreground">{notebook ? <span className="truncate">{notebook.title}</span> : "在线文档"}</span></span>
-              <time className="max-w-22 flex-none text-xs text-muted-foreground min-[541px]:max-w-none" dateTime={new Date(note.updated_at_ms).toISOString()}>{formatDate(note.updated_at_ms)}</time><ArrowRight className="home-document-arrow home-ui-icon hidden size-4 flex-none text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-sidebar-accent-foreground motion-reduce:transition-none min-[541px]:inline-block" aria-hidden="true" />
+              <time className="max-w-22 flex-none text-xs text-muted-foreground min-[541px]:max-w-none" dateTime={new Date(note.updated_at_ms).toISOString()}>{formatDate(note.updated_at_ms)}</time><ArrowRight className="home-document-arrow home-ui-icon hidden size-4 flex-none text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none min-[541px]:inline-block" aria-hidden="true" />
             </Link></li>;
           })}</ul>
-          <div className="home-notebooks mt-2 border-t border-border pt-4"><h3 className="m-0 mb-3 text-base font-semibold">最近使用的笔记本</h3>
+          <div className="home-notebooks mt-2 border-t border-transparent pt-4"><h3 className="m-0 mb-3 text-base font-semibold">最近使用的笔记本</h3>
             {notebooksQuery.isPending ? <LoadingState label="正在加载笔记本…" /> : null}
             {notebooksQuery.isSuccess && !notebooks.length ? <Link className={buttonVariants({ variant: "ghost" })} to="/documents">为你的想法创建一个笔记本<ArrowRight aria-hidden="true" /></Link> : null}
             <div className="home-notebook-grid grid grid-cols-1 gap-3 @min-[30rem]/home:grid-cols-3">
@@ -122,7 +126,7 @@ export function HomePage() {
                 const cover = notebookCover(notebook.id);
                 return <Link
                   key={notebook.id}
-                  className={`home-notebook focus-ring relative isolate flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border-s-4 border-(--ob-book-spine) p-3 text-(--ob-book-cover-ink) ring-1 ring-inset ring-foreground/5 transition-shadow hover:shadow-sm hover:ring-ring/40 motion-reduce:transition-none @min-[30rem]/home:flex-col @min-[30rem]/home:items-start @min-[30rem]/home:gap-3 ${cover.surface}`}
+                  className={`home-notebook focus-ring relative isolate flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border-s-4 border-(--ob-book-spine) p-3 text-(--ob-book-cover-ink) transition-colors hover:bg-accent hover:text-accent-foreground motion-reduce:transition-none @min-[30rem]/home:flex-col @min-[30rem]/home:items-start @min-[30rem]/home:gap-3 ${cover.surface}`}
                   to={`/collections/${notebook.id}`}
                   title={notebook.title}
                 >

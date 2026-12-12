@@ -88,7 +88,7 @@ export function SearchPage() {
       {!data.items.length ? <p className="py-6 text-sm text-muted-foreground">没有匹配的内容。试试其他关键词。</p> : <ul className="my-4 list-none p-0">
         {data.items.map(result => {
           const Icon = SEARCH_RESULT_ICONS[result.type];
-          return <li key={`${result.type}:${result.id}`}><Link className="flex gap-3 rounded-lg border-b border-border p-4 text-foreground hover:bg-accent focus-ring" to={resultHref(result)}>
+          return <li key={`${result.type}:${result.id}`}><Link className="flex gap-3 rounded-lg border-b border-transparent p-4 text-foreground hover:bg-accent focus-ring" to={resultHref(result)}>
             <Icon aria-hidden="true" className="mt-0.5 flex-none" size={20} />
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-baseline gap-3"><h2 className="m-0 text-base font-semibold wrap-anywhere">{result.title || "未命名内容"}</h2><span className="text-xs leading-[18px] text-muted-foreground">{SEARCH_TYPE_LABELS[result.type]}{result.status === "archived" ? " · 已归档" : ""}</span></div>
               <p className="my-1 text-xs leading-[18px] text-muted-foreground wrap-anywhere">{result.location}</p>

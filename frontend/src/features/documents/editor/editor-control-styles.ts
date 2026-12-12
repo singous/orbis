@@ -16,7 +16,7 @@ export const editorToolbarGroupClassName = [
   "in-[.document-format-host]:[&_button]:h-8 in-[.document-format-host]:[&_button]:rounded-md in-[.document-format-host]:[&_button]:px-2",
   "[&_button[aria-pressed=true]]:bg-sidebar-accent [&_button[aria-pressed=true]]:text-sidebar-accent-foreground",
 ].join(" ");
-export const editorSeparatedGroupClassName = "border-s border-border ps-2";
+export const editorSeparatedGroupClassName = "border-s border-transparent ps-2";
 export const editorSecondaryToolClassName = "editor-secondary-tool @max-[29rem]/format:hidden";
 export const editorExtraGroupClassName = "@max-[39rem]/format:hidden";
 export const editorInsertionMenuClassName = "orbis-tiptap-menu fixed z-50 m-0 grid max-h-[min(250px,calc(100dvh-32px))] w-[min(570px,calc(100vw-24px))] grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-[3px] overflow-y-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground [box-shadow:var(--shadow-lg)] [@media(max-width:700px)]:grid-cols-2";

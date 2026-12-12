@@ -132,7 +132,7 @@ export function EditorLayout({ outlineStore, children, loadOutlineContent, pendi
   const floating = desktop && narrow;
   const docked = outlineOpen && !floating;
   const links = outline.length ? (
-    <nav aria-label="文档标题" className="space-y-0.5 border-s border-border ps-1.5">
+    <nav aria-label="文档标题" className="space-y-0.5 border-s border-transparent ps-1.5">
       {outline.map(item => (
         <Button
           key={item.id}

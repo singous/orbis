@@ -18,6 +18,8 @@ test("light desktop keeps primary actions black and uses the gradient only for t
   await expect(create).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(create).toHaveCSS("background-image", "none");
   await expect(welcome).toHaveCSS("background-image", /linear-gradient/);
+  await expect(welcome).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await expect(welcome).toHaveCSS("background-repeat", /^(no-repeat, )*no-repeat$/);
   for (const name of ["最近编辑", "灵感足迹"]) {
     const section = page.getByRole("region", { name, exact: true });
     await expect(section).toHaveCSS("box-shadow", "none");
@@ -25,6 +27,26 @@ test("light desktop keeps primary actions black and uses the gradient only for t
   }
   await expect(page.locator(".home-notebook")).toHaveCount(3);
   await expect(page.locator(".home-notebook").last()).toBeInViewport({ ratio: 1 });
+});
+
+test("neutral desktop hover highlights targets without moving the rows", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto("/home");
+  const row = page.locator(".home-document-row").first();
+  await expect(row).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator(".home-document-list > li").first()).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+  await expect(page.locator(".home-note-composer")).toHaveCSS("border-left-color", "rgba(0, 0, 0, 0)");
+  for (const target of [
+    page.getByRole("link", { name: "最近编辑", exact: true }),
+    row,
+    page.locator(".home-notebook").first(),
+  ]) {
+    const before = await target.boundingBox();
+    await target.hover();
+    await expect(target).toHaveCSS("background-color", "rgb(241, 242, 243)");
+    expect(await target.boundingBox()).toEqual(before);
+  }
 });
 
 for (const theme of ["light", "dark"]) for (const forcedColors of ["none", "active"] as const) {

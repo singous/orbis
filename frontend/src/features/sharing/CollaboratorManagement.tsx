@@ -127,7 +127,7 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
           </div>
         ))}
       </form>
-      <section className="flex min-w-0 flex-wrap items-center gap-3 border-y border-border py-5" aria-label="协作邀请链接">
+      <section className="flex min-w-0 flex-wrap items-center gap-3 border-y border-transparent py-5" aria-label="协作邀请链接">
         <h3 className="flex w-full items-center gap-2 font-semibold"><Link2 size={16} aria-hidden="true" />邀请链接</h3>
         <Combobox
           label="链接邀请权限"
@@ -202,7 +202,7 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
       <section className="grid min-w-0 gap-3" aria-label="当前协作者">
         <h3 className="font-semibold">协作者（{query.data?.members.length ?? 0}）</h3>
         {query.data?.members.map((member) => (
-          <div key={member.id} className="flex min-w-0 items-center gap-2.5 text-sm">
+          <div key={member.id} className="flex min-w-0 items-center gap-2.5 text-sm hover:bg-accent">
             <Avatar aria-hidden="true">
               <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground">
                 {Array.from(member.name || member.email)[0]?.toUpperCase()}
@@ -229,7 +229,7 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
         {!query.data?.members.length ? <p className="text-sm text-muted-foreground">还没有添加协作者。</p> : null}
       </section>
       {query.data?.requests.length ? (
-        <section className="grid gap-3 border-t pt-4" aria-label="待审批申请">
+        <section className="grid gap-3 border-t border-transparent pt-4" aria-label="待审批申请">
           <h3 className="font-semibold">待审批（{query.data.requests.length}）</h3>
           {query.data.requests.map((request) => (
             <div key={request.id} className="flex items-center gap-2 text-sm">

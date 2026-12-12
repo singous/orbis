@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { createShare, listShares, revokeShare, type ShareTarget } from "./api";
 import { Input } from "@orbis/ui/input";
 
-const modeButtonClassName = "h-10 rounded-none border-b-2 px-1 text-muted-foreground aria-pressed:border-b-(--ob-icon-blue) aria-pressed:text-foreground hover:bg-transparent hover:text-foreground";
+const modeButtonClassName = "h-10 rounded-none border-b-2 px-1 text-muted-foreground aria-pressed:border-b-(--ob-icon-blue) aria-pressed:text-foreground hover:bg-accent hover:text-foreground";
 
 const CollaboratorManagement = lazy(() => import("./CollaboratorManagement").then(module => ({ default: module.CollaboratorManagement })));
 
@@ -123,7 +123,7 @@ export function ShareDialog({
           </div>
         </DialogHeader>
         {target.noteId && collaborators && publicSharing ? (
-          <div className="flex gap-5 border-b border-border" role="group" aria-label="分享方式">
+          <div className="flex gap-5 border-b border-transparent" role="group" aria-label="分享方式">
             <Button
               variant="ghost"
               aria-pressed={mode === "collaborators"}
@@ -139,7 +139,7 @@ export function ShareDialog({
           </div>
         ) : null}
         {mode === "collaborators" && target.noteId ? <Suspense fallback={<p role="status">正在读取协作者…</p>}><CollaboratorManagement key={target.noteId} noteId={target.noteId} /></Suspense> : <div data-ui="share-management" className="contents">
-          <div className="grid gap-2 rounded-xl border border-border bg-muted/40 p-4 text-sm leading-6 text-foreground">
+          <div className="grid gap-2 rounded-xl border border-transparent bg-muted/40 p-4 text-sm leading-6 text-foreground">
             <strong>链接持有人无需登录即可阅读</strong>
             <p>
               正文与在线文档实时同步。此范围内未来新增或移入的文档也会公开；移出、归档的文档不再可读。
@@ -182,7 +182,7 @@ export function ShareDialog({
             ) : (
               <ul className="max-h-55 list-none overflow-auto p-0">
                 {query.data.map((share) => (
-                  <li className="flex items-center justify-between gap-4 border-t border-border py-3" key={share.id}>
+                  <li className="flex items-center justify-between gap-4 border-t border-transparent py-3 hover:bg-accent" key={share.id}>
                     <div>
                       <span>{share.revoked_at_ms ? "已撤销" : "公开中"}</span>
                       <small className="mt-1 block text-(--muted-foreground)">

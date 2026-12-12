@@ -15,7 +15,7 @@ export function SiteSectionHeading({ title, description, actions }: { title: Rea
 }
 
 export function SiteInfoPanel({ className, ...props }: ComponentProps<"div">) {
-  return <div {...props} className={cn("rounded-lg border bg-muted/50 p-4", className)} />;
+  return <div {...props} className={cn("rounded-lg border border-transparent bg-muted/50 p-4", className)} />;
 }
 
 /** 来源顺序和手动目录共用重排动作，集合更新仍由调用方负责。 */

@@ -21,7 +21,7 @@ export function CommandPopup({ preset, title, children, ...props }: CommandPopup
 
 type CommandInputProps = Omit<ComponentProps<typeof Input>, "className" | "role" | "aria-controls" | "aria-activedescendant" | "aria-expanded" | "children"> & { listId: string; activeId?: string; children?: ReactNode };
 export function CommandInput({ listId, activeId, children, ...props }: CommandInputProps) {
-  return <div className="flex items-center gap-3 border-b border-border px-4 py-3 focus-within:border-ring">
+  return <div className="flex items-center gap-3 border-b border-transparent px-4 py-3 focus-within:border-ring">
     <Search aria-hidden="true" size={18} className="shrink-0 text-muted-foreground" />
     <Input {...props} role="combobox" aria-controls={listId} aria-expanded="true" aria-activedescendant={activeId} className="min-w-0 flex-1 rounded-none bg-transparent px-0 focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden" />
     {children}
@@ -57,7 +57,7 @@ export function CommandResult({ element, selected, icon: Icon, title, path, exce
     "aria-selected": selected,
     className: cn(reader
       ? `group/search-result grid h-auto w-full cursor-pointer grid-cols-[20px_minmax(0,1fr)] items-start gap-2.5 rounded-[9px] border-0 border-current bg-transparent px-3 py-[11px] text-left whitespace-normal text-(--ob-reader-muted) aria-selected:bg-(--ob-reader-accent-soft) aria-selected:text-(--ob-reader-accent) ${selected ? "is-active" : ""} ${readerFocus}`
-      : "flex w-full min-w-0 items-start gap-3 rounded-[9px] border border-transparent bg-transparent p-3 text-start text-foreground hover:bg-accent aria-selected:border-border aria-selected:bg-accent max-[560px]:gap-2 max-[560px]:px-2", element.props.className),
+      : "flex w-full min-w-0 items-start gap-3 rounded-[9px] border border-transparent bg-transparent p-3 text-start text-foreground hover:bg-accent aria-selected:bg-accent max-[560px]:gap-2 max-[560px]:px-2", element.props.className),
     children: <>
       {reader ? <Icon aria-hidden="true" size={18} className="mt-0.5" /> : <span className="grid size-8 flex-none place-items-center text-muted-foreground"><Icon aria-hidden="true" size={18} /></span>}
       <span className={reader ? "grid min-w-0 gap-1" : "grid min-w-0 flex-1 gap-0.5"}>
@@ -85,7 +85,7 @@ export function CommandFooter({ children }: { children?: ReactNode }) {
   const reader = useContext(CommandPresentation) === "reader";
   return <footer className={reader
     ? "flex h-9 items-center gap-[18px] border-t border-(--ob-reader-border) bg-(--ob-reader-surface-soft) px-[13px] text-[length:var(--ob-prose-caption-size)] text-(--ob-reader-muted-on-soft) [&_kbd]:mr-[3px] [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-(--ob-reader-border) [&_kbd]:bg-(--ob-reader-surface) [&_kbd]:px-1 [&_kbd]:py-px [&_kbd]:[font:inherit] [&_kbd]:text-(--ob-reader-muted)"
-    : "flex min-h-10 flex-none items-center gap-4 border-t border-border px-4 py-1 text-xs leading-[18px] text-muted-foreground max-[560px]:flex-wrap max-[560px]:gap-x-2 max-[560px]:gap-y-0"}>
+    : "flex min-h-10 flex-none items-center gap-4 border-t border-transparent px-4 py-1 text-xs leading-[18px] text-muted-foreground max-[560px]:flex-wrap max-[560px]:gap-x-2 max-[560px]:gap-y-0"}>
     {children ?? <><span><Kbd>↑</Kbd><Kbd>↓</Kbd> 选择</span><span><Kbd>↵</Kbd> 打开</span><span><Kbd>esc</Kbd> 关闭</span></>}
   </footer>;
 }

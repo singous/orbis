@@ -103,7 +103,7 @@ export function RecentDocumentsPage() {
               <ul className="m-0 grid list-none gap-1 p-0">{group.map(note => {
                 const notebook = notebooksById.get(note.notebook_id);
                 const to = `/documents/${note.id}`;
-                return <li key={note.id} className={`${recentColumns} min-h-[52px] rounded-md px-3 text-sm hover:bg-sidebar focus-within:bg-sidebar`}>
+                return <li key={note.id} className={`${recentColumns} min-h-[52px] rounded-md px-3 text-sm hover:bg-accent focus-within:bg-muted`}>
                   <DocumentLink noteId={note.id} to={to} title={note.title} className="flex min-h-10 min-w-0 items-center gap-3 rounded-sm">
                     <DocumentKindIcon note={note} size={18} /><span className="min-w-0 truncate font-medium">{note.title}</span>
                   </DocumentLink>
@@ -129,7 +129,7 @@ export function RecentDocumentsPage() {
             </section>)}</div>
           </> : null}
           {visible.length || effectivePage > 1 ? (
-            <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-border px-3 pt-3 text-xs text-muted-foreground">
+            <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-transparent px-3 pt-3 text-xs text-muted-foreground">
               <span>本页显示 {visible.length} 项最近编辑</span>
               {effectivePage > 1 || hasNext ? <Pagination
                 label="最近文档分页"
