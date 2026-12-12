@@ -41,10 +41,10 @@ export function WorkspaceSwitcher() {
     return () => document.removeEventListener("keydown", dismiss, true);
   }, [open, close]);
 
-  return <div className="workspace-switcher workspace-switcher--rail relative mb-7 flex-none">
+  return <div className="workspace-switcher workspace-switcher--rail relative mb-5 flex-none">
     <Popover open={open} onOpenChange={next => setOpen(next ? { sessionKey, locationKey: location.key } : null)}>
-      <PopoverTrigger render={<Button variant="ghost" />} className="rail-brand workspace-switcher-rail-trigger h-10 w-11 p-0" aria-label="切换工作空间" disabled={!authenticated}>
-        <OrbisLogo size={32} className="size-8" />
+      <PopoverTrigger render={<Button variant="ghost" />} className="rail-brand workspace-switcher-rail-trigger size-10 rounded-full p-0" aria-label="切换工作空间" disabled={!authenticated}>
+        <OrbisLogo size={26} className="size-[26px]" />
       </PopoverTrigger>
       <PopoverContent aria-label="切换工作空间" appearance="menu" size="sm" className="workspace-switcher-popover workspace-switcher-popover--rail w-64 max-h-[min(32rem,var(--available-height))] overflow-hidden" side="right" align="start" sideOffset={6}>
         <div className="workspace-switcher-dialog flex min-h-0 min-w-0 flex-auto flex-col overflow-y-auto overscroll-contain">

@@ -1,5 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+// Geometry shared by the startup, mounted shell and sidebar transition tests.
+export const desktopRailWidth = 60;
+export const documentNavWidth = desktopRailWidth + 180;
+export const notebookNavWidth = desktopRailWidth + 240;
+
 export async function expectUnpaintedBoxShadow(element: Locator) {
   const shadow = await element.evaluate(element => {
     const value = getComputedStyle(element).boxShadow;

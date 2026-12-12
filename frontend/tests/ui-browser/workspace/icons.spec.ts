@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { desktopRailWidth, documentNavWidth } from "../../e2e/helpers/workspace-rendering";
 import { appendFileSync } from "node:fs";
 import { expectNoContinuingMotion, expectVisibleKeyboardFocus } from "../fixtures/media";
 import { installSession, pagination, user, workspace } from "../fixtures/session";
@@ -21,9 +22,12 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
     await expect(documents).toHaveCSS("background-color", "rgb(242, 244, 247)");
   }
   const container = page.getByRole("complementary", { name: "应用导航" });
-  await expect(rail).toHaveCSS("width", "52px");
+  await expect(rail).toHaveCSS("width", "44px");
   await expect(rail).toHaveCSS("padding", "4px");
-  await expect(rail.getByRole("link", { name: "在线文档" })).toHaveCSS("width", "44px");
+  await expect(rail.getByRole("link", { name: "在线文档" })).toHaveCSS("width", "36px");
+  await expect(rail.getByRole("link", { name: "首页" }).locator("svg")).toHaveCSS("width", "18px");
+  await expect(container.locator(".workspace-switcher-rail-trigger svg")).toHaveCSS("width", "26px");
+  await expect(container.locator(".workspace-user-trigger .workspace-user-avatar")).toHaveCSS("width", "28px");
   expect(await container.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   const menu = page.getByRole("navigation", { name: "文档导航", exact: true });
   const home = rail.getByRole("link", { name: "首页", exact: true });
@@ -38,7 +42,7 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await expect(page.getByRole("heading", { name: "首页", exact: true })).toBeVisible();
   await expect(home).toHaveAttribute("aria-current", "page");
   await expect(menu).toHaveCount(0);
-  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "72px");
+  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", `${desktopRailWidth}px`);
   await expect(page.locator(".workspace-sidebar, .workspace-menu-toggle")).toHaveCount(0);
   await expect(rail.getByRole("link")).toHaveText(["", ""]);
   await expect(rail.getByRole("link").first()).toHaveAccessibleName("首页");
@@ -67,6 +71,6 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await expect(page.getByRole("tooltip")).toHaveText("文档");
   await rail.getByRole("link", { name: "在线文档" }).click();
   await expect(menu.getByRole("link", { name: "开始" })).toBeVisible();
-  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "252px");
+  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", `${documentNavWidth}px`);
   if (process.env.ORBIS_ICON_EVIDENCE) appendFileSync(process.env.ORBIS_ICON_EVIDENCE, JSON.stringify({ theme, values }) + "\n");
 });

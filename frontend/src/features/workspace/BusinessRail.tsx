@@ -7,7 +7,7 @@ import { Link, useLocation } from "react-router-dom";
 
 import { X } from "../../shared/ui/icons";
 import { workspaceRailClassName } from "./workspace-chrome";
-import { workspaceRailActionClassName } from "./workspace-navigation-styles";
+import { workspaceRailActionClassName, workspaceRailIconClassName } from "./workspace-navigation-styles";
 import { DEFAULT_WORKSPACE_PATH, resolveWorkspaceArea } from "./workspace-areas";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { WorkspaceAccountMenu } from "./WorkspaceAccountMenu";
@@ -48,7 +48,7 @@ export function BusinessRail({ collapsed, onExpand, onClose, children }: { colla
                   }
                 }}
               >
-                <Icon aria-hidden="true" className="size-[22px]" />
+                <Icon aria-hidden="true" className={workspaceRailIconClassName} />
               </Link>
             } />
             <TooltipContent side="right" sideOffset={8}>{label}</TooltipContent>

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { desktopRailWidth } from "../helpers/workspace-rendering";
 import { expectNoContinuingMotion } from "../../ui-browser/fixtures/media";
 import { openWithSession, ownerSession } from "../helpers/api-fixtures";
 
@@ -15,7 +16,7 @@ test("cold startup reserves workspace geometry and later routes preserve the mou
     await expect(placeholder.locator(".workspace-sidebar")).toHaveCount(0);
     await expect(placeholder.locator(".workspace-startup-toolbar")).not.toBeVisible();
     const content = await placeholder.locator(".home-page").boundingBox();
-    expect(content!.x).toBe(72);
+    expect(content!.x).toBe(desktopRailWidth);
     await expect(placeholder.locator(".home-grid > .home-card")).toHaveCount(4);
     expect(await placeholder.locator(".home-grid").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(2);
     await page.screenshot({ path: testInfo.outputPath("startup-desktop.png"), animations: "disabled" });

@@ -1,4 +1,5 @@
 import { Kbd } from "@orbis/ui/kbd";
+import { cn } from "@orbis/ui/cn";
 import { Pagination } from "@orbis/ui/pagination";
 import { reportError } from "../../shared/api/request-feedback";
 import { Dialog, DialogClose } from "@orbis/ui/dialog";
@@ -21,15 +22,11 @@ import { SEARCH_RESULT_ICONS, visibleSearchResults } from "./search-result-prese
 const resultKey = (result: SearchResult) => `${result.type}:${result.workspace_id}:${result.id}`;
 const plainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
 
-function initialInput(filters: Partial<SearchFilters>) {
-  const category = SEARCH_PALETTE_CATEGORIES.find(item => item.type === filters.type);
-  return category ? `${category.alias} ${filters.q ?? ""}` : filters.q ?? "";
-}
-
 export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, onExited = () => {} }: { initialFilters: Partial<SearchFilters>; onClose: () => void; isOpen?: boolean; onExited?: () => void }) {
   const navigate = useNavigate();
   const sessionKey = useStore(authStore, getAuthSessionKey);
-  const [input, setInput] = useState(() => initialInput(initialFilters));
+  const [input, setInput] = useState(initialFilters.q ?? "");
+  const [scope, setScope] = useState(() => SEARCH_PALETTE_CATEGORIES.find(item => item.type === initialFilters.type));
   const [status, setStatus] = useState<SearchFilters["status"]>(initialFilters.status ?? "active");
   const [page, setPage] = useState(initialFilters.page ?? 1);
   const [composing, setComposing] = useState(false);
@@ -40,10 +37,16 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const parsed = parsePaletteInput(input);
+  const composingQuery = composing ? parsePaletteInput(input) : null;
   const categories = matchPaletteCategories(input);
-  const categoryMode = !input.trim() || (!parsed.hasPrefix && /^@\S*$/.test(input.trim()) && categories.length > 0);
-  const filters: SearchFilters = { q: categoryMode ? "" : parsed.q, type: parsed.type, status, page };
+  const categoryMode = (!scope && !input.trim()) || (/^@\S*$/.test(input.trimStart()) && categories.length > 0);
+  const ScopeIcon = scope && SEARCH_RESULT_ICONS[scope.type];
+  const filters: SearchFilters = {
+    q: categoryMode ? "" : composingQuery?.q ?? input.trim(),
+    type: composingQuery?.category?.type ?? scope?.type ?? "all",
+    status,
+    page,
+  };
   const { results, pendingInput } = usePaletteSearch(filters, { enabled: isOpen, composing });
   const resultItems = !pendingInput && !results.isError && filters.q ? visibleSearchResults(results.data?.items ?? []) : [];
   const options = categoryMode ? categories.map(item => item.type) : resultItems.map(resultKey);
@@ -51,9 +54,8 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
   const activeKey = options[selectedIndex];
   const activeId = activeKey ? `${listId}-${activeKey}` : undefined;
   const waiting = Boolean(filters.q && (pendingInput || results.isPending));
-  const shortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 
-  useEffect(() => { setSelected(null);  }, [input, status, page]);
+  useEffect(() => { setSelected(null); }, [input, scope, status, page]);
   useEffect(() => () => { openingRequest.current?.abort(); }, []);
   useLayoutEffect(() => { if (!isOpen) openingRequest.current?.abort(); }, [isOpen]);
 
@@ -66,7 +68,6 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
     openingRequest.current?.abort();
     openingRequest.current = null;
     setOpening(false);
-
   }
 
   function changeInput(value: string) {
@@ -75,8 +76,28 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
     setPage(1);
   }
 
+  // 仅在分隔符输入完成后将别名转成标签，保留 @docs 等普通文本和输入法组词。
+  function updateQuery(value: string, isComposing: boolean) {
+    if (!isComposing && /^@\S+\s/.test(value.trimStart())) {
+      const { category, q } = parsePaletteInput(value);
+      if (category) {
+        setScope(category);
+        changeInput(q);
+        return;
+      }
+    }
+    changeInput(value);
+  }
+
   function chooseCategory(category: SearchPaletteCategory) {
-    changeInput(`${category.alias} `);
+    setScope(category);
+    changeInput("");
+    inputRef.current?.focus();
+  }
+
+  function clearCategory() {
+    setScope(undefined);
+    changeInput(input);
     inputRef.current?.focus();
   }
 
@@ -120,6 +141,11 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
       inputRef.current?.focus();
       return;
     }
+    if (event.key === "Backspace" && !input && scope) {
+      event.preventDefault();
+      clearCategory();
+      return;
+    }
     if (event.key === "Enter") { event.preventDefault(); activate(); return; }
     if (!options.length || opening) return;
     let next = selectedIndex;
@@ -135,27 +161,113 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
 
   return <Dialog open={isOpen} onOpenChange={open => { if (!open) close(); }} onOpenChangeComplete={open => { if (!open) onExited(); }}>
     <CommandPopup preset="workspace" title="全局搜索" initialFocus={inputRef} inert={!isOpen ? true : undefined}>
-      <CommandInput ref={inputRef} type="search" aria-label="搜索任何内容" placeholder="搜索任何内容…" aria-autocomplete="list" listId={listId} activeId={activeId} value={input} maxLength={SEARCH_MAX_LENGTH} onChange={event => changeInput(event.target.value)} onKeyDown={handleKey} onCompositionStart={() => setComposing(true)} onCompositionEnd={event => { changeInput(event.currentTarget.value); setComposing(false); }}>
-        {input ? <Button aria-label="清空搜索" size="icon-sm" className="flex-none" onClick={() => { changeInput(""); inputRef.current?.focus(); }} variant="ghost"><X size={16} /></Button> : null}
-        <Kbd className="flex-none whitespace-nowrap max-[560px]:hidden">{shortcut}</Kbd>
+      <CommandInput
+        ref={inputRef}
+        type="search"
+        aria-label="搜索任何内容"
+        placeholder={scope?.description ?? "搜索文档、笔记本或文件…"}
+        aria-autocomplete="list"
+        listId={listId}
+        activeId={activeId}
+        value={input}
+        maxLength={SEARCH_MAX_LENGTH}
+        onChange={event => updateQuery(event.currentTarget.value, composing)}
+        onKeyDown={handleKey}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={event => { setComposing(false); updateQuery(event.currentTarget.value, false); }}
+      >
+        {input && (
+          <Button
+            aria-label="清空搜索"
+            size="icon-xs"
+            variant="ghost"
+            className="rounded-full text-muted-foreground"
+            onClick={() => { changeInput(""); inputRef.current?.focus(); }}
+          >
+            <X aria-hidden="true" size={14} />
+          </Button>
+        )}
+        <DialogClose render={<Button aria-keyshortcuts="Escape" size="sm" variant="ghost" className="px-1 text-muted-foreground" />}>
+          <Kbd className="h-6 rounded-md px-1.5 max-[560px]:hidden">Esc</Kbd>
+          <span className="text-xs min-[560px]:sr-only">关闭搜索</span>
+        </DialogClose>
       </CommandInput>
-      <div className="flex flex-none flex-wrap items-center gap-2 px-4 pt-3 max-[560px]:gap-1">
-        <Combobox<SearchFilters["status"]> items={SEARCH_STATUS_OPTIONS} value={status} onValueChange={value => { if (value !== null) { cancelOpening(); setStatus(value); setPage(1); } }} label="内容状态" size="sm" popupProps={{ "role": "region", "aria-label": "内容状态选项" }} />
-        {parsed.category ? <Button size="sm" aria-label={`清除类型筛选：${parsed.category.label}`} onClick={() => { changeInput(parsed.q); inputRef.current?.focus(); }} variant="ghost">{parsed.category.label}<X size={12} /></Button> : null}
+
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pb-3 sm:px-5">
+        {scope && ScopeIcon && (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`清除类型筛选：${scope.label}`}
+            className="h-7.5 gap-1.5 bg-info text-info-foreground hover:bg-info hover:text-info-foreground"
+            startIcon={<ScopeIcon />}
+            endIcon={<X className="size-3.5" />}
+            onClick={clearCategory}
+          >
+            {scope.label}
+          </Button>
+        )}
+        <Combobox<SearchFilters["status"]>
+          items={SEARCH_STATUS_OPTIONS}
+          value={status}
+          label="内容状态"
+          size="sm"
+          onValueChange={value => {
+            if (value === null) return;
+            cancelOpening();
+            setStatus(value);
+            setPage(1);
+          }}
+          popupProps={{ role: "region", "aria-label": "内容状态选项", className: "min-w-32" }}
+        />
+        {scope && !input && (
+          <span className="ms-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground max-[480px]:hidden">
+            输入 <Kbd>@</Kbd> 切换类型
+          </span>
+        )}
+        {!waiting && filters.q && !results.isError && results.data && (
+          <span className="ms-auto text-xs text-muted-foreground" role="status">找到 {results.data.pagination.total} 条结果</span>
+        )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-4">
-        {categoryMode ? <p className="mb-3 text-xs leading-[18px] font-semibold text-muted-foreground">选择搜索内容</p> : null}
-        {!categoryMode && !filters.q ? <CommandMessage kind="prompt" description={<>输入关键词，搜索{parsed.category?.label ?? "全部内容"}。</>} /> : null}
-        {waiting ? <LoadingState label="正在搜索…" compact /> : null}
-        {!waiting && filters.q && !results.isError && results.data ? <p className="mb-3 text-xs leading-[18px] font-semibold text-muted-foreground" role="status">找到 {results.data.pagination.total} 条结果</p> : null}
-        {!waiting && filters.q && !results.isError && results.data && !resultItems.length ? <CommandMessage kind="empty" description="没有匹配的内容。试试其他关键词。" /> : null}
-        <CommandList ref={listRef} id={listId} aria-label={categoryMode ? "搜索内容类型" : "搜索结果"} aria-busy={waiting || opening} layout={categoryMode ? "categories" : "results"}>
+
+      <div className={cn("min-h-0 overflow-y-auto overscroll-contain", (categoryMode || filters.q) && "px-2 pb-2")}>
+        {categoryMode && <p className="mx-3 mb-1 mt-2 text-xs font-medium text-muted-foreground">选择搜索内容</p>}
+        {waiting && <LoadingState label="正在搜索…" compact />}
+        {!waiting && filters.q && !results.isError && results.data && !resultItems.length && (
+          <CommandMessage kind="empty" description="没有匹配的内容。试试其他关键词。" />
+        )}
+        <CommandList
+          ref={listRef}
+          id={listId}
+          aria-label={categoryMode ? "搜索内容类型" : "搜索结果"}
+          aria-busy={waiting || opening}
+          layout={categoryMode ? "categories" : "results"}
+        >
           {categoryMode ? categories.map(category => {
             const Icon = SEARCH_RESULT_ICONS[category.type];
-            return <Button key={category.type} id={`${listId}-${category.type}`} role="option" aria-selected={activeKey === category.type} tabIndex={-1} type="button" className="group h-auto min-w-0 justify-start whitespace-normal text-start" onMouseMove={() => setSelected(category.type)} onClick={() => chooseCategory(category)} variant={activeKey === category.type ? "secondary" : "outline"}>
-              <span className="flex-none"><Icon aria-hidden="true" size={20} /></span>
-              <span className="grid min-w-0 gap-1"><strong className="font-mono text-sm font-semibold wrap-anywhere">{category.alias}</strong><span className="text-xs leading-[18px] text-muted-foreground group-hover:text-foreground group-aria-selected:text-foreground">{category.description}</span></span>
-            </Button>;
+            return (
+              <Button
+                key={category.type}
+                id={`${listId}-${category.type}`}
+                role="option"
+                aria-selected={activeKey === category.type}
+                tabIndex={-1}
+                type="button"
+                variant="ghost"
+                className="group h-auto min-w-0 justify-start gap-3 rounded-xl p-2.5 text-start hover:bg-accent aria-selected:bg-accent"
+                onMouseMove={() => setSelected(category.type)}
+                onClick={() => chooseCategory(category)}
+              >
+                <span className="grid size-8 flex-none place-items-center rounded-lg bg-muted text-muted-foreground group-aria-selected:bg-info group-aria-selected:text-info-foreground">
+                  <Icon aria-hidden="true" size={18} />
+                </span>
+                <span className="grid min-w-0 gap-0.5">
+                  <strong className="text-sm font-medium">{category.label}</strong>
+                  <span className="truncate text-xs font-normal text-muted-foreground">{category.description}</span>
+                </span>
+                <span className="ms-auto font-mono text-xs font-normal text-muted-foreground">{category.alias}</span>
+              </Button>
+            );
           }) : resultItems.map(result => {
             const Icon = SEARCH_RESULT_ICONS[result.type];
             const key = resultKey(result);
@@ -172,11 +284,14 @@ export function GlobalSearchPalette({ initialFilters, onClose, isOpen = true, on
           onNext={() => setPage(current => current + 1)}
         >第 {results.data.pagination.page} / {results.data.pagination.total_pages} 页</Pagination> : null}
       </div>
-      <CommandFooter>
-        <span className="max-[560px]:hidden">↑ ↓ 选择</span>
-        <span className="inline-flex items-center gap-1"><Kbd aria-hidden="true">Esc</Kbd><DialogClose render={<Button aria-label="关闭搜索" size="sm" variant="ghost" />}>关闭</DialogClose></span>
-        <span className="ms-auto" role={opening ? "status" : undefined}>{opening ? "正在准备打开…" : categoryMode ? "选择 Enter" : "打开 Enter"}</span>
-      </CommandFooter>
+      {(options.length > 0 || opening) && (
+        <CommandFooter>
+          <span className="inline-flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> 选择</span>
+          <span className="inline-flex items-center gap-1.5" role={opening ? "status" : undefined}>
+            {opening ? "正在准备打开…" : <><Kbd>Enter</Kbd>{categoryMode ? "筛选" : "打开"}</>}
+          </span>
+        </CommandFooter>
+      )}
     </CommandPopup>
   </Dialog>;
 }
