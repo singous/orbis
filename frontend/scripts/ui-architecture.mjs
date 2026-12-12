@@ -4,6 +4,7 @@ import path from "node:path";
 const geometryTokens = new Set(["available-width", "available-height", "anchor-width", "anchor-height", "transform-origin"]);
 const standardThemeTokens = new Set([
   "background", "foreground", "card", "card-foreground", "popover", "popover-foreground", "primary", "primary-foreground",
+  "card-surface", "card-surface-active", "card-shadow", "card-shadow-active", "info", "info-foreground",
   "secondary", "secondary-foreground", "muted", "muted-foreground", "accent", "accent-foreground", "destructive",
   "border", "input", "ring", "radius", "radius-sm", "radius-md", "radius-lg", "radius-xl", "radius-2xl", "radius-3xl", "radius-4xl",
   "font-sans", "font-heading", "font-mono", "spacing", "ease-out",
@@ -201,7 +202,14 @@ const globalStyleRules = {
   ],
   accessibility: [
     ["@layer base", ['[data-slot="dialog-content"]'], ["max-height", "overflow-y"]],
-    ["@layer base / @media (forced-colors: active)", [":root", '[data-theme="light"]', '[data-theme="dark"]', ".light", ".dark"], ["--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground", "--primary", "--primary-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground", "--accent", "--accent-foreground", "--destructive", "--border", "--input", "--ring"]],
+    ["@layer base / @media (forced-colors: active)", [":root", '[data-theme="light"]', '[data-theme="dark"]', ".light", ".dark"], [
+      "--background", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground",
+      "--primary", "--primary-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground",
+      "--info", "--info-foreground", "--card-surface", "--card-surface-active",
+      "--accent", "--accent-foreground", "--destructive", "--border", "--input", "--ring",
+      "--sidebar", "--sidebar-foreground", "--sidebar-primary", "--sidebar-primary-foreground",
+      "--sidebar-accent", "--sidebar-accent-foreground", "--sidebar-border", "--sidebar-ring",
+    ]],
     ["@layer base", [":where(button, input, textarea, a, [tabindex]):focus-visible"], ["outline", "outline-offset"]],
     ["@layer utilities / @media (forced-colors: active)", [":is(button, input, textarea, a, [tabindex]):focus-visible"], ["outline-style", "outline-color"]],
     ["@layer utilities / @media (prefers-reduced-motion: reduce)", ["*", "*::before", "*::after"], ["scroll-behavior", "transition-property", "transition-duration", "animation-name", "animation-duration", "animation-iteration-count"]],
@@ -319,7 +327,7 @@ export function applyGlobalStylesPolicy(findings, sources) {
           for (const declaration of rule.declarations) {
             const property = declaration.slice(0, declaration.indexOf(":")).trim();
             const name = property.replace(/^--color-/, "");
-            const allowed = kind === "motion" && header === "@theme" ? /^--animate-ob-[\w-]+$/.test(property) : kind === "tokens" && header === "@theme inline" && (/^--(?:color|shadow)-ob-[\w-]+$/.test(property) || (property.startsWith("--color-") && applicationRoleTokens.has(name)));
+            const allowed = kind === "motion" && header === "@theme" ? /^--animate-ob-[\w-]+$/.test(property) : kind === "tokens" && header === "@theme inline" && (/^--(?:color|shadow|container)-ob-[\w-]+$/.test(property) || (property.startsWith("--color-") && applicationRoleTokens.has(name)));
             if (!allowed) add(file, "global-style-declaration", declaration);
           }
           visit(rule, keyframes ? header : nextContext);

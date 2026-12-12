@@ -8,7 +8,11 @@ export const quickNoteSchema = z.object({
   version: z.number().int().positive(), blocks: z.array(nativeBlockSchema), tag_ids: z.array(z.string().uuid()),
   is_pinned: z.boolean(), created_at_ms: z.number().int(), updated_at_ms: z.number().int(), deleted_at_ms: z.number().int().nullable(),
 });
-export const quickNoteTagSchema = z.object({ id: z.string().uuid(), name: z.string(), version: z.number().int(), count: z.number().int(), created_at_ms: z.number().int(), updated_at_ms: z.number().int() });
+export const quickNoteTagSchema = z.object({
+  id: z.string().uuid(), name: z.string(), version: z.number().int(),
+  count: z.number().int().nonnegative(), deleted_count: z.number().int().nonnegative().optional(),
+  created_at_ms: z.number().int(), updated_at_ms: z.number().int(),
+});
 const paginationSchema = z.object({ page: z.number().int(), page_size: z.number().int(), total: z.number().int() });
 const summarySchema = z.object({ total: z.number().int(), untagged: z.number().int(), deleted: z.number().int() });
 export type QuickNote = z.infer<typeof quickNoteSchema>;

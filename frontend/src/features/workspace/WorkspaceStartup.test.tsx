@@ -15,7 +15,7 @@ it.each([
   expect(screen.getByRole("heading", { name: title })).toBeVisible();
   expect(screen.getByRole("status", { name: label })).toHaveAttribute("aria-busy", "true");
   expect(container.querySelector(".workspace-main-navigation")).toHaveAttribute("aria-hidden", "true");
-  expect(container.querySelector(".workspace-sidebar")).toBeInTheDocument();
+  expect(container.querySelectorAll(".workspace-sidebar")).toHaveLength(path === "/home" ? 0 : 1);
   expect(container.querySelectorAll(".workspace-main-navigation a, .workspace-main-navigation button, .workspace-main-navigation input")).toHaveLength(0);
   expect(container.querySelector(".loading-layout--editor")).toBeNull();
   expect(container.querySelectorAll(".workspace-loading-panel")).toHaveLength(path === "/home" ? 2 : 0);

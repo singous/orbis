@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { expectNoContinuingMotion, expectVisibleKeyboardFocus } from "../fixtures/media";
 import { documentEditorHTTP, documentId } from "../fixtures/document-editor";
 
@@ -181,12 +181,52 @@ test("the old address opens an exact group on the same shelf with the new notebo
   await expect(page.getByRole("heading", { name: "我的笔记本", exact: true })).toHaveCount(0);
 });
 
+test("notebook sidebar registers sortable rows and saves the sibling order after a drag", async ({ page }) => {
+  const [first, , last] = notes;
+  const notebook = notebooks[0];
+  const path = `/collections/${notebook.id}`;
+  const writes: unknown[] = [];
+  let items = [first, last];
+
+  await page.route(url => url.pathname.endsWith(path + "/documents") || url.pathname.endsWith(path + "/order"), async route => {
+    const request = route.request();
+    if (request.method() === "PUT") {
+      writes.push(request.postDataJSON());
+      items = [last, first].map((note, position) => ({ ...note, position }));
+    }
+    await route.fulfill({ json: { code: "OK", message: "", request_id: "directory-drag", data: request.method() === "PUT" ? {} : pageData(items) } });
+  });
+
+  await page.goto(path);
+  const sidebar = page.getByRole("navigation", { name: "笔记本文档" });
+  const links = sidebar.getByRole("link");
+  await expect(links).toHaveText([first.title, last.title]);
+  const from = await links.first().boundingBox();
+  const to = await links.last().boundingBox();
+  if (!from || !to) throw new Error("Expected both notebook rows to be visible");
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, to.y + to.height * 0.8, { steps: 12 });
+  await page.mouse.up();
+
+  await expect.poll(() => writes).toEqual([{
+    expected_directory_version: notebook.directory_version, parent_id: null, document_ids: [last.id, first.id],
+  }]);
+  await expect(links).toHaveText([last.title, first.title]);
+  await page.reload();
+  await expect(links).toHaveText([last.title, first.title]);
+});
+
 test("notebook map and sidebar search follow the real directory hierarchy", async ({ page }) => {
   await page.goto(`/collections/${notebooks[0].id}`);
   const shortcuts = page.getByRole("button", { name: "常用笔记本", exact: true });
+  await expect(shortcuts).toHaveText("");
   await shortcuts.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("常用笔记本");
   const popup = page.getByRole("dialog", { name: "常用笔记本", exact: true });
   await expect(popup.getByRole("link", { name: notebooks[0].title, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(popup).toBeHidden();
 
@@ -214,6 +254,266 @@ test("notebook map and sidebar search follow the real directory hierarchy", asyn
   await expect(sidebar.getByRole("link", { name: notes[2].title, exact: true })).toBeVisible();
 });
 
+test("current document keeps its navigation colors through hover, the menu and focus return", async ({ page }) => {
+  await documentEditorHTTP(page);
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto(`/documents/${documentId}`);
+  const row = page.locator(".document-context-row.is-active");
+  const link = row.locator('[aria-current="page"]');
+  const more = row.getByRole("button", { name: /^文档操作/ });
+  const expectCurrent = async () => {
+    await expect(row).toHaveCSS("background-color", "rgb(232, 238, 251)");
+    await expect(link).toHaveCSS("color", "rgb(27, 93, 220)");
+  };
+  await expectCurrent();
+  await link.hover();
+  await expect(more).toBeVisible();
+  await expectCurrent();
+  await more.click();
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("menu", { name: /^文档操作/ })).toBeVisible();
+  await expectCurrent();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await expectCurrent();
+});
+
+test("document sections share a desktop heading position", async ({ page }) => {
+  await page.route("**/quick-notes/summary", route => route.fulfill({
+    json: { code: "OK", message: "", request_id: "summary", data: { total: 0, untagged: 0, deleted: 0 } },
+  }));
+  // 最近编辑有纵向滚动条，其他三页可完整放下。
+  const many = Array.from({ length: 20 }, (_, index) => ({
+    ...notes[0], id: `00000000-0000-4000-8000-${String(400 + index).padStart(12, "0")}`, title: `文档 ${index}`,
+  }));
+  await page.route(url => url.pathname.endsWith("/documents") && !url.pathname.includes("/collections/") && url.pathname.includes("/api/"),
+    route => route.fulfill({ json: { code: "OK", message: "", request_id: "long-list", data: pageData(many) } }));
+  await page.goto("/documents");
+  // 加载占位也显示「我的文档」，等真实书架挂载后再记录标题位置。
+  await expect(page.locator(".notebook-overview-card-link").first()).toBeVisible();
+  const navigation = page.getByRole("navigation", { name: "文档导航" });
+  const origins = new Map<number, { x: number; y: number }>();
+  for (const title of ["我的文档", "最近编辑", "随手记", "回收站"]) {
+    if (title !== "我的文档") await navigation.getByRole("link", { name: title, exact: true }).click();
+    const heading = page.getByRole("heading", { name: title, level: 1, exact: true });
+    await expect(heading).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [1410, 1200, 1920]) {
+      await page.setViewportSize({ width, height: 978 });
+      if (title === "最近编辑") {
+        await expect.poll(() => page.locator(".workspace-content").evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+      }
+      const position = await heading.evaluate(element => {
+        const { x, y } = element.getBoundingClientRect();
+        return { x, y };
+      });
+      if (title === "我的文档") origins.set(width, position);
+      else expect(position, `${title} at ${width}px`).toEqual(origins.get(width));
+    }
+  }
+});
+
+test("the notebook header aligns navigation and keeps the bright create button keyboard accessible", async ({ page }) => {
+  await page.setViewportSize({ width: 1410, height: 978 });
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto(`/collections/${notebooks[0].id}`);
+  const location = page.getByRole("navigation", { name: "笔记本位置" });
+  const back = location.getByRole("link", { name: "我的文档" });
+  await expect(back).toHaveAttribute("href", "/documents");
+  await expect(back.locator("svg")).toHaveCount(0);
+  await expect(location.getByText(group.name)).toBeVisible();
+  const sidebar = page.locator("#notebook-directory");
+  const create = sidebar.getByRole("button", { name: "创建内容", exact: true });
+  await expect(sidebar.getByRole("link", { name: "返回我的文档" })).toHaveCount(0);
+  await expect(create).toBeEnabled();
+  await expect(create).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(create).not.toHaveCSS("box-shadow", "none");
+  await expect(create.locator("svg")).toHaveCount(1);
+  await expect(create).toHaveText("");
+  const primary = page.getByRole("button", { name: "新建内容", exact: true });
+  await expect(primary).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(primary.locator("[data-icon]")).toHaveCount(2);
+  await expect(primary).toHaveCSS("height", "34px");
+  const more = page.getByRole("article", { name: "笔记本首页" }).getByRole("button", { name: "笔记本操作", exact: true });
+  expect(await more.boundingBox()).toMatchObject({ width: 34, height: 34 });
+  const center = async (item: Locator) => {
+    const rect = (await item.boundingBox())!;
+    return rect.y + rect.height / 2;
+  };
+  const toggle = page.locator(".workspace-menu-toggle");
+  const y = await center(toggle);
+  expect(await center(create)).toBe(y);
+  expect(await center(back)).toBe(y);
+  await create.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "创建内容" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
+  await toggle.click();
+  await expect(sidebar).toHaveCSS("width", "0px");
+  expect(await center(back)).toBe(y);
+  await back.click();
+  await expect(page).toHaveURL(/\/documents$/);
+});
+
+test("the notebook panel keeps its white surface and the map controls stay in the bottom corners", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.setViewportSize({ width: 1410, height: 978 });
+  await page.goto(`/collections/${notebooks[0].id}`);
+  const panel = page.getByRole("article", { name: "笔记本首页" });
+  await expect(panel.getByRole("link", { name: notes[0].title, exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const bounds = (await panel.boundingBox())!;
+  const shadow = await panel.evaluate(el => getComputedStyle(el).boxShadow);
+  expect(shadow).not.toBe("none");
+  await panel.hover();
+  await expect(panel).not.toHaveCSS("box-shadow", shadow);
+  await expect(panel).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.mouse.move(0, 0);
+  await expect(panel).toHaveCSS("box-shadow", shadow);
+  await panel.getByRole("tab", { name: "脑图" }).click();
+  const map = panel.getByRole("region", { name: "笔记本目录脑图" });
+  await expect(map).toBeVisible();
+  const hint = panel.getByText(/^默认展示一级/);
+  const controls = panel.getByRole("group", { name: "脑图视图控制" });
+  const positions = () => Promise.all([panel.boundingBox(), map.boundingBox(), hint.boundingBox(), controls.boundingBox()]);
+  const initial = await positions();
+  const [surface, , caption, toolbar] = initial;
+  expect(surface).toEqual(bounds);
+  expect(caption!.x).toBe(bounds.x + 32);
+  expect(toolbar!.x + toolbar!.width).toBe(bounds.x + bounds.width - 32);
+  expect(toolbar!.y + toolbar!.height).toBe(bounds.y + bounds.height - 32);
+  expect(caption!.y + caption!.height / 2).toBe(toolbar!.y + toolbar!.height / 2);
+  await expectMapCentered(map);
+  await map.getByRole("button", { name: /展开脑图分支/ }).click();
+  await expect(map.getByRole("link", { name: notes[1].title })).toBeVisible();
+  expect(await positions()).toEqual(initial);
+  for (const name of ["放大脑图", "放大脑图", "缩小脑图", "重置脑图视图"]) {
+    await controls.getByRole("button", { name }).click();
+    expect(await positions()).toEqual(initial);
+  }
+  await expectMapCentered(map);
+});
+
+async function expectMapCentered(map: Locator) {
+  await expect.poll(() => map.evaluate(region => {
+    const frame = region.getBoundingClientRect();
+    const graph = region.firstElementChild!.getBoundingClientRect();
+    const dx = graph.left + graph.width / 2 - frame.left - region.clientWidth / 2;
+    const dy = graph.top + graph.height / 2 - frame.top - region.clientHeight / 2;
+    return Math.max(Math.abs(dx), Math.abs(dy));
+  })).toBeLessThanOrEqual(0.5);
+}
+
+test("overflowing maps pan inside the viewport and reset to the center", async ({ page }) => {
+  const items = Array.from({ length: 12 }, (_, index) => ({
+    ...notes[0], id: `00000000-0000-4000-8000-${String(index + 100).padStart(12, "0")}`, position: index, title: `文档 ${index + 1}`,
+  }));
+  await page.route(url => url.pathname.endsWith(`/collections/${notebooks[0].id}/documents`), route =>
+    route.fulfill({ json: { code: "OK", message: "", request_id: "large-notebook-map", data: pageData(items) } }),
+  );
+  await page.setViewportSize({ width: 898, height: 888 });
+  await page.goto(`/collections/${notebooks[0].id}`);
+  await page.getByRole("tab", { name: "脑图" }).click();
+  const map = page.getByRole("region", { name: "笔记本目录脑图" });
+  const controls = page.getByRole("group", { name: "脑图视图控制" });
+  await expectMapCentered(map);
+  const initial = await controls.boundingBox();
+  const scroll = () => map.evaluate(el => ({ x: el.scrollLeft, y: el.scrollTop }));
+  const before = await scroll();
+  expect(before.x).toBeGreaterThan(0);
+  expect(before.y).toBeGreaterThan(0);
+  const { x, y } = (await map.boundingBox())!;
+  await page.mouse.move(x + 150, y + 120);
+  await page.mouse.down();
+  await page.mouse.move(x + 190, y + 160, { steps: 4 });
+  await page.mouse.up();
+  expect((await scroll()).y).toBeLessThan(before.y);
+  expect(await controls.boundingBox()).toEqual(initial);
+  await controls.getByRole("button", { name: "重置脑图视图" }).click();
+  await expectMapCentered(map);
+  await page.setViewportSize({ width: 1410, height: 978 });
+  await expectMapCentered(map);
+});
+
+for (const viewport of [{ width: 898, height: 888 }, { width: 1410, height: 978 }]) {
+  test(`sidebar toggle stays level with the logo and the shelf stays in place at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/documents");
+    const rail = page.getByRole("complementary", { name: "应用导航" });
+    const firstCard = page.locator(".notebook-overview-card").first();
+    await expect(firstCard).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const brand = rail.getByRole("button", { name: "切换工作空间" });
+    expect((await brand.boundingBox())!.y).toBeLessThanOrEqual(8);
+    const logo = (await brand.locator("svg").boundingBox())!;
+    const heading = page.getByRole("heading", { name: "我的文档", exact: true });
+    const elements = [
+      brand,
+      rail.getByRole("link", { name: "在线文档" }),
+      heading,
+      page.getByRole("button", { name: "新建分组", exact: true }),
+      firstCard,
+    ];
+    const tops = () => Promise.all(elements.map(async element => (await element.boundingBox())!.y));
+    const initial = await tops();
+    const navigation = page.locator(".workspace-main-navigation");
+    const icon = page.locator(".workspace-menu-toggle svg");
+    const position = (await icon.boundingBox())!;
+    expect(position.y + position.height / 2).toBe(logo.y + logo.height / 2);
+
+    for (const [name, width] of [["收起侧栏", "72px"], ["展开侧栏", "252px"]] as const) {
+      const toggle = page.getByRole("button", { name, exact: true });
+      await toggle.hover();
+      await page.mouse.down();
+      expect(await icon.boundingBox()).toEqual(position);
+      await page.mouse.up();
+      await expect(navigation).toHaveCSS("width", width);
+      expect(await icon.boundingBox()).toEqual(position);
+      expect(await tops()).toEqual(initial);
+      expect(position.x + position.width).toBeLessThan((await heading.boundingBox())!.x);
+    }
+  });
+}
+
+test("the shelf highlights the whole card without resizing it or changing the cover", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto("/documents");
+  const shelf = page.locator(".notebook-overview");
+  const card = shelf.getByRole("region", { name: group.name, exact: true }).locator(".notebook-overview-card").first();
+  const cover = card.getByRole("link", { name: notebooks[0].title, exact: true });
+  const more = card.getByRole("button", { name: /^笔记本操作/ });
+  await expect(cover).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(shelf).toHaveCSS("background-color", "rgb(242, 244, 247)");
+  await expect(shelf.locator('.page-actions [data-icon="inline-start"]')).toHaveCount(2);
+  await expect(shelf.getByRole("button", { name: "新建分组", exact: true })).toHaveCSS("background-color", "rgb(231, 234, 239)");
+  await expect(card).toHaveCSS("background-color", "rgb(252, 252, 253)");
+  await expect(more).toHaveCSS("opacity", "0");
+  const bounds = await card.boundingBox();
+  const restingShadow = await card.evaluate(element => getComputedStyle(element).boxShadow);
+  const coverColor = await cover.evaluate(element => getComputedStyle(element).backgroundColor);
+  expect(restingShadow).not.toBe("none");
+
+  await cover.hover();
+  await expect(more).toHaveCSS("opacity", "1");
+  await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(card).not.toHaveCSS("box-shadow", restingShadow);
+  await expect(cover).toHaveCSS("background-color", coverColor);
+  expect(await card.boundingBox()).toEqual(bounds);
+
+  await page.mouse.move(0, 0);
+  await expect(card).toHaveCSS("box-shadow", restingShadow);
+  await expect(more).toHaveCSS("opacity", "0");
+  await more.focus();
+  await expect(more).toHaveCSS("opacity", "1");
+  await more.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "编辑笔记本" })).toBeVisible();
+  await expect(more).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+});
+
 for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
   test(`document workbench ${theme} at ${width}px keeps layout and navigation`, async ({ page }, info) => {
     await page.addInitScript(theme => localStorage.setItem("orbis.appearance", theme), theme);
@@ -233,6 +533,8 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
     expect((await new AxeBuilder({ page }).include(".notebook-overview").analyze()).violations).toEqual([]);
     const pinned = page.getByRole("region", { name: "置顶笔记本", exact: true });
     await expect(pinned.locator(".notebook-overview-card")).toHaveCount(1);
+    const pinnedHeight = await pinned.locator(".notebook-overview-card").evaluate(element => element.offsetHeight);
+    expect(pinnedHeight).toBeLessThan(overview.cards[0].height);
     await pinned.getByRole("button", { name: /^置顶笔记本/, expanded: true }).click();
     await expect(pinned.locator(".notebook-overview-card")).toHaveCount(0);
     await pinned.getByRole("button", { name: /^置顶笔记本/, expanded: false }).click();
@@ -247,6 +549,14 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
       const intro = element.querySelector(".notebook-home-intro")!;
       return { padding: css.padding, radius: css.borderRadius, titleSize: getComputedStyle(title).fontSize, headerMargin: getComputedStyle(header).marginBottom, introMargin: getComputedStyle(intro).marginBottom, rowHeight: element.querySelector(".document-main-row")!.getBoundingClientRect().height };
     });
+    const backdrop = page.locator(".notebook-home");
+    await expect(backdrop).toHaveCSS("padding", width === 390 ? "12px" : "0px 28px 28px");
+    if (width === 1280) expect((await cover.boundingBox())!.y).toBe(68);
+    expect(notebook.padding).toBe(width === 390 ? "20px" : "32px");
+    if (theme === "light") {
+      await expect(backdrop).toHaveCSS("background-color", "rgb(242, 244, 247)");
+      await expect(cover).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    }
     expect(parseFloat(notebook.radius)).toBeGreaterThan(0);
     expect(notebook.titleSize).toBe(width === 390 ? "24px" : "28px");
     expect(notebook.headerMargin).toBe("28px");
@@ -266,18 +576,25 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
         const css = getComputedStyle(target);
         return { width: target.getBoundingClientRect().width, height: target.getBoundingClientRect().height, padding: css.padding, margin: css.margin, fontSize: css.fontSize, fontWeight: css.fontWeight, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing, color: css.color, background: css.backgroundColor, radius: css.borderRadius };
       };
-      return { back: styles(".notebook-menu-back"), title: styles(".notebook-menu-title"), home: styles(".notebook-home-link"), row: styles(".document-context-row"), link: styles(".document-context-link"), disclosure: styles(".document-tree-disclosure"), tools: styles(".document-tree-tools button") };
+      return { create: styles(".notebook-menu-create"), title: styles(".notebook-menu-title"), home: styles(".notebook-home-link"), row: styles(".document-context-row"), link: styles(".document-context-link"), disclosure: styles(".document-tree-disclosure"), tools: styles(".document-tree-tools button") };
     });
-    expect(sidebarMetrics.back.width).toBeGreaterThanOrEqual(24);
-    expect(sidebarMetrics.back.height).toBeGreaterThanOrEqual(24);
+    expect(sidebarMetrics.create.width).toBeGreaterThanOrEqual(24);
+    expect(sidebarMetrics.create.height).toBeGreaterThanOrEqual(24);
     expect(sidebarMetrics.title.height).toBeGreaterThanOrEqual(24);
     expect(sidebarMetrics.title.width).toBeGreaterThan(0);
+    await expect(sidebar.locator(".notebook-menu-title")).toHaveText(notebooks[0].title);
+    await expect(sidebar.locator(".notebook-menu-title .notebook-icon")).toHaveCount(0);
+    const icon = cover.locator(".notebook-page-header .notebook-icon");
+    await expect(icon).toBeVisible();
+    const size = width === 390 ? 44 : 64;
+    expect(await icon.boundingBox()).toMatchObject({ width: size, height: size });
     await expect(sidebar.getByRole("button", { name: "定位当前文档", exact: true })).toBeDisabled();
 
     const firstRow = sidebar.locator('[data-note-id="00000000-0000-4000-8000-000000000006"] > .document-context-row');
     const actions = firstRow.locator(".document-context-actions");
     await expect(actions).toHaveCSS("width", "0px");
     await firstRow.hover();
+    if (theme === "light") await expect(firstRow).toHaveCSS("background-color", "rgb(242, 244, 247)");
     await expect.poll(() => actions.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(48);
     await expect(firstRow.getByRole("button", { name: "新建子文档 开始使用", exact: true })).toBeVisible();
     await firstRow.getByRole("button", { name: "文档操作 开始使用", exact: true }).click();

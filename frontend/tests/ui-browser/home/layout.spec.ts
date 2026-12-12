@@ -6,6 +6,56 @@ import { installHomeFixture, tag } from "../fixtures/home";
 
 test.beforeEach(async ({ page }) => { await installHomeFixture(page); });
 
+test("light desktop keeps primary actions black and uses the gradient only for the welcome area", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/home");
+  const welcome = page.getByRole("region", { name: "欢迎回来" });
+  const create = welcome.getByRole("button", { name: "写篇文档" });
+  await expect(create).toBeEnabled();
+  await expect(page.locator(".workspace-content")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(create).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(create).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(create).toHaveCSS("background-image", "none");
+  await expect(welcome).toHaveCSS("background-image", /linear-gradient/);
+  await expect(welcome).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+  await expect(welcome).toHaveCSS("background-repeat", /^(no-repeat, )*no-repeat$/);
+  for (const name of ["最近编辑", "灵感足迹"]) {
+    const section = page.getByRole("region", { name, exact: true });
+    await expect(section).toHaveCSS("box-shadow", "none");
+    await expect(section).toHaveCSS("background-image", "none");
+  }
+  await expect(page.locator(".home-notebook")).toHaveCount(3);
+  await expect(page.locator(".home-notebook").last()).toBeInViewport({ ratio: 1 });
+});
+
+test("neutral desktop hover highlights targets without moving the rows", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
+  await page.goto("/home");
+  const row = page.locator(".home-document-row").first();
+  await expect(row).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator(".home-document-list > li").first()).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+  await expect(page.locator(".home-note-composer")).toHaveCSS("border-left-color", "rgba(0, 0, 0, 0)");
+  for (const target of [
+    page.getByRole("link", { name: "在线文档", exact: true }),
+    row,
+  ]) {
+    const before = await target.boundingBox();
+    await target.hover();
+    await expect(target).toHaveCSS("background-color", "rgb(242, 244, 247)");
+    expect(await target.boundingBox()).toEqual(before);
+  }
+  const book = page.locator(".home-notebook").first();
+  const cover = await book.evaluate(el => getComputedStyle(el).backgroundColor);
+  const bounds = await book.boundingBox();
+  const shadow = await book.evaluate(el => getComputedStyle(el).boxShadow);
+  await book.hover();
+  await expect(book).not.toHaveCSS("box-shadow", shadow);
+  await expect(book).toHaveCSS("background-color", cover);
+  expect(await book.boundingBox()).toEqual(bounds);
+});
+
 for (const theme of ["light", "dark"]) for (const forcedColors of ["none", "active"] as const) {
   test(`home ${theme} links keep platform keyboard focus with forced colors ${forcedColors}`, async ({ page }, info) => {
     await page.addInitScript(theme => localStorage.setItem("orbis.appearance", theme), theme);
@@ -88,6 +138,7 @@ test("home startup uses the shared responsive panel geometry", async ({ page }) 
   try {
     const home = page.locator(".workspace-loading-home");
     await expect(home).toBeVisible();
+    await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "72px");
     await expect(home.locator(".home-grid > .home-card")).toHaveCount(4);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });

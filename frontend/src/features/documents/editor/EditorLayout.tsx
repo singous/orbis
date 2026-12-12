@@ -1,9 +1,11 @@
 import { editorOutlineLinkClassName } from "./editor-control-styles";
 import { reportError } from "../../../shared/api/request-feedback";
 import { NAVIGATE_OUTLINE_EVENT } from "./outline-navigation";
-import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft } from "@orbis/ui/icons";
 import { cn } from "@orbis/ui/cn";
+import { useMediaQuery } from "../../../shared/platform/use-media-query";
+import { Popover, PopoverContent, PopoverTrigger } from "@orbis/ui/popover";
 import { Portal } from "@orbis/ui/portal";
 import { useEditorOutlineHost } from "./EditorToolbarHost";
 import { Button } from "@orbis/ui/button";
@@ -11,6 +13,11 @@ import { LoadingState } from "../../../shared/ui/LoadingState";
 import { extractPlainTextV2, type NoteBlocksV2, type OrbisBlock } from "../../content/blocks";
 
 import type {BlockLoadState} from "./content-window";
+
+const OUTLINE_WIDTH = 224;
+// Preserve at least 600px for text plus both 48px editor gutters.
+const MIN_DOCKED_WIDTH = 600 + 2 * 48 + OUTLINE_WIDTH;
+const outlineToggleClassName = "editor-outline-toggle hidden h-8 gap-2 text-[13px] aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground min-[1025px]:inline-flex";
 
 type Heading = { id: string; text: string; level: number };
 type IndexedHeading=Heading & {root_index:number;parent_id?:string|null};
@@ -108,29 +115,75 @@ export function EditorLayout({ outlineStore, children, loadOutlineContent, pendi
   const outline = useSyncExternalStore(outlineStore.subscribe, outlineStore.snapshot, outlineStore.snapshot);
   const host = useEditorOutlineHost();
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const outlineId = useId();
-  const toggle = (
-    <Button type="button" size="sm" variant="ghost" className="editor-outline-toggle hidden h-8 gap-2 text-[13px] aria-expanded:bg-transparent min-[1025px]:inline-flex"
+  // The document can get narrow while the window stays wide (resizable notebook directory).
+  const desktop = useMediaQuery("(min-width: 1025px)");
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const layout = layoutRef.current;
+    if (!layout || !desktop || typeof ResizeObserver === "undefined") return;
+    const measure = () => setNarrow(layout.clientWidth < MIN_DOCKED_WIDTH);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(layout);
+    return () => observer.disconnect();
+  }, [desktop]);
+  const floating = desktop && narrow;
+  const docked = outlineOpen && !floating;
+  const links = outline.length ? (
+    <nav aria-label="文档标题" className="space-y-0.5 border-s border-transparent ps-1.5">
+      {outline.map(item => (
+        <Button
+          key={item.id}
+          className={editorOutlineLinkClassName}
+          disabled={loading || pending}
+          title={item.text}
+          style={{ paddingLeft: 8 + (item.level - 1) * 10 }}
+          onClick={event => {
+            event.stopPropagation();
+            if (floating) setOutlineOpen(false);
+            void navigateHeading(item.id);
+          }}
+          variant="ghost"
+        ><span className="truncate">{item.text}</span></Button>
+      ))}
+    </nav>
+  ) : pending ? (
+    <LoadingState label="正在读取文档大纲…" compact />
+  ) : <p className="px-2 text-xs leading-5 text-muted-foreground">添加标题后，这里会自动生成大纲。</p>;
+  const label = <>文档大纲<ChevronLeft aria-hidden="true" className={outlineOpen ? "rotate-180" : undefined} /></>;
+  const toggle = floating ? (
+    <Popover open={outlineOpen} onOpenChange={setOutlineOpen}>
+      <PopoverTrigger render={<Button ref={toggleRef} type="button" size="sm" variant="ghost" className={outlineToggleClassName} />}>
+        {label}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="文档大纲"
+        initialFocus={() => document.activeElement === toggleRef.current}
+        className="max-h-[min(60dvh,var(--available-height))] w-60 overflow-y-auto"
+      >
+        {links}
+      </PopoverContent>
+    </Popover>
+  ) : (
+    <Button
+      type="button" size="sm" variant="ghost" className={outlineToggleClassName}
       aria-expanded={outlineOpen} aria-controls={outlineId} onClick={() => setOutlineOpen(value => !value)}
-    >
-      文档大纲<ChevronLeft aria-hidden="true" className={outlineOpen ? "rotate-180" : undefined} />
-    </Button>
+    >{label}</Button>
   );
   return <div ref={layoutRef} className={cn(
-    "editor-layout @container/editor-layout grid min-h-full grid-cols-[minmax(0,1fr)] px-4 pb-24 [--editor-outline-width:224px] transition-[grid-template-columns] duration-200 ease-(--ob-ease-out) motion-reduce:transition-none min-[1025px]:overflow-x-clip min-[1025px]:px-0 max-[1024px]:pt-3 max-[1024px]:pb-[60px] max-[641px]:px-0",
-    outlineOpen ? "outline-open min-[1025px]:grid-cols-[minmax(0,1fr)_var(--editor-outline-width)]" : "min-[1025px]:grid-cols-[minmax(0,1fr)_0px]",
-  )}>
+    "editor-layout @container/editor-layout grid min-h-full grid-cols-[minmax(0,1fr)] px-4 pb-24 transition-[grid-template-columns] duration-200 ease-(--ob-ease-out) motion-reduce:transition-none min-[1025px]:overflow-x-clip min-[1025px]:px-0 max-[1024px]:pt-3 max-[1024px]:pb-[60px] max-[641px]:px-0",
+    docked ? "outline-open min-[1025px]:grid-cols-[minmax(0,1fr)_var(--editor-outline-width)]" : "min-[1025px]:grid-cols-[minmax(0,1fr)_0px]",
+  )} style={{ "--editor-outline-width": `${OUTLINE_WIDTH}px` } as CSSProperties}>
     {host ? <Portal container={host}>{toggle}</Portal> : <div className="col-span-full hidden justify-self-end min-[1025px]:block">{toggle}</div>}
     {children}
-    <aside id={outlineId} inert={!outlineOpen} aria-hidden={!outlineOpen || undefined} aria-label="文档大纲"
+    {!floating ? <aside id={outlineId} inert={!docked} aria-hidden={!docked || undefined} aria-label="文档大纲"
       className={cn(
-        "editor-outline sticky top-2 z-10 col-start-2 hidden max-h-[calc(100dvh-190px)] w-(--editor-outline-width) self-start justify-self-start overflow-auto bg-card px-5 pt-2 transition-[visibility] duration-200 ease-(--ob-ease-out) motion-reduce:transition-none min-[1025px]:block",
-        outlineOpen ? "visible" : "invisible",
+        "editor-outline sticky top-2 z-10 col-start-2 hidden max-h-[calc(100dvh-190px)] w-(--editor-outline-width) self-start justify-self-start overflow-auto bg-card px-4 py-3 transition-[visibility] duration-200 ease-(--ob-ease-out) motion-reduce:transition-none min-[1025px]:block",
+        docked ? "visible" : "invisible",
       )}
-    >
-      {outline.length ? <nav aria-label="文档标题" className="space-y-1">{outline.map(item => <Button key={item.id} className={editorOutlineLinkClassName} disabled={loading || pending} title={item.text} style={{ paddingLeft: `${8 + (item.level - 1) * 10}px` }} onClick={event => { event.stopPropagation(); void navigateHeading(item.id); }} variant="ghost">{item.text}</Button>)}</nav> : pending ? (
-        <LoadingState label="正在读取文档大纲…" compact />
-      ) : <p className="px-2 text-xs leading-5 text-muted-foreground">添加标题后，这里会自动生成大纲。</p>}
-    </aside>
+    >{links}</aside> : null}
   </div>;
 }

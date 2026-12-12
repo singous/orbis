@@ -30,6 +30,11 @@ type quickNoteTagDTO struct {
 	UpdatedAtMS int64  `json:"updated_at_ms"`
 }
 
+type quickNoteTagListItem struct {
+	quickNoteTagDTO
+	DeletedCount int64 `json:"deleted_count"`
+}
+
 func quickNoteResponse(n quicknote.Note) quickNoteDTO {
 	return quickNoteDTO{n.ID, n.WorkspaceID, n.OwnerID, n.Version, n.Blocks, n.TagIDs, n.IsPinned, n.CreatedAtMS, n.UpdatedAtMS, n.DeletedAtMS}
 }
@@ -158,9 +163,9 @@ func (h *handler) quickNoteTags(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	rows := make([]quickNoteTagDTO, 0, len(tags))
+	rows := make([]quickNoteTagListItem, 0, len(tags))
 	for _, tag := range tags {
-		rows = append(rows, quickNoteTagResponse(tag))
+		rows = append(rows, quickNoteTagListItem{quickNoteTagDTO: quickNoteTagResponse(tag), DeletedCount: tag.DeletedCount})
 	}
 	listResponse(c, rows, total, page)
 }

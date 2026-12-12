@@ -18,8 +18,9 @@ import { authStore } from "../../shared/auth/auth-store";
 import { ChevronDown, FilePlus2, Home, MoreHorizontal, Pin, Plus, Settings2 } from "../../shared/ui/icons";
 import { canMutateWorkspaceContent } from "../workspace/capabilities";
 import { usePinnedNotebooks } from "./pinned-notebooks";
+import { notebookHeaderActions } from "./document-layout";
 import { NotebookIdentity } from "./NotebookIdentity";
-import { notebookSidebarLayout, NotebookSidebarBackLink } from "./NotebookSidebarLayout";
+import { notebookSidebarLayout } from "./NotebookSidebarLayout";
 import { NotebookShortcuts } from "./NotebookShortcuts";
 import { EditNotebookDialog } from "./NotebookDialog";
 import { DocumentContextPanel } from "./DocumentContextPanel";
@@ -40,7 +41,6 @@ export function createNotebookSidebar(
     ...notebookSidebarLayout,
     title: <NotebookSidebarTitle notebookId={notebookId} />,
     railActions: releaseFeatures.documentFavorites ? <NotebookShortcuts key={notebookId} notebookId={notebookId} /> : null,
-    leadingActions: <NotebookSidebarBackLink />,
     actions: createAction ?? <StandaloneNotebookCreateAction key={notebookId} notebookId={notebookId} />,
     content: (
       <NotebookSectionMenu
@@ -55,7 +55,7 @@ export function createNotebookSidebar(
 function NotebookSidebarTitle({ notebookId }: { notebookId: string }) {
   const notebook = useNotebook(notebookId).data;
   return (
-    <Link to={`/collections/${notebookId}`} className="notebook-menu-title focus-ring mt-1.5 flex min-h-(--ob-control-height-md) min-w-0 items-center gap-2 text-base font-semibold leading-6 tracking-[-.01em] text-foreground hover:text-primary [&>.notebook-icon]:shrink-0" title={notebook?.title}>
+    <Link to={`/collections/${notebookId}`} className="notebook-menu-title focus-ring mt-1.5 flex min-h-(--ob-control-height-md) min-w-0 items-center text-base font-semibold leading-6 tracking-[-.01em] text-foreground hover:text-primary" title={notebook?.title}>
       <NotebookIdentity notebook={notebook} variant="sidebar" />
     </Link>
   );
@@ -141,7 +141,18 @@ export function NotebookCreateAction({ creation, placement = "sidebar" }: { crea
   const header = placement === "header";
   return creation.canEdit ? (
     <DropdownMenu>
-      <DropdownMenuTrigger disabled={creation.creating} render={header ? <Button type="button" size="sm" className="h-[34px] gap-2 px-3" aria-label="新建内容"><Plus aria-hidden="true" />新建<ChevronDown aria-hidden="true" /></Button> : <Button type="button" className="notebook-menu-create shrink-0" aria-label="创建内容" title="创建内容" variant="ghost" size="icon-sm"><Plus aria-hidden="true" size={18} /></Button>} />
+      <DropdownMenuTrigger
+        disabled={creation.creating}
+        render={header ? (
+          <Button type="button" size="sm" className={notebookHeaderActions.create} aria-label="新建内容" startIcon={<Plus />} endIcon={<ChevronDown />}>
+            新建
+          </Button>
+        ) : (
+          <Button type="button" variant="bright" size="icon-sm" className="notebook-menu-create" aria-label="创建内容" title="创建内容">
+            <Plus aria-hidden="true" />
+          </Button>
+        )}
+      />
       <DropdownMenuContent size="sm" align={header ? "end" : "start"} sideOffset={6} className="notebook-create-popover" aria-label="创建内容">
         <DropdownMenuItem label="随手记" onClick={() => navigate("/documents/quick-notes")}><StickyNote aria-hidden="true" size={16} className="notebook-create-quick-note text-(--ob-icon-mint)" /><span>随手记</span></DropdownMenuItem>
         <DropdownMenuItem label="文档" disabled={!creation.ready || creation.creating} onClick={() => { void creation.document(); }}><FilePlus2 aria-hidden="true" size={16} className="notebook-create-document text-(--ob-icon-blue)" /><span>文档</span></DropdownMenuItem>

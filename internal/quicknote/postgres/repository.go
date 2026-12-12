@@ -47,19 +47,20 @@ type noteRow struct {
 func (noteRow) TableName() string { return "quick_notes" }
 
 type tagRow struct {
-	ID          string `gorm:"column:id;primaryKey"`
-	WorkspaceID string `gorm:"column:workspace_id"`
-	OwnerID     string `gorm:"column:owner_id"`
-	Name        string `gorm:"column:name"`
-	Version     int64  `gorm:"column:version"`
-	CreatedAtMS int64  `gorm:"column:created_at_ms"`
-	UpdatedAtMS int64  `gorm:"column:updated_at_ms"`
-	Count       int64  `gorm:"column:count;->"`
+	ID           string `gorm:"column:id;primaryKey"`
+	WorkspaceID  string `gorm:"column:workspace_id"`
+	OwnerID      string `gorm:"column:owner_id"`
+	Name         string `gorm:"column:name"`
+	Version      int64  `gorm:"column:version"`
+	CreatedAtMS  int64  `gorm:"column:created_at_ms"`
+	UpdatedAtMS  int64  `gorm:"column:updated_at_ms"`
+	Count        int64  `gorm:"column:count;->"`
+	DeletedCount int64  `gorm:"column:deleted_count;->"`
 }
 
 func (tagRow) TableName() string { return "quick_note_tags" }
 func (t tagRow) domain() quicknote.Tag {
-	return quicknote.Tag{ID: t.ID, Name: t.Name, Version: t.Version, Count: t.Count, CreatedAtMS: t.CreatedAtMS, UpdatedAtMS: t.UpdatedAtMS}
+	return quicknote.Tag{ID: t.ID, Name: t.Name, Version: t.Version, Count: t.Count, DeletedCount: t.DeletedCount, CreatedAtMS: t.CreatedAtMS, UpdatedAtMS: t.UpdatedAtMS}
 }
 
 type linkRow struct {
@@ -219,8 +220,18 @@ func (r *Repository) Tags(ctx context.Context, scope quicknote.Scope, page pagin
 		if err := q.Count(&total).Error; err != nil {
 			return err
 		}
+		// Aggregate both scopes independently of the current note page and sort order.
+		counts := tx.Table("quick_note_tag_links AS l").
+			Select(`l.tag_id, COUNT(*) FILTER (WHERE n.deleted_at_ms IS NULL) AS active_count,
+				COUNT(*) FILTER (WHERE n.deleted_at_ms IS NOT NULL) AS deleted_count`).
+			Joins("JOIN quick_notes AS n ON n.id = l.note_id").
+			Where("l.workspace_id = ? AND l.owner_id = ?", scope.WorkspaceID, scope.ActorID).
+			Group("l.tag_id")
 		var rows []tagRow
-		if err := q.Select(`quick_note_tags.*, (SELECT COUNT(*) FROM quick_note_tag_links l JOIN quick_notes n ON n.id=l.note_id WHERE l.tag_id=quick_note_tags.id AND n.deleted_at_ms IS NULL) AS count`).Order("created_at_ms,id").Offset(page.Offset()).Limit(page.Size).Find(&rows).Error; err != nil {
+		if err := q.Select(`quick_note_tags.*, COALESCE(totals.active_count, 0) AS count,
+			COALESCE(totals.deleted_count, 0) AS deleted_count`).
+			Joins("LEFT JOIN (?) AS totals ON totals.tag_id = quick_note_tags.id", counts).
+			Order("created_at_ms,id").Offset(page.Offset()).Limit(page.Size).Find(&rows).Error; err != nil {
 			return err
 		}
 		for _, row := range rows {

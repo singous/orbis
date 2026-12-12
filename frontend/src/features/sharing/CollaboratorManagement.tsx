@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Avatar, AvatarFallback } from "@orbis/ui/avatar";
+import { Badge } from "@orbis/ui/badge";
+import { Link2 } from "@orbis/ui/icons";
+import { InlineAlert } from "@orbis/ui/inline-alert";
 import { Button } from "@orbis/ui/button";
 import { Input } from "@orbis/ui/input";
 import { Combobox } from "@orbis/ui/combobox";
@@ -50,12 +54,9 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
   if (query.isPending) return <p>正在读取协作者…</p>;
   if (query.isError)
     return (
-      <p role="alert">
+      <InlineAlert action={<Button size="sm" variant="outline" onClick={() => void query.refetch()}>重新读取</Button>}>
         作者和工作区管理员可以管理协作者。
-        <Button variant="secondary" onClick={() => void query.refetch()}>
-          重新读取
-        </Button>
-      </p>
+      </InlineAlert>
     );
   if (!query.data.can_manage) return <section aria-label="当前协作者" className="grid gap-2 py-4"><h3 className="font-semibold">协作者（{query.data.members.length}）</h3>{query.data.members.map(member => <p key={member.id}>{member.name} · {member.role === "editor" ? "可编辑" : "可查看"}</p>)}</section>;
   const saveLink = (
@@ -71,9 +72,9 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
       ),
     );
   return (
-    <div className="grid gap-5 py-4" aria-label="协作者管理">
+    <div className="grid min-w-0 gap-5" aria-label="协作者管理">
       <form
-        className="grid gap-3"
+        className="grid min-w-0 grid-cols-2 items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
         onSubmit={(event) => {
           event.preventDefault();
           write.mutate(async () => {
@@ -82,9 +83,11 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
           });
         }}
       >
-        <label className="grid gap-2 text-sm">
+        <label className="col-span-full grid min-w-0 gap-2 text-sm font-medium sm:col-span-1">
           用户名或邮箱
           <Input
+            placeholder="输入用户名或邮箱"
+            className="rounded-lg border-input bg-background font-normal"
             value={search}
             required
             onChange={(event) => {
@@ -96,19 +99,20 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
         </label>
         <Combobox
           label="邀请权限"
+          className="w-full min-w-24 justify-between"
           value={role}
           items={permissions}
           onValueChange={(value) => {
             if (value) setRole(value);
           }}
         />
-        <Button type="submit" variant="secondary" disabled={write.isPending}>
+        <Button type="submit" variant="default" disabled={write.isPending}>
           查找用户
         </Button>
-        {searched && !users.length ? <p>没有找到这个用户。</p> : null}
+        {searched && !users.length ? <p role="status" className="col-span-full text-sm text-muted-foreground">没有找到这个用户。</p> : null}
         {users.map((user) => (
-          <div key={user.id} className="flex items-center justify-between gap-3 text-sm">
-            <span>
+          <div key={user.id} className="col-span-full flex min-w-0 items-center justify-between gap-3 text-sm">
+            <span className="min-w-0 wrap-anywhere">
               {user.name}
               <span className="block text-xs text-muted-foreground">{user.email}</span>
             </span>
@@ -123,10 +127,11 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
           </div>
         ))}
       </form>
-      <section className="grid gap-3 border-t pt-4" aria-label="协作邀请链接">
-        <h3 className="font-semibold">邀请链接</h3>
+      <section className="flex min-w-0 flex-wrap items-center gap-3 border-y border-transparent py-5" aria-label="协作邀请链接">
+        <h3 className="flex w-full items-center gap-2 font-semibold"><Link2 size={16} aria-hidden="true" />邀请链接</h3>
         <Combobox
           label="链接邀请权限"
+          className="min-w-24 justify-between bg-muted"
           value={link?.role ?? linkRole}
           items={permissions}
           disabled={write.isPending}
@@ -136,7 +141,7 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
             else setLinkRole(value);
           }}
         />
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex flex-1 items-center gap-2 text-[13px] whitespace-nowrap">
           <Checkbox
             checked={link?.require_approval ?? approval}
             disabled={write.isPending}
@@ -151,6 +156,7 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
           <>
             <Input
               aria-label="协作邀请链接"
+              className="rounded-lg border-input bg-background"
               readOnly
               value={new URL(link.path, window.location.origin).href}
               onFocus={(event) => event.currentTarget.select()}
@@ -188,21 +194,25 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
             </ConfirmAction>
           </>
         ) : (
-          <Button disabled={write.isPending} onClick={() => saveLink(false)}>
+          <Button variant="outline" className="max-sm:w-full" disabled={write.isPending} onClick={() => saveLink(false)}>
             创建邀请链接
           </Button>
         )}
       </section>
-      <section className="grid gap-3 border-t pt-4" aria-label="当前协作者">
+      <section className="grid min-w-0 gap-3" aria-label="当前协作者">
         <h3 className="font-semibold">协作者（{query.data?.members.length ?? 0}）</h3>
         {query.data?.members.map((member) => (
-          <div key={member.id} className="flex items-center justify-between gap-2 text-sm">
-            <span>
-              {member.name}
-              <span className="block text-xs text-muted-foreground">
-                {member.email} · {member.role === "editor" ? "可编辑" : "可查看"}
-              </span>
-            </span>
+          <div key={member.id} className="flex min-w-0 items-center gap-2.5 text-sm hover:bg-accent">
+            <Avatar aria-hidden="true">
+              <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground">
+                {Array.from(member.name || member.email)[0]?.toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium" title={member.name}>{member.name}</p>
+              <p className="truncate text-xs text-muted-foreground" title={member.email}>{member.email}</p>
+            </div>
+            <Badge variant={member.role === "editor" ? "info" : "secondary"}>{member.role === "editor" ? "可编辑" : "可查看"}</Badge>
             <ConfirmAction
               title="移除协作者"
               description={`移除 ${member.name} 的这份文档授权。工作区成员已有的权限仍由工作区管理。`}
@@ -212,18 +222,18 @@ export function CollaboratorManagement({ noteId }: { noteId: string }) {
                 removeCollaborator(noteId, member.id, auth).then(() => client.invalidateQueries({ queryKey: key }))
               }
             >
-              <Button variant="ghost">移除</Button>
+              <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive">移除</Button>
             </ConfirmAction>
           </div>
         ))}
         {!query.data?.members.length ? <p className="text-sm text-muted-foreground">还没有添加协作者。</p> : null}
       </section>
       {query.data?.requests.length ? (
-        <section className="grid gap-3 border-t pt-4" aria-label="待审批申请">
+        <section className="grid gap-3 border-t border-transparent pt-4" aria-label="待审批申请">
           <h3 className="font-semibold">待审批（{query.data.requests.length}）</h3>
           {query.data.requests.map((request) => (
             <div key={request.id} className="flex items-center gap-2 text-sm">
-              <span className="mr-auto">
+              <span className="mr-auto min-w-0 wrap-anywhere">
                 {request.name} · {request.role === "editor" ? "申请编辑" : "申请查看"}
               </span>
               <Button

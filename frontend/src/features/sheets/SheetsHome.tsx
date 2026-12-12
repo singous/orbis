@@ -131,9 +131,9 @@ export function SheetsHome() {
           {list.error ? (
             null
           ) : items.length ? (
-            <div className="sheet-home-list rounded-[12px] border border-border bg-card px-5 [box-shadow:var(--shadow-sm)] empty:hidden">
+            <div className="sheet-home-list rounded-[12px] border border-transparent bg-card px-5 empty:hidden">
               {items.map((item) => (
-                <Link className="flex items-center gap-3 border-b border-b-border py-[18px] in-[.workspace-shell]:border-b-border text-foreground no-underline last:border-b-0 last:border-b-current" key={item.id} to={`/documents/${item.document_id}`}>
+                <Link className="flex items-center gap-3 border-b border-transparent py-[18px] hover:bg-accent text-foreground no-underline last:border-b-0 last:border-b-current" key={item.id} to={`/documents/${item.document_id}`}>
                   <Table2 size={18} />
                   <span>{item.title}</span>
                   <small className="ml-auto text-[12px] text-(--muted-foreground)">
@@ -216,7 +216,7 @@ export function SheetsHome() {
               </div>
             </div>
             <DialogFooter>
-              <Button disabled={busy} onClick={() => setCreating(false)}>
+              <Button variant="outline" disabled={busy} onClick={() => setCreating(false)}>
                 取消
               </Button>
               <Button

@@ -1196,7 +1196,7 @@
     "/api/v1/workspaces/{workspace_id}/quick-note-tags": {
       "get": {
         "operationId": "quickNoteTags",
-        "summary": "浏览个人标签及有效记录数量",
+        "summary": "浏览个人标签及正常、已删除记录数量",
         "description": "仅当前工作空间内记录本人可见，工作空间所有者与管理员也不能读取其他人的随手记。读取要求成员 read，写入要求 edit。operation_id 在工作空间和账号内唯一；重试相同请求返回原始结果，换用相同标识提交不同请求返回 409 IDEMPOTENCY_CONFLICT。版本冲突返回 409 QUICK_NOTE_VERSION_CONFLICT。正文复用 Block 契约，最大 256 KiB、500 块，仅支持段落、标题、引用、列表、待办、代码、分隔线、图片、音视频和附件。正文与 CRDT 二进制在同一事务保存；引擎不可用返回 503 COLLABORATION_UNAVAILABLE。空正文返回 422 VALIDATION_ERROR。附件仅允许引用本人上传的 private_file。",
         "security": [
           {
@@ -1235,7 +1235,7 @@
         ],
         "responses": {
           "200": {
-            "description": "浏览个人标签及有效记录数量",
+            "description": "浏览个人标签及正常、已删除记录数量",
             "headers": {
               "X-Request-ID": {
                 "schema": {
@@ -45147,6 +45147,13 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "deleted_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "标签列表中该标签关联的回收站记录总数，按当前用户和工作空间统计。count 仍只统计未删除的记录。"
           },
           "created_at_ms": {
             "type": "integer",

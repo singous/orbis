@@ -1,6 +1,8 @@
 # @orbis/ui
 
-Orbis 的私有 source-only UI 包。应用直接使用组件子路径，Vite 编译源码；没有根入口、独立构建、发布或版本发布流程。通用组件采用 shadcn `base-nova` 的默认类与原生组合 API，另有 ColorPicker、Toolbar、Portal 和图标集成。Orbis 品牌组件在该基础上组合。业务状态和请求恢复由消费者拥有。
+Orbis 的私有源码包。应用直接使用组件子路径，由 Vite 编译，组件包无需单独构建或发布。组件以 shadcn `base-nova` 和 Base UI 为基础，沿用原生组合 API。业务状态和请求恢复由调用方负责。
+
+[Orbis 界面设计规范](docs/styling.md) 说明哪些区域共用背景色、如何区分主次操作，以及卡片在鼠标、键盘和触屏上的表现。组件开发入口 `/__ui` 用于核对实际主题和浮层组合。
 
 ```tsx
 import { Button } from "@orbis/ui/button";
@@ -14,9 +16,18 @@ import { Spinner } from "@orbis/ui/spinner";
 </Button>
 ```
 
-当前入口：`button`、`input`、`textarea`、`dialog`、`sheet`、`popover`、`portal`、`dropdown-menu`、`tooltip`、`select`、`radio-group`、`tabs`、`checkbox`、`toggle`、`toolbar`、`toast`、`color-picker`、`avatar`、`badge`、`spinner`、`skeleton`、`icons`、`breadcrumb`、`collapsible`、`kbd`、`progress`、`separator`、`toggle-group`、`cn` 和 `styles.css`。品牌组合另有 `button-group`、`pagination`、`alert-dialog`、`input-group`、`field`、`empty` 和 `combobox`。Button 的 `render`、复合 Select/Dialog/Avatar、原生事件及上游类型直接可用。旧 shared Button/ActionButton/IconButton/TextInput/SelectField/Tag/Dialog/Tooltip 适配入口由架构检查禁止保留与导入。
+通过 `@orbis/ui/<component>` 导入。下表按用途列出 [package.json](package.json) 的公开子路径。
 
-样式采用 neutral 的标准 `background`、`foreground`、`primary`、`border`、`ring` 等语义和 Geist 字体。浅色 destructive/ring 的两处对比度修正、短视口弹窗和系统可访问性规则有独立声明；这些是基础集成约束。应用主题文件只拥有状态及正文/画布/网格等领域角色，不能重定义基础标准 token。独立阅读器主题通过显式 OverlayScope 进入原生浮层；Portal 与 Toolbar 保留外部宿主和键盘注册的真实集成能力。应用开发路由 `/__ui` 验证组件与主题组合。
+| 用途 | 入口 |
+| --- | --- |
+| 基础样式与图标 | `styles.css`、`cn`、`icons` |
+| 操作与工具栏 | `button`、`button-group`、`toolbar`、`toolbar-overflow`、`toggle`、`toggle-group` |
+| 输入与选择 | `input`、`input-group`、`search-field`、`textarea`、`field`、`select`、`combobox`、`radio-group`、`checkbox`、`color-picker` |
+| 导航与组织 | `tabs`、`pagination`、`breadcrumb`、`collapsible`、`separator` |
+| 浮层 | `dialog`、`alert-dialog`、`sheet`、`dropdown-menu`、`popover`、`tooltip`、`portal` |
+| 信息与反馈 | `card`、`avatar`、`badge`、`kbd`、`empty`、`inline-alert`、`toast`、`spinner`、`progress`、`skeleton` |
+
+Button 的 `render`、复合 Select/Dialog/Avatar、原生事件和上游类型可直接使用。架构检查禁止重新引入旧 shared 控件适配层。
 
 从 `frontend/` 执行：
 
@@ -27,4 +38,4 @@ import { Spinner } from "@orbis/ui/spinner";
 - `npm run check:ui`：导入边界、公开入口、Story、CSS 所有权与旧接口退出检查。
 - `npm run storybook:build`：静态组件文档。
 
-详见[公共 API](docs/authoring.md)、[样式](docs/styling.md)、[浮层](docs/overlays.md)、[表单](docs/forms.md)、[测试](docs/testing.md)、[可访问名称](docs/accessible-names.md)和[依赖维护](docs/dependencies.md)。
+详见[公共 API](docs/authoring.md)、[浮层](docs/overlays.md)、[表单](docs/forms.md)、[测试](docs/testing.md)、[可访问名称](docs/accessible-names.md)和[依赖维护](docs/dependencies.md)。

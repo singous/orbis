@@ -16,6 +16,8 @@ for (const empty of [true, false]) test(`${empty ? "empty" : "tagged"} filters u
   const filters = page.getByRole("group", { name: "按标签筛选", exact: true });
   const all = filters.getByRole("button", { name: `全部 (${empty ? 0 : 1})`, exact: true });
   await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(all.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  await expect(all).toHaveCSS("color", "rgb(27, 93, 220)");
   await expect(filters.getByRole("button")).toHaveCount(empty ? 1 : 2);
   if (empty) {
     const tools = page.getByRole("toolbar", { name: "随手记格式", exact: true });
@@ -27,9 +29,13 @@ for (const empty of [true, false]) test(`${empty ? "empty" : "tagged"} filters u
     return;
   }
   const tagged = filters.getByRole("button", { name: "工作 (1)", exact: true });
+  await expect(tagged.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  await tagged.hover();
+  await expect(tagged).toHaveCSS("background-color", "rgb(231, 234, 239)");
   const filtered = page.waitForRequest(request => new URL(request.url()).searchParams.get("tag_id") === tag.id);
   await tagged.click();
   await filtered;
+  await expect(tagged).toHaveCSS("color", "rgb(27, 93, 220)");
   await expect(tagged).toHaveAttribute("aria-pressed", "true");
   await expect(all).toHaveAttribute("aria-pressed", "false");
   await tagged.click();

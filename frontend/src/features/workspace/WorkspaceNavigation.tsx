@@ -2,8 +2,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@orbis/ui/c
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { workspaceFunctionLinkClassName, workspaceFunctionMenuClassName, workspaceFunctionNavClassName, workspaceNavFooterClassName } from "./workspace-navigation-styles";
-import { releaseFeatures } from "../../shared/release-features";
-import { LayoutDashboard, StickyNote } from "@orbis/ui/icons";
+import { StickyNote } from "@orbis/ui/icons";
 import { ChevronDown, Globe, History, Home, Search, Settings, Trash2, Users } from "../../shared/ui/icons";
 import { type ReactNode, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -18,7 +17,6 @@ import { usePinnedNotebooks } from "../documents/pinned-notebooks";
 import { resolveWorkspaceArea } from "./workspace-areas";
 
 const documentLinks = [
-  { to: "/home", label: "首页", icon: LayoutDashboard },
   { to: "/documents", label: "开始", icon: Home },
   { to: "/documents/quick-notes", label: "随手记", icon: StickyNote },
   { to: "/documents/recent", label: "最近编辑", icon: History },
@@ -42,7 +40,7 @@ function DocumentNavigation() {
   const items = notebooks.data?.items.filter(notebook => isPinned(notebook.id)) ?? [];
 
   return <MenuFrame label="文档导航" footer={<NavLink to="/documents/archive" className={navClass}><Trash2 size={18} aria-hidden="true" />回收站</NavLink>}>
-    <Button type="button" className={workspaceFunctionLinkClassName({ className: "document-menu-search mb-3 min-h-8 bg-card" })} aria-label="搜索文档" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => openSearch({ type: "document" })} variant="ghost"><Search size={18} aria-hidden="true" />搜索文档</Button>
+    <Button type="button" className={workspaceFunctionLinkClassName({ className: "document-menu-search mb-4 min-h-8 border-transparent bg-card hover:bg-accent text-[13px] text-muted-foreground" })} aria-label="搜索文档" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => openSearch({ type: "document" })} variant="ghost"><Search size={18} aria-hidden="true" />搜索文档</Button>
     {documentLinks.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end className={navClass}><Icon size={18} aria-hidden="true" />{label}</NavLink>)}
     <Collapsible open={expanded} onOpenChange={setExpanded}>
       <CollapsibleTrigger
@@ -75,11 +73,10 @@ export function WorkspaceNavigation() {
   const { pathname } = useLocation();
   const area = resolveWorkspaceArea(pathname);
 
-  switch (area.id) {
-    case "home":
-    case "search":
+  switch (area.menu?.id) {
+    case undefined: return null;
     case "documents": return <DocumentNavigation />;
     case "settings": return <SettingsNavigation />;
-    case "sites": return releaseFeatures.sites ? <MenuFrame label="站点导航"><NavLink to="/sites" className={navClass}><Globe size={18} />我的站点</NavLink></MenuFrame> : null;
+    case "sites": return <MenuFrame label="站点导航"><NavLink to="/sites" className={navClass}><Globe size={18} />我的站点</NavLink></MenuFrame>;
   }
 }

@@ -59,9 +59,9 @@ test("document navigation retains chrome and does not replay area-icon or page-e
   await nextPaint(page);
   expect(await page.evaluate(() => (window as Window & { navigationMotionTrace?: MotionTrace }).navigationMotionTrace)).toEqual({ icons: 0, content: 0 });
   await page.getByRole("link", { name: "在线文档", exact: true }).click();
-  await page.getByRole("navigation", { name: "文档导航", exact: true }).getByRole("link", { name: "首页", exact: true }).click();
+  await page.getByRole("navigation", { name: "业务板块", exact: true }).getByRole("link", { name: "首页", exact: true }).click();
   await expect(page.getByRole("heading", { name: "首页", exact: true })).toBeVisible();
-  const home = page.getByRole("navigation", { name: "文档导航", exact: true }).getByRole("link", { name: "首页", exact: true });
+  const home = page.getByRole("navigation", { name: "业务板块", exact: true }).getByRole("link", { name: "首页", exact: true });
   await expect(home).toHaveAttribute("aria-current", "page");
   await expect(home.locator("svg")).toBeVisible();
   await expect(home.locator("svg")).toHaveCSS("animation-name", "none");

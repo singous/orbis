@@ -2,11 +2,10 @@ import { WorkspaceLoadingContent, type WorkspaceLoadingKind } from "./WorkspaceL
 import { WorkspaceShell } from "./WorkspaceShell";
 import { documentPendingChrome } from "../documents/DocumentPending";
 import { LoadingState } from "../../shared/ui/LoadingState";
-import { notebookSidebarLayout, NotebookSidebarBackLink } from "../documents/NotebookSidebarLayout";
+import { notebookSidebarLayout } from "../documents/NotebookSidebarLayout";
 
 const pendingNotebookSidebar = {
   ...notebookSidebarLayout,
-  leadingActions: <NotebookSidebarBackLink />,
   title: <span className="text-sm text-muted-foreground">笔记本</span>,
   content: <LoadingState label="正在读取笔记本导航…" compact />,
 };

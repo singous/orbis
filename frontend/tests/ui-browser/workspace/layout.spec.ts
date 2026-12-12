@@ -45,14 +45,16 @@ for (const surface of ["web", "desktop"] as const) for (const theme of ["light",
       await resize.dblclick();
       await expect(navigation).toHaveCSS("width", "252px");
       const collapse = page.getByRole("button", { name: "收起侧栏", exact: true });
-      expect(await collapse.boundingBox()).toEqual({ x: 88, y: 16, width: 24, height: 24 });
+      const toggleBounds = (await collapse.boundingBox())!;
+      expect(toggleBounds).toMatchObject({ width: 20, height: 20 });
+      await expect(collapse.locator("svg")).toHaveCSS("width", "16px");
       await collapse.click();
       await expect(navigation).toHaveCSS("width", "72px");
       await expect(page.locator(".workspace-sidebar")).toHaveCSS("width", "0px");
       await expect(page.locator(".workspace-sidebar")).toHaveAttribute("aria-hidden", "true");
       expect((await main.boundingBox())!.x).toBe(72);
       const expand = page.getByRole("button", { name: "展开侧栏", exact: true });
-      expect(await expand.boundingBox()).toEqual({ x: 88, y: 16, width: 24, height: 24 });
+      expect(await expand.boundingBox()).toEqual(toggleBounds);
       await expect(expand).toBeFocused();
       await expand.click();
       await expect(navigation).toHaveCSS("width", "252px");
@@ -96,6 +98,30 @@ test("rail keyboard focus and sidebar motion use their owned contracts", async (
   await expect(page.locator(".workspace-route-content")).toHaveCSS("animation-name", "none");
   await expect(page.locator(".workspace-sidebar")).toHaveCSS("transition-property", "none");
   await expect(page.locator(".workspace-menu-toggle")).toHaveCSS("transition-property", "none");
+});
+
+test("menu widths are independent and unavailable menus leave only the rail", async ({ page }) => {
+  await installSession(page);
+  await page.route("**/api/v1/**", route => route.fulfill({ json: {
+    code: "OK", message: "", request_id: "menu-scope",
+    data: route.request().url().endsWith("/me") ? user : { items: route.request().url().endsWith("/workspaces") ? [workspace] : [], pagination },
+  } }));
+  await page.goto("/settings/account");
+  const resize = page.getByRole("separator", { name: "调整侧栏宽度" });
+  await resize.press("ArrowRight");
+  await expect(resize).toHaveAttribute("aria-valuenow", "196");
+  await page.goto("/documents");
+  await expect(resize).toHaveAttribute("aria-valuenow", "180");
+  await resize.press("ArrowRight");
+  await resize.press("ArrowRight");
+  await expect(resize).toHaveAttribute("aria-valuenow", "212");
+  await page.goto("/settings/account");
+  await expect(resize).toHaveAttribute("aria-valuenow", "196");
+  await page.goto("/sites");
+  await expect(page.locator("#workspace-main-content h1")).toBeVisible();
+  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "72px");
+  await expect(page.locator(".workspace-sidebar, .workspace-menu-toggle")).toHaveCount(0);
+  await expect(resize).toHaveCount(0);
 });
 
 test("workspace navigation follows live media changes at its compact boundary", async ({ page }) => {

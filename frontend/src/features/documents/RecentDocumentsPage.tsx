@@ -2,13 +2,15 @@ import { Pagination } from "@orbis/ui/pagination";
 import { useSearchParams, Link } from "react-router-dom";
 import { Button } from "@orbis/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@orbis/ui/dropdown-menu";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbis/ui/input-group";
+import { SearchField } from "@orbis/ui/search-field";
+import { InlineAlert } from "@orbis/ui/inline-alert";
 import { Combobox } from "@orbis/ui/combobox";
-import { ArrowDown, ArrowUpRight, BookOpen, Copy, MoreHorizontal, Search } from "@orbis/ui/icons";
+import { ArrowDown, ArrowUpRight, BookOpen, Copy, MoreHorizontal } from "@orbis/ui/icons";
 
 import type { Note } from "../../shared/api/schemas";
 import { reportError } from "../../shared/api/request-feedback";
 import { LoadingState } from "../../shared/ui/LoadingState";
+import { documentColumnClassName } from "../../shared/ui/PageContainer";
 import { PageHeader } from "../../shared/ui/PageHeader";
 import { DocumentKindIcon } from "./DocumentKindIcon";
 import { DocumentLink } from "./DocumentLink";
@@ -66,13 +68,16 @@ export function RecentDocumentsPage() {
   return (
     <DocumentShell>
       <div className="min-h-full bg-card">
-        <div className="mx-auto w-full max-w-[1440px] px-[clamp(20px,3.25vw,44px)] pt-[37px] pb-10 max-[640px]:pt-6">
+        <div className={`${documentColumnClassName} pb-10`}>
           <PageHeader title="最近编辑" description="数据表、画板与文档，按最后编辑时间排序" className="mb-7 border-0 pb-0 max-[641px]:pb-0" />
           <div className="mb-7 flex flex-wrap items-center gap-3">
-            <InputGroup className="w-[280px] max-w-full bg-sidebar">
-              <InputGroupAddon aria-hidden="true"><Search size={15} /></InputGroupAddon>
-              <InputGroupInput type="search" aria-label="搜索文档标题" className="h-8 md:text-xs" placeholder="搜索文档标题" value={title} onChange={event => filter("title", event.target.value)} />
-            </InputGroup>
+            <SearchField
+              className="w-72 max-w-full"
+              aria-label="搜索文档标题"
+              placeholder="搜索文档标题"
+              value={title}
+              onValueChange={value => filter("title", value)}
+            />
             <Combobox
               items={items}
               label="按笔记本筛选"
@@ -88,7 +93,7 @@ export function RecentDocumentsPage() {
             <span className="ms-auto flex items-center gap-2 text-xs text-muted-foreground"><ArrowDown aria-hidden="true" size={15} />最近编辑优先</span>
           </div>
           {notesQuery.isLoading ? <LoadingState label="正在加载文档…" /> : null}
-          {notesQuery.isError ? <div role="alert" className="flex items-center gap-3 text-sm text-muted-foreground">无法加载最近编辑。<Button variant="secondary" size="sm" onClick={() => void notesQuery.refetch()}>重试</Button></div> : null}
+          {notesQuery.isError ? <InlineAlert action={<Button variant="outline" size="sm" onClick={() => void notesQuery.refetch()}>重试</Button>}>无法加载最近编辑。</InlineAlert> : null}
           {notesQuery.isSuccess && !visible.length ? <div className="grid justify-items-start gap-3 rounded-xl bg-sidebar p-6 text-sm text-muted-foreground">
             {filtered ? <>没有符合条件的文档。<Button variant="secondary" size="sm" onClick={() => setParams({}, { replace: true })}>清除筛选</Button></> : <>还没有可继续的文档。<Link to="/documents" className="font-semibold text-foreground">前往我的笔记本</Link></>}
           </div> : null}
@@ -99,7 +104,7 @@ export function RecentDocumentsPage() {
               <ul className="m-0 grid list-none gap-1 p-0">{group.map(note => {
                 const notebook = notebooksById.get(note.notebook_id);
                 const to = `/documents/${note.id}`;
-                return <li key={note.id} className={`${recentColumns} min-h-[52px] rounded-md px-3 text-sm hover:bg-sidebar focus-within:bg-sidebar`}>
+                return <li key={note.id} className={`${recentColumns} min-h-[52px] rounded-md px-3 text-sm hover:bg-accent focus-within:bg-muted`}>
                   <DocumentLink noteId={note.id} to={to} title={note.title} className="flex min-h-10 min-w-0 items-center gap-3 rounded-sm">
                     <DocumentKindIcon note={note} size={18} /><span className="min-w-0 truncate font-medium">{note.title}</span>
                   </DocumentLink>
@@ -125,7 +130,7 @@ export function RecentDocumentsPage() {
             </section>)}</div>
           </> : null}
           {visible.length || effectivePage > 1 ? (
-            <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-border px-3 pt-3 text-xs text-muted-foreground">
+            <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-transparent px-3 pt-3 text-xs text-muted-foreground">
               <span>本页显示 {visible.length} 项最近编辑</span>
               {effectivePage > 1 || hasNext ? <Pagination
                 label="最近文档分页"

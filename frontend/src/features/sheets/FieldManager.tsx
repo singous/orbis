@@ -59,6 +59,6 @@ export function FieldManager({ fields, view, anchor, onSave, onClose, onFieldAct
         </div>;
       })}
     </div>
-    <footer className="mt-2 flex justify-end gap-2 border-t border-border px-1 pt-2"><Button size="sm" disabled={busy} onClick={onClose}>取消</Button><Button size="sm" variant="default"  onClick={() => void save()} disabled={busy} aria-busy={busy || undefined}>{busy ? <Spinner aria-hidden="true" /> : null}应用</Button></footer>
+    <footer className="mt-2 flex justify-end gap-2 border-t border-border px-1 pt-2"><Button variant="outline" size="sm" disabled={busy} onClick={onClose}>取消</Button><Button size="sm" variant="default"  onClick={() => void save()} disabled={busy} aria-busy={busy || undefined}>{busy ? <Spinner aria-hidden="true" /> : null}应用</Button></footer>
   </Popover>;
 }

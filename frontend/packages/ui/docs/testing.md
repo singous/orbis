@@ -10,10 +10,10 @@ Storybook 只覆盖 UI 原语。Story 的 play 测试在 Vitest browser mode 的
 
 新增 Base UI 子路径时同步 browser config 的 optimizeDeps.include，避免首次扫描故事时重新预打包导致测试页面重载。包和应用均 dedupe React。
 
-视觉回归使用 Playwright 1.63.0 的 Noble Linux amd64 镜像，固定 digest、Chromium、字体、语言、时区、视口和缩放。运行 `npm run test:visual:container`；容器内及对应 CI job 执行 `npm run test:visual`。主机的 node_modules 使用独立容器卷，截图基线按功能保存在 `tests/visual/snapshots/`。
+像素级视觉回归可按需手动运行，不在自动 CI 中执行。`npm run test:visual:container` 使用 Playwright 1.63.0 的 Noble Linux amd64 镜像，在容器内执行 `npm run test:visual`，固定 digest、Chromium、字体、语言、时区、视口和缩放。主机的 node_modules 使用独立容器卷，截图基线按功能保存在 `tests/visual/snapshots/`。
 
 视觉参考记录新版 UI 的预期表现，不要求与重构前的组件实现保持视觉一致。组件库替换产生的合理变化通过实际布局、主题、可读性和交互检查后更新参考图。
 
 视觉矩阵覆盖浅/深主题与 1280/390px：认证、工作区资料、用户菜单和应用组合；22 个公共组件的代表 Story（含浮层打开态、Button disabled/loading）；首页、文档编辑器、画板、Sheet 与公开阅读器。Storybook 测试等待当前 Story 的 `STORY_FINISHED`，同时拒绝框架缓存的 play/render 错误，再准备截图状态；单独的 success 状态不能证明没有被框架捕获的异常。首页、文档和阅读器走正式前端路由；画板和 Sheet 是真实组件组合，HTTP fixture 场景不代替数据库业务 e2e。
 
-基线来源、覆盖数量及审查范围记录在 `frontend/tests/visual/README.md`。缺失基线会让检查失败。确认设计变更后用 `npm run test:visual:container -- --update-snapshots` 生成候选，逐张检查实际截图、差异及布局数据，再提交相应 PNG。CI 不自动批准或更新基线。本机其他系统的截图和 DOM 测量不能代替 Linux 基线；本机 `--ignore-snapshots` 只验证操作和就绪断言，不证明像素比较通过。
+基线来源、覆盖数量及审查范围记录在 `frontend/tests/visual/README.md`。缺失基线会让检查失败。确认设计变更后用 `npm run test:visual:container -- --update-snapshots` 生成候选，逐张检查实际截图、差异及布局数据，再提交相应 PNG。更新基线后重新执行常规比较。本机其他系统的截图和 DOM 测量不能代替 Linux 基线；本机 `--ignore-snapshots` 只验证操作和就绪断言，不证明像素比较通过。

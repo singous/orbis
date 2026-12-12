@@ -181,6 +181,21 @@ docker compose --env-file deploy/.env -p orbis -f deploy/compose.yaml up -d --wa
 
 ## 验证
 
+### 自动检查
+
+GitHub Actions 按改动路径运行以下两条工作流。PR 和推送到 `develop`、`main` 的提交共用路径规则，也可单独手动触发。
+
+| 工作流 | 自动触发范围 | 检查内容 |
+| --- | --- | --- |
+| [Frontend](../../.github/workflows/frontend.yml) | `frontend/`、`api/` 下的 JSON 契约及前端工作流本身 | Node.js 24 下按锁文件安装依赖，执行单元测试、架构与 UI 边界检查、资源及文档块校验、类型检查和生产构建 |
+| [Backend](../../.github/workflows/backend.yml) | 根 Go 模块的源码、测试、工具链、构建脚本、迁移、`api/` 和后端工作流本身 | 使用 `.go-version` 指定的版本执行 `make backend-check backend-build`，检查格式，运行 `go vet` 和单元测试，构建服务端 |
+
+修改共享 JSON 契约时两边都会运行。仅修改 Markdown、独立 CLI、协同服务或部署文件时跳过两条工作流。
+
+### 按需验证
+
+以下命令可在本地按需执行。集成测试、浏览器验收与部署检查需要额外的运行环境。
+
 ```bash
 make backend-check cli-check
 make frontend-check frontend-build
@@ -201,7 +216,7 @@ Go 单元测试按惯例贴近源码，Go 集成测试位于 `tests/<业务模�
 
 `tools/testenv` 通过 Docker CLI 创建独占的 PostgreSQL、Redis、文件目录和 outbox；
 设置 `ORBIS_TEST_COLLABORATION_IMAGE` 时还创建并清理独占的协同引擎，集成与浏览器验收使用同一输入。
-协同专用 Go 测试使用 `NewWithCollaboration`；未提供引擎镜像时明确跳过，完整验收与 CI 必须提供。
+协同专用 Go 测试使用 `NewWithCollaboration`，未提供引擎镜像时会跳过。执行完整协同验收时需要提供该镜像。
 每个集成测试使用新数据库，只清理自身资源。入口脚本先编译 Go 工具并直接执行，以便信号退出时完成清理。
 可通过 `ORBIS_TEST_IMAGE` 选择含固定 Go 工具链和 C 编译器的测试镜像，
 或使用 `sh scripts/testenv.sh integration --package ./tests/document -race -v` 选择模块。
@@ -214,4 +229,3 @@ sh scripts/testenv.sh compose --backend-image SERVER_IMAGE --frontend-image FRON
 
 镜像检查覆盖迁移、健康检查、文件维护、启动不创建用户、优雅退出、前端静态资源/API代理，
 以及凭据与能力链接的日志脱敏。独立 Compose 验收还覆盖真实部署文件、卷权限、重建持久性和维护流程。
-CI 分别验证后端、独立 CLI、前端、协同引擎、启用协同的隔离浏览器流程与 Compose 部署。

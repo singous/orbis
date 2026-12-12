@@ -20,8 +20,8 @@
       "servedRevision": null,
       "sourceChecksum": "sha256:9ba7e870178813f0552b818a913a2792fb500c779e36395740b4973e3025d427",
       "addedAt": 1793476336000,
-      "updatedAt": 1793597672507,
-      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles.",
+      "updatedAt": 1797089697433,
+      "modifications": "Native base-nova component API and base classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Adds xl and icon-xl sizes and a neutral hover mixed with the action’s foreground for visible feedback in both themes. Adds the bright surface and optional startIcon and endIcon slots for text buttons. Native icon-only children remain supported.",
       "status": "experimental"
     },
     "dialog": {
@@ -43,8 +43,8 @@
       "sourceChecksum": "sha256:bbad1bba130ac9750a61844eeb8f043e8a710846e07689fa85398b80a46c2741",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1794381493192,
-      "modifications": "Native base-nova API, focus, invalid and disabled semantics retained. Orbis graphite styling uses a muted surface, 6 px radius and 12 px horizontal padding. Local cn and explicit React type imports remain."
+      "updatedAt": 1797063892881,
+      "modifications": "Native base-nova API, focus, invalid and disabled semantics retained. Orbis graphite styling uses a muted surface, 6 px radius and 12 px horizontal padding. Local cn and explicit React type imports remain. Adds semantic control sizes alongside the native numeric HTML size."
     },
     "textarea": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/textarea.json",
@@ -54,8 +54,8 @@
       "sourceChecksum": "sha256:8f01f6bc4ee556263bae7644e8b527022fa77ff203f33a258bb47142ef7d9c81",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1793597672507,
-      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles."
+      "updatedAt": 1797063892881,
+      "modifications": "Native base-nova component API and base classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Adds semantic control sizes and keeps the native rows attribute."
     },
     "select": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/select.json",
@@ -87,8 +87,8 @@
       "sourceChecksum": "sha256:ccc20021cdcbf0fb23c0d4d28f1da4adde8e51ba59f4b11dd2722ed97a5ee3a4",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1793597672507,
-      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles."
+      "updatedAt": 1797087683029,
+      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Adds an optional info variant for blue tags and chips, with a system-color fallback."
     },
     "spinner": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/spinner.json",
@@ -164,8 +164,8 @@
       "sourceChecksum": "sha256:b4552a0329dd9a6e2bfaf03405c133874df5a4930c7bb3dd84c9ab5c45b89402",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1793597672507,
-      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles."
+      "updatedAt": 1797063892881,
+      "modifications": "Native base-nova component API and base classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. Uses muted foreground for inactive labels to preserve contrast on tinted tab lists."
     },
     "checkbox": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/checkbox.json",
@@ -186,8 +186,8 @@
       "sourceChecksum": "sha256:f06447a03bcc1e510f3a50d5e7735bd82bdc17bc77849596709727c215bcc20e",
       "addedAt": 1793595043043,
       "status": "experimental",
-      "updatedAt": 1796045611218,
-      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. The shared size variants also cover compact xs and extra-large xl controls."
+      "updatedAt": 1797090647714,
+      "modifications": "Native base-nova component API and default classes retained. Official CLI resolves Lucide placeholders; local public-subpath imports, explicit React type imports and Chinese screen-reader labels where applicable. Native portals receive only optional application overlay-scope HTML props, without restoring legacy APIs or styles. The shared size variants also cover compact xs and extra-large xl controls. Adds a filter variant for icon and label options with a blue selected state."
     },
     "sheet": {
       "source": "https://ui.shadcn.com/r/styles/base-nova/sheet.json",

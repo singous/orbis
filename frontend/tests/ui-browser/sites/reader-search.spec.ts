@@ -91,7 +91,7 @@ for (const inner of ["light", "dark"] as const) for (const width of [1280, 390])
     await expect(dialog.getByRole("option", { name: /安装指南/ })).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/s\/guide\/guides\/install$/);
-    await expect(page.getByText("安装专用正文", { exact: true })).toBeVisible();
+    await expect(page.locator("#site-content").getByText("安装专用正文", { exact: true })).toBeVisible();
     await expect(dialog).toHaveCount(0);
   });
 }

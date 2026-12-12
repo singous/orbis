@@ -51,8 +51,8 @@ describe("shared workspace chrome", () => {
     expect(within(rail).getByRole("button", { name: "切换工作空间" })).toBeInTheDocument();
     expect(within(rail).getByRole("button", { name: "打开用户菜单" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "打开用户菜单" })).toHaveLength(1);
-    expect(within(rail).queryByRole("link", { name: "首页" })).not.toBeInTheDocument();
-    expect(within(screen.getByRole("navigation", { name: "文档导航" })).getByRole("link", { name: "首页" })).toHaveAttribute("href", "/home");
+    expect(within(rail).getByRole("link", { name: "首页" })).toHaveAttribute("href", "/home");
+    expect(screen.queryByRole("navigation", { name: "文档导航" })).not.toBeInTheDocument();
   });
 
   it("uses the same navigation and search shortcut in the desktop host", async () => {

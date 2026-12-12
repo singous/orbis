@@ -10,36 +10,51 @@
   --ob-z-dialog: 50;
   --ob-z-popover: 50;
   --ob-book-cover-font: 'Noto Serif SC', 'Songti SC', SimSun, serif;
-  --ob-book-cover-sand: #d8ccb8;
-  --ob-book-cover-sage: #dde7db;
-  --ob-book-cover-stone: #ede9e1;
-  --ob-book-cover-moss: #e5e9df;
-  --ob-book-cover-sky: #dbe4eb;
-  --ob-book-cover-ink: #3f493d;
-  --ob-book-spine: #00000012;
+  --ob-book-cover-sand: #f4ebe1;
+  --ob-book-cover-sage: #e2eee9;
+  --ob-book-cover-stone: #e9edf4;
+  --ob-book-cover-moss: #e8eafd;
+  --ob-book-cover-sky: #dceaff;
+  --ob-book-cover-ink: #162033;
+  --ob-book-spine: #182b481a;
+  /* 插画背景的深蓝、亮蓝和高光仅用于装饰，不覆盖操作与正文色。 */
+  --ob-brand-blue: #1b5ddc;
+  --ob-brand-sky: #4584ed;
+  --ob-brand-highlight: #cde3fe;
+  --ob-brand-dots: radial-gradient(circle, #ffffff42 0.55px, transparent 1px);
+  --ob-brand-texture:
+    radial-gradient(ellipse 78% 38% at 94% 50%, black, transparent),
+    radial-gradient(ellipse 45% 20% at 26% 68%, #000c, transparent),
+    radial-gradient(ellipse 30% 28% at 48% 30%, #0008, transparent);
 }
 :root, [data-theme="light"] {
-  --ob-document-surface: #f4f5f2;
-  --ob-document-block-ink: #3d3d3d;
-  --ob-document-heading-ink: #202020;
+  --ob-document-block-ink: #2b303b;
+  --ob-document-heading-ink: var(--foreground);
   --ob-document-quote-ink: #666666;
-  --ob-document-quote-rule: #c9c9c9;
-  --ob-document-block-rule: #e5e5e5;
-  --ob-document-table-surface: #efeff0;
-  --ob-document-table-rule: #dddde1;
+  --ob-document-quote-rule: #cbd5e5;
+  --ob-document-block-rule: var(--border);
+  --ob-document-table-surface: var(--muted);
+  --ob-document-table-rule: var(--border);
   --ob-document-code-surface: #f3f3f4;
   --ob-document-code-ink: #555b65;
   --ob-document-media-surface: #fafafa;
   --ob-document-media-border: #dddddd;
   --ob-document-task-surface: #ececee;
   --ob-document-link: #305f9d;
-  --ob-notebook-map-line: #b8c0af;
-  --ob-notebook-card: #fafbf3;
-  --ob-workspace-rail: var(--sidebar-accent);
+  --ob-notebook-map-line: #b7c7de;
+  --ob-workspace-surface: #F2F4F7;
+  --ob-document-surface: var(--ob-workspace-surface);
+  --ob-workspace-rail: var(--ob-workspace-surface);
+  --ob-workspace-menu: var(--ob-workspace-surface);
+  --ob-notebook-shelf: var(--ob-workspace-surface);
+  --ob-home-wash:
+    radial-gradient(ellipse 44% 38% at 102% 59%, #cde3fecc, transparent),
+    radial-gradient(ellipse 72% 107% at 111% 4%, var(--ob-brand-blue) 23%, var(--ob-brand-sky) 45%, var(--ob-brand-highlight) 68%, transparent 97%),
+    linear-gradient(130deg, #f5f8ff 24%, #e9f2ff 100%);
   --ob-save-progress-bg: #cddeff;
   --ob-save-progress-ink: #194eaf;
-  --ob-save-success-bg: #cbebd7;
-  --ob-save-success-ink: #176436;
+  --ob-save-success-bg: #edf8f3;
+  --ob-save-success-ink: #206447;
   --ob-save-offline-bg: #ffe0a5;
   --ob-save-offline-ink: #805007;
 }
@@ -59,8 +74,12 @@
   --ob-document-task-surface: var(--muted);
   --ob-document-link: #9fc3f6;
   --ob-notebook-map-line: #6d796b;
-  --ob-notebook-card: var(--muted);
-  --ob-workspace-rail: var(--sidebar-accent);
+  --ob-workspace-rail: var(--background);
+  --ob-workspace-menu: var(--sidebar);
+  --ob-notebook-shelf: var(--card);
+  --ob-home-wash:
+    radial-gradient(ellipse 65% 111% at 103% -9%, var(--ob-brand-sky), var(--ob-brand-blue) 36%, transparent 90%),
+    linear-gradient(130deg, var(--card) 35%, #172744);
   --ob-save-progress-bg: #203451;
   --ob-save-progress-ink: #c1d8ff;
   --ob-save-success-bg: #1e3c2a;
@@ -71,13 +90,22 @@
 
 /* 品牌插画区固定为明亮色板，独立于表单的浅/深主题。 */
 [data-ui="auth"] {
-  --ob-auth-showcase-background: #edf3cd;
-  --ob-auth-showcase-foreground: #25351c;
-  --ob-auth-showcase-muted: color-mix(in oklab, var(--ob-auth-showcase-foreground) 70%, var(--ob-auth-showcase-background));
-  --ob-auth-showcase-footer: color-mix(in oklab, var(--ob-auth-showcase-foreground) 66%, var(--ob-auth-showcase-background));
-  --ob-auth-showcase-border: color-mix(in oklab, var(--ob-auth-showcase-foreground) 16%, transparent);
+  --ob-auth-showcase-background: var(--ob-brand-blue);
+  --ob-auth-showcase-glow:
+    radial-gradient(ellipse 65% 18% at 4% 71%, var(--ob-brand-highlight), transparent 98%),
+    radial-gradient(ellipse 58% 23% at 6% 74%, #68a0f4, transparent),
+    radial-gradient(ellipse 75% 33% at 105% 60%, #91bdf8, transparent 96%),
+    radial-gradient(ellipse 90% 42% at 86% 36%, var(--ob-brand-sky), transparent),
+    linear-gradient(155deg, #2364df, var(--ob-brand-blue) 38%, #286be4 75%, #1554ca);
+  --ob-auth-showcase-foreground: #ffffff;
+  --ob-auth-showcase-muted: color-mix(in oklab, var(--ob-auth-showcase-foreground) 93%, var(--ob-auth-showcase-background));
+  --ob-auth-showcase-footer: color-mix(in oklab, var(--ob-auth-showcase-foreground) 95%, var(--ob-auth-showcase-background));
+  --ob-auth-showcase-border: color-mix(in oklab, var(--ob-auth-showcase-foreground) 38%, transparent);
 }
+
 @theme inline {
+  /* 随手记按工作区可用宽度切换双栏，沿用默认侧栏下 1101 - 252 px 的分界。 */
+  --container-ob-notes: 849px;
   --color-ob-auth-showcase: var(--ob-auth-showcase-background);
   --color-ob-auth-showcase-foreground: var(--ob-auth-showcase-foreground);
   --color-ob-auth-showcase-muted: var(--ob-auth-showcase-muted);
@@ -96,7 +124,7 @@
 :root, .light, .default, [data-theme="light"], [data-theme="default"] {
   --ob-icon-cyan: #0891b2;
   --ob-icon-mint: #059669;
-  --ob-icon-blue: #2563eb;
+  --ob-icon-blue: var(--ob-brand-blue);
   --ob-icon-violet: #7c3aed;
   --ob-icon-rose: #db2777;
   --ob-icon-amber: #b97705;
@@ -160,16 +188,15 @@
 :root {
   --ob-shadow-table-menu: 0 8px 24px #0001;
   --ob-shadow-table-picker: 0 6px 20px #0001;
-  --ob-shadow-table-card: 0 1px 2px #00000005;
   --ob-sheet-qr-surface: #fff;
 }
 :root, .light, .default, [data-theme="light"], [data-theme="default"] {
   --ob-board-hint-foreground: var(--muted-foreground);
-  --ob-sheet-toolbar-bg: #f4f4f4;
-  --ob-sheet-chrome-border: #dedede;
-  --ob-sheet-workspace-chrome-border: #dedede;
-  --ob-sheet-record-selected: #def3f3;
-  --ob-sheet-selection-ink: #00b578;
+  --ob-sheet-toolbar-bg: var(--card);
+  --ob-sheet-chrome-border: var(--border);
+  --ob-sheet-workspace-chrome-border: var(--border);
+  --ob-sheet-record-selected: var(--sidebar-accent);
+  --ob-sheet-selection-ink: var(--ob-icon-blue);
   --ob-sheet-active-border: #3b8cff;
   --ob-sheet-blue-base: #4084d5;
   --ob-sheet-pink-base: #c15d91;
@@ -184,8 +211,8 @@
   --ob-sheet-toolbar-bg: var(--muted);
   --ob-sheet-chrome-border: var(--border);
   --ob-sheet-workspace-chrome-border: var(--border);
-  --ob-sheet-record-selected: color-mix(in oklab, #00b5ad 20%, var(--card));
-  --ob-sheet-selection-ink: #00b578;
+  --ob-sheet-record-selected: var(--sidebar-accent);
+  --ob-sheet-selection-ink: var(--ob-icon-blue);
   --ob-sheet-active-border: #3b8cff;
   --ob-sheet-blue-base: #4084d5;
   --ob-sheet-pink-base: #c15d91;

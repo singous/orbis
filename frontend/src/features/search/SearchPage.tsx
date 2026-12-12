@@ -10,7 +10,7 @@ import { LoadingState } from "../../shared/ui/LoadingState";
 import { PageContainer } from "../../shared/ui/PageContainer";
 import { Combobox } from "@orbis/ui/combobox";
 
-import { Input } from "@orbis/ui/input";
+import { SearchField } from "@orbis/ui/search-field";
 import { WorkspaceShell } from "../workspace/WorkspaceShell";
 import { GLOBAL_SEARCH_INPUT_ID } from "../workspace/use-workspace-search";
 import { searchWorkspace, type SearchFilters } from "./api";
@@ -57,9 +57,22 @@ export function SearchPage() {
   return <WorkspaceShell><PageContainer title="全局搜索" description="搜索有权访问的文档、评论、笔记本、分组与文件。">
     <form className="grid gap-4 mb-6" role="search" aria-label="内容搜索" onSubmit={(event) => { event.preventDefault(); if (!composing) updateFilters({ q: input }); }}>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-0 flex-[1_1_16rem] gap-1.5 text-sm font-medium text-foreground">搜索内容<Input id={GLOBAL_SEARCH_INPUT_ID} type="search" autoFocus maxLength={SEARCH_MAX_LENGTH} placeholder="搜索标题、正文、评论或文件名…" value={input} onChange={(event) => { inputDirty.current = true; setInput(event.target.value); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={(event) => { inputDirty.current = true; setInput(event.currentTarget.value); setComposing(false); }} /></label>
+        <div className="grid min-w-0 flex-[1_1_16rem] gap-1.5">
+          <label htmlFor={GLOBAL_SEARCH_INPUT_ID} className="text-sm font-medium">搜索内容</label>
+          <SearchField
+            id={GLOBAL_SEARCH_INPUT_ID}
+            aria-label="搜索内容"
+            autoFocus
+            maxLength={SEARCH_MAX_LENGTH}
+            placeholder="搜索标题、正文、评论或文件名…"
+            value={input}
+            onValueChange={value => { inputDirty.current = true; setInput(value); }}
+            onClear={() => { setComposing(false); updateFilters({ q: "" }); }}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={event => { inputDirty.current = true; setInput(event.currentTarget.value); setComposing(false); }}
+          />
+        </div>
         <Button type="submit" variant="default">搜索</Button>
-        {input ? <Button variant="ghost" onClick={() => { setInput(""); setComposing(false); updateFilters({ q: "" }); }}>清空搜索</Button> : null}
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="grid gap-2"><label htmlFor="search-content-type" className="text-sm font-medium">内容类型</label><Combobox<SearchFilters["type"]> items={SEARCH_TYPE_OPTIONS} value={filters.type} onValueChange={type => { if (type !== null) updateFilters({ type }); }} label="内容类型" id="search-content-type" size="sm" className="w-full" popupProps={{ "role": "region", "aria-label": "内容类型选项" }} /></div>
@@ -75,7 +88,7 @@ export function SearchPage() {
       {!data.items.length ? <p className="py-6 text-sm text-muted-foreground">没有匹配的内容。试试其他关键词。</p> : <ul className="my-4 list-none p-0">
         {data.items.map(result => {
           const Icon = SEARCH_RESULT_ICONS[result.type];
-          return <li key={`${result.type}:${result.id}`}><Link className="flex gap-3 rounded-lg border-b border-border p-4 text-foreground hover:bg-accent focus-ring" to={resultHref(result)}>
+          return <li key={`${result.type}:${result.id}`}><Link className="flex gap-3 rounded-lg border-b border-transparent p-4 text-foreground hover:bg-accent focus-ring" to={resultHref(result)}>
             <Icon aria-hidden="true" className="mt-0.5 flex-none" size={20} />
             <div className="min-w-0 flex-1"><div className="flex flex-wrap items-baseline gap-3"><h2 className="m-0 text-base font-semibold wrap-anywhere">{result.title || "未命名内容"}</h2><span className="text-xs leading-[18px] text-muted-foreground">{SEARCH_TYPE_LABELS[result.type]}{result.status === "archived" ? " · 已归档" : ""}</span></div>
               <p className="my-1 text-xs leading-[18px] text-muted-foreground wrap-anywhere">{result.location}</p>

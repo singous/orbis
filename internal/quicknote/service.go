@@ -38,8 +38,8 @@ type Note struct {
 	DeletedAtMS *int64
 }
 type Tag struct {
-	ID, Name                                 string
-	Version, Count, CreatedAtMS, UpdatedAtMS int64
+	ID, Name                                               string
+	Version, Count, DeletedCount, CreatedAtMS, UpdatedAtMS int64
 }
 type Summary struct{ Total, Untagged, Deleted int64 }
 type Query struct {

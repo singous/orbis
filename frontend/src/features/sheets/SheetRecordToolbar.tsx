@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@orbis/ui/input-group";
+import { SearchField } from "@orbis/ui/search-field";
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
-import { AlignVerticalSpaceAround, ArrowDown, FileInput, Filter, Group, Plus, Search, Settings2 } from "@orbis/ui/icons";
+import { AlignVerticalSpaceAround, ArrowDown, FileInput, Filter, Group, Plus, Settings2 } from "@orbis/ui/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@orbis/ui/tooltip";
 import { releaseFeatures } from "../../shared/release-features";
 import { sheetActionClassName } from "./sheet-chrome";
@@ -47,13 +47,16 @@ export function SheetRecordToolbar({ embedded, canEdit, busy, view, search = "",
             <TooltipContent container={tooltipHost} positionMethod="fixed">{label}</TooltipContent>
           </Tooltip>
         ))}
-        <InputGroup className={cn("max-w-[190px] border-(--ob-sheet-chrome-border) bg-transparent px-0", embedded ? "min-w-20 flex-1" : "ml-2 min-w-[110px] shrink-0")}>
-          <label className="flex w-full min-w-0 items-center gap-[7px] px-[9px]">
-            <InputGroupAddon aria-hidden="true"><Search size={14} /></InputGroupAddon>
-            <InputGroupInput className="h-7 md:text-xs pointer-coarse:min-h-(--ob-control-height-touch)" aria-label="搜索记录" placeholder="搜索" value={search} disabled={!onSearch}
-              onChange={event => onSearch?.(event.target.value)} />
-          </label>
-        </InputGroup>
+        <SearchField
+          type="text"
+          className={cn("border-(--ob-sheet-chrome-border) bg-card", embedded ? "min-w-32 max-w-56 flex-1" : "ms-2 w-[clamp(10rem,18vw,17rem)] shrink-0")}
+          inputClassName="h-7 md:text-xs pointer-coarse:min-h-(--ob-control-height-touch)"
+          aria-label="搜索记录"
+          placeholder="搜索记录"
+          value={search}
+          disabled={!onSearch}
+          onValueChange={value => onSearch?.(value)}
+        />
         {canEdit ? <Button className={actionClassName} size="sm" disabled={!onAdd || busy} onClick={onAdd} variant="ghost"><Plus size={14} />添加记录</Button> : null}
         <span className="sheet-toolbar-spacer flex-1" />
         {canEdit && releaseFeatures.sheetForms ? <Button className={actionClassName} size="sm" aria-label="生成表单" title="生成表单" disabled={!onCreateForm} onClick={onCreateForm} variant="ghost">

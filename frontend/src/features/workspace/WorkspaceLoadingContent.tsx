@@ -1,10 +1,7 @@
-import { Input } from "@orbis/ui/input";
-import { Button } from "@orbis/ui/button";
 import { useLocation } from "react-router-dom";
 import { useStore } from "zustand";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { PageContainer, pageColumnClassName } from "../../shared/ui/PageContainer";
-import { ArrowRight } from "../../shared/ui/icons";
 import { resolveWorkspaceArea } from "./workspace-areas";
 import { HomeSurface, HomeHeader, HomeGrid, HomeCard, HomeCardHeading } from "../home/HomeLayout";
 import { authStore } from "../../shared/auth/auth-store";
@@ -36,18 +33,13 @@ export function WorkspaceLoadingContent({ loadingKind }: { loadingKind?: Workspa
   );
   const area = resolveWorkspaceArea(pathname);
   if (area.id === "home") return <HomeSurface className="workspace-loading-home">
-    <HomeHeader>
-      <div className="home-search flex w-full gap-2 min-[541px]:w-[min(28rem,45%)]">
-        <Input className="min-w-0" type="search" aria-label="搜索文档" placeholder="搜索你的知识…" disabled />
-        <Button variant="outline" size="icon" aria-label="搜索" disabled><ArrowRight aria-hidden="true" /></Button>
-      </div>
-    </HomeHeader>
+    <HomeHeader />
     <div role="status" aria-label="正在打开首页…" aria-busy="true" className="sr-only">正在打开首页…</div>
     <HomeGrid>
       <HomeCard className="home-welcome"><HomeCardHeading title="嗨，欢迎回来。" /></HomeCard>
-      <HomeCard><HomeCardHeading title="突然想到…" /></HomeCard>
-      <HomeCard className="workspace-loading-panel"><HomeCardHeading title="接着上次的灵感" /></HomeCard>
-      <HomeCard className="workspace-loading-panel"><HomeCardHeading title="灵感足迹" /></HomeCard>
+      <HomeCard><HomeCardHeading title="快速记录" /></HomeCard>
+      <HomeCard plain className="workspace-loading-panel"><HomeCardHeading title="最近编辑" /></HomeCard>
+      <HomeCard plain className="workspace-loading-panel"><HomeCardHeading title="灵感足迹" /></HomeCard>
     </HomeGrid>
   </HomeSurface>;
   if (area.id === "documents") return <div className={pageColumnClassName}><LoadingState label="正在加载文档区…" /></div>;

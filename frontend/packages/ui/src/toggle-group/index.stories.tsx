@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
+import { Layers, Tag } from "@orbis/ui/icons";
 import { ToggleGroup, ToggleGroupItem } from "./index";
 
 const meta = { title: "Brand/ToggleGroup", component: ToggleGroup } satisfies Meta<typeof ToggleGroup>;
@@ -22,3 +23,25 @@ export const VerticalSelection: StoryObj<typeof meta> = {
     await expect(list).toHaveAttribute("aria-pressed", "false");
   },
 };
+
+export const Filters: StoryObj<typeof meta> = {
+  render: () => (
+    <ToggleGroup variant="filter" aria-label="按标签筛选" defaultValue={["all"]}>
+      <ToggleGroupItem value="all"><Layers aria-hidden="true" />全部 (3)</ToggleGroupItem>
+      <ToggleGroupItem value="design"><Tag aria-hidden="true" />设计 (1)</ToggleGroupItem>
+    </ToggleGroup>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const all = canvas.getByRole("button", { name: "全部 (3)" });
+    const design = canvas.getByRole("button", { name: "设计 (1)" });
+    await expect(all).toHaveAttribute("aria-pressed", "true");
+    all.focus();
+    await userEvent.keyboard("{ArrowRight} ");
+    await expect(design).toHaveFocus();
+    await expect(design).toHaveAttribute("aria-pressed", "true");
+    await expect(all).toHaveAttribute("aria-pressed", "false");
+  },
+};
+
+export const DarkFilters: StoryObj<typeof meta> = { ...Filters, globals: { theme: "dark" } };

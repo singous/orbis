@@ -6,6 +6,34 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) test.des
   test.use({ hasTouch: width === 390 });
   test.beforeEach(async ({ page }) => { await installDocumentSurfaceSession(page, theme, width); });
 
+  test("account and link permissions stay independent with a long member address", async ({ page }) => {
+    const email = "orbis.long.member.address.for.layout@example.com";
+    const writes: string[] = [];
+    await page.route("**/api/v1/**", async route => {
+      const request = route.request();
+      if (request.method() !== "GET") writes.push(request.method());
+      const data = new URL(request.url()).pathname.endsWith("/collaborators") ? {
+        can_manage: true, requests: [], link: null,
+        members: [{ id: id(21), name: "林悦", email, role: "viewer", created_at_ms: now }],
+      } : dataPage([]);
+      await route.fulfill({ json: { code: "OK", message: "", request_id: "sharing-members", data } });
+    });
+    await mountDocumentSurface(page, "sharing");
+    await page.getByRole("button", { name: "分享", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "分享在线文档" });
+    const account = dialog.getByRole("combobox", { name: "邀请权限", exact: true });
+    const link = dialog.getByRole("combobox", { name: "链接邀请权限", exact: true });
+    await account.click();
+    await page.getByRole("option", { name: "可编辑" }).click();
+    await expect(account).toContainText("可编辑");
+    await expect(link).toContainText("可查看");
+    await expect(dialog.getByTitle(email)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "移除", exact: true })).toBeInViewport();
+    expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+
   test("share dialog copies URLs and keeps pending creation open", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     let release: () => void = () => {};

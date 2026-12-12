@@ -14,7 +14,7 @@ import { SidebarResizeHandle } from "./SidebarResizeHandle";
 import { useSidebarResize } from "./use-sidebar-resize";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { useWorkspaceSidebar } from "./use-workspace-sidebar";
-import { DEFAULT_SIDEBAR_PREFERENCES, SIDEBAR_MOTION_DURATION_MS, SIDEBAR_MOTION_EASING, type WorkspaceSidebarConfig } from "./workspace-sidebar-config";
+import { SIDEBAR_MOTION_DURATION_MS, SIDEBAR_MOTION_EASING, type WorkspaceSidebarConfig } from "./workspace-sidebar-config";
 import { BusinessRail } from "./BusinessRail";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { resolveWorkspaceArea, usesDocumentPageLayout } from "./workspace-areas";
@@ -32,10 +32,12 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
   const { mainNavigationOpen, setMainNavigationOpen, setDocumentContextOpen, documentContextExpanded,
     drawerOpen, navigationRef, contextRef, contentScrollRef, closeAfterLink } = useWorkspaceDrawers(compact, contextOpen);
   useWorkspaceSearch(drawerOpen);
-  const sidebarConfig: WorkspaceSidebarConfig | false = sidebar ?? { title: <h2>{area.sidebarTitle}</h2>, content: accessToken ? <WorkspaceNavigation /> : null };
+  const sidebarConfig: WorkspaceSidebarConfig | false = sidebar ?? (area.menu
+    ? { title: <h2>{area.menu.title}</h2>, content: accessToken ? <WorkspaceNavigation /> : null }
+    : false);
   const showFunctionSidebar = Boolean(sidebarConfig);
   const sidebarId = sidebarConfig ? sidebarConfig.id ?? "workspace-sidebar" : undefined;
-  const preferences = sidebarConfig ? sidebarConfig.preferences ?? DEFAULT_SIDEBAR_PREFERENCES : DEFAULT_SIDEBAR_PREFERENCES;
+  const preferences = sidebarConfig ? sidebarConfig.preferences ?? area.menu?.preferences : undefined;
   const sidebarScope = `${workspace?.id ?? ""}:${pathname}:${sidebarConfig ? sidebarConfig.id ?? "workspace-sidebar" : "rail"}`;
   const { collapsed, animating, changeCollapsed } = useWorkspaceSidebar(sidebarScope, compact, navigationRef);
   const sidebarHidden = !showFunctionSidebar || (!compact && collapsed);
@@ -65,7 +67,7 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
               aria-controls={sidebarId} aria-expanded={!sidebarHidden}
               aria-label={sidebarHidden ? sidebarConfig.expandLabel ?? "展开侧栏" : sidebarConfig.collapseLabel ?? "收起侧栏"}
               onClick={() => changeCollapsed(!sidebarHidden)}>
-              {sidebarHidden ? <PanelLeftOpen aria-hidden="true" className="size-5" /> : <PanelLeftClose aria-hidden="true" className="size-5" />}
+              {sidebarHidden ? <PanelLeftOpen aria-hidden="true" className="size-4" /> : <PanelLeftClose aria-hidden="true" className="size-4" />}
             </Button>
           ) : null}
           {sidebarConfig ? <WorkspaceSidebar
@@ -75,8 +77,8 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
             resizeHandle={sidebarResizeEnabled ? <SidebarResizeHandle {...sidebarResize} label={sidebarConfig.resizeLabel} controls={sidebarId} /> : undefined}
           /> : null}
         </div>
-        <section className={`${workspaceMainAreaClassName}${contextPanel && contextOpen ? " has-context" : ""}`} aria-label="主工作区">
-          <section ref={contentScrollRef} className={`${workspaceContentClassName}${contentLayout === "document" ? " workspace-document-content" : ""}${desktopMenuCollapsed && !showToolbar ? " pt-11" : ""}`} inert={drawerOpen ? true : undefined}>
+        <section className={workspaceMainAreaClassName(pathname, Boolean(contextPanel && contextOpen))} aria-label="主工作区">
+          <section ref={contentScrollRef} className={workspaceContentClassName(pathname, contentLayout === "document")} inert={drawerOpen ? true : undefined}>
             {showToolbar ? (
               <header className={workspaceToolbarClassName} data-menu-collapsed={desktopMenuCollapsed || undefined} data-document-editor={documentSurface && contentLayout === "document" || undefined}>
                 <Button type="button" aria-label="打开主导航" aria-expanded={mainNavigationOpen} size="icon" className={mobileDrawerControlClassName} onClick={() => { setMainNavigationOpen(true); setDocumentContextOpen(false); }} variant="ghost"><Menu aria-hidden="true" size={18} /></Button>

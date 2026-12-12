@@ -21,7 +21,8 @@ test("empty quick notes retain native tag controls and a keyboard accessible edi
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect(filters.getByRole("button")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /无标签/ })).toHaveCount(0);
-  await expect(page.locator(".quick-notes-search svg")).toHaveCount(0);
+  await expect(page.locator('.quick-notes-search [data-slot="input-group-addon"][aria-hidden="true"] svg')).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "清空搜索", exact: true })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "搜索随手记" })).toBeVisible();
   const editor = page.getByRole("textbox", { name: "随手记正文" });
   await page.getByRole("toolbar", { name: "随手记格式", exact: true }).getByRole("button", { name: "插入图片", exact: true }).focus();

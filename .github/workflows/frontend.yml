@@ -1,0 +1,45 @@
+name: Frontend
+
+on:
+  pull_request:
+    paths: &frontend_paths
+      - '.github/workflows/frontend.yml'
+      - 'frontend/**'
+      - 'api/**/*.json'
+      - '!**/*.md'
+  push:
+    branches: [develop, main]
+    paths: *frontend_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Test, type-check, and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run unit tests
+        run: npm run test:run -- --maxWorkers=2
+      - name: Check types and build the frontend
+        # prebuild checks architecture, UI boundaries, assets, and document blocks.
+        run: npm run build

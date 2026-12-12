@@ -1,22 +1,30 @@
-import {ownerSession,workspacePath} from "../helpers/api-fixtures";
+import { ownerCredentials, ownerSession, responseData, sessionHeaders, workspacePath } from "../helpers/api-fixtures";
 import { expectUnpaintedBoxShadow } from "../helpers/workspace-rendering";
 import { expect, test } from '@playwright/test';
 
-const credentials = { email: 'owner@example.com', password: 'Orbis-browser-test-2026!' };
 test.use({ screenshot: 'off', trace: 'off' });
 
 test('document overview shares the shell and exposes its function menu alongside notebook content', async ({ page, request }, testInfo) => {
-  const auth=await ownerSession(request,"Document frame regression");
-  const headers = { Authorization: `Bearer ${auth.access_token}` };
-  const group = (await (await request.post(workspacePath(auth,"/collection-groups"), { headers, data: { name: 'Frame notebooks', sort_order: 0 } })).json()).data;
-  const empty = (await (await request.post(workspacePath(auth,"/collection-groups"), { headers, data: { name: 'Empty frame group', sort_order: 1 } })).json()).data;
-  expect(empty.id).toBeTruthy();
+  const auth = await ownerSession(request, "Document frame regression");
+  const headers = sessionHeaders(auth);
+  async function createGroup(name: string, sortOrder: number) {
+    const data = { name, sort_order: sortOrder };
+    const { id } = await responseData<{ id: string }>(await request.post(workspacePath(auth, "/collection-groups"), { headers, data }));
+    // A previous run in the same workspace can have groups with identical names.
+    const region = page.getByRole('region', { name, exact: true }).and(page.locator(`#group-${id}`));
+    return { id, region };
+  }
+  const group = await createGroup('Frame notebooks', 0);
+  const section = group.region;
+  const empty = await createGroup('Empty frame group', 1);
   for (const title of ['Frame notebook one', 'Frame notebook two']) {
-    expect((await request.post(workspacePath(auth,"/collections"), { headers, data: { title, group_id: group.id, sort_order: 0 } })).ok()).toBe(true);
+    const data = { title, group_id: group.id, sort_order: 0 };
+    const created = await request.post(workspacePath(auth, "/collections"), { headers, data });
+    expect(created.ok()).toBe(true);
   }
   await page.goto('/login');
-  await page.getByLabel('邮箱', { exact: true }).fill(credentials.email);
-  await page.getByLabel('密码', { exact: true }).fill(credentials.password);
+  await page.getByLabel('邮箱', { exact: true }).fill(ownerCredentials.email);
+  await page.getByLabel('密码', { exact: true }).fill(ownerCredentials.password);
   await page.getByRole('button', { name: '登录 Orbis' }).click();
   await expect(page).toHaveURL(/\/documents$/);
 
@@ -38,7 +46,7 @@ test('document overview shares the shell and exposes its function menu alongside
     const documents = await frame('/documents');
     expect({ radius: documents.radius, border: documents.border }).toEqual({ radius: '0px', border: '0px' });
     expect(documents).toMatchObject({ gap: 0, padding: '0px', railX: 0, railWidth: 252 });
-    expect(documents.railWidth).toBe(home.railWidth);
+    expect(home.railWidth).toBe(72);
     await expect(page.getByRole('navigation', { name: '文档导航', exact: true })).toBeVisible();
     const navigation = page.getByRole('navigation', { name: '文档导航', exact: true });
     await expect(navigation.getByRole('link', { name: '开始', exact: true })).toHaveAttribute('href', '/documents');
@@ -46,9 +54,8 @@ test('document overview shares the shell and exposes its function menu alongside
     await expect(navigation.getByRole('link', { name: '回收站', exact: true })).toBeVisible();
     await expect(navigation.getByRole('link', { name: 'Frame notebook one', exact: true })).toHaveCount(0);
     await expect(navigation.getByRole('button', { name: '收起常用笔记本', exact: true })).toBeVisible();
-    const section = page.getByRole('region', { name: 'Frame notebooks', exact: true });
     await expect(section).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Empty frame group', exact: true })).toContainText('此分组暂无笔记本');
+    await expect(empty.region).toContainText('此分组暂无笔记本');
     const common = await page.getByRole('region', { name: '置顶笔记本', exact: true }).boundingBox();
     const header = await page.locator('.notebook-overview .page-header').boundingBox();
     expect(common!.y - (header!.y + header!.height)).toBeLessThan(40);
@@ -71,7 +78,7 @@ test('document overview shares the shell and exposes its function menu alongside
   await expect(page).toHaveURL(/\/collections\/[^/]+$/);
   await expect(page.locator('.notebook-home .page-title')).toHaveText('Shelf creation notebook');
   await page.goto('/documents');
-  await page.locator('.notebook-overview-card-link').first().click();
+  await section.locator('.notebook-overview-card-link').first().click();
   const notebookHeader = page.locator('#notebook-directory .workspace-sidebar-header');
   await expect(notebookHeader.getByRole('button', { name: '创建内容', exact: true })).toBeEnabled();
   await expect(page.locator('.workspace-main-navigation > #notebook-directory')).toBeVisible();

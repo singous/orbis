@@ -25,6 +25,7 @@ import { canMutateWorkspaceContent } from "../workspace/capabilities";
 import { DocumentShell } from "./DocumentShell";
 import { EditNotebookDialog } from "./NotebookDialog";
 import { NotebookCreateAction, useNotebookCreation } from "./NotebookSectionMenu";
+import { notebookHeaderActions } from "./document-layout";
 import { NotebookMindMap } from "./NotebookMindMap";
 import { NotebookIdentity } from "./NotebookIdentity";
 import { usePinnedNotebooks } from "./pinned-notebooks";
@@ -141,7 +142,7 @@ function NotebookPageContent({ collectionId }: { collectionId: string }) {
               {canEdit ? <NotebookCreateAction creation={creation} placement="header" /> : null}
               <input ref={fileInputRef} hidden type="file" accept=".md,text/markdown,text/plain" onChange={handleImport} />
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button  ref={actionsTriggerRef} type="button" className="size-[34px]" aria-label="笔记本操作" title="更多操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} />
+                <DropdownMenuTrigger render={<Button  ref={actionsTriggerRef} type="button" className={notebookHeaderActions.more} aria-label="笔记本操作" title="更多操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} />
                 <DropdownMenuContent size="sm" className="document-actions-popover" align="end" sideOffset={8} aria-label="笔记本操作">
                   {releaseFeatures.documentFavorites ? <DropdownMenuItem label={pinned ? "取消常用笔记本" : "设为常用笔记本"} disabled={!workspace || !notebook} onClick={() => togglePin(collectionId)}><Pin aria-hidden="true" />{pinned ? "取消常用笔记本" : "设为常用笔记本"}</DropdownMenuItem> : null}
                   {canEdit ? <DropdownMenuItem label="编辑笔记本" onClick={() => setEditing(notebook ?? null)}><Settings2 aria-hidden="true" size={16} />编辑笔记本</DropdownMenuItem> : null}

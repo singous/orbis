@@ -14,18 +14,36 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await page.goto("/documents");
   await expect(page.getByRole("heading", { name: "我的文档", exact: true })).toBeVisible();
   const rail = page.getByRole("navigation", { name: "业务板块", exact: true });
+  if (theme === "light") {
+    await expect(rail).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    const documents = rail.getByRole("link", { name: "在线文档" });
+    await documents.hover();
+    await expect(documents).toHaveCSS("background-color", "rgb(242, 244, 247)");
+  }
+  const container = page.getByRole("complementary", { name: "应用导航" });
+  await expect(rail).toHaveCSS("width", "52px");
+  await expect(rail).toHaveCSS("padding", "4px");
+  await expect(rail.getByRole("link", { name: "在线文档" })).toHaveCSS("width", "44px");
+  expect(await container.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   const menu = page.getByRole("navigation", { name: "文档导航", exact: true });
-  const home = menu.getByRole("link", { name: "首页", exact: true });
+  const home = rail.getByRole("link", { name: "首页", exact: true });
+  await expect(menu.getByRole("link", { name: "首页", exact: true })).toHaveCount(0);
+  await expect(rail.getByRole("link", { name: "在线文档" })).toHaveAttribute("aria-current", "page");
+  await expect(home).not.toHaveAttribute("aria-current");
   await home.focus();
   await home.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
   await expectVisibleKeyboardFocus(home);
+  await expect(page.getByRole("tooltip")).toHaveText("首页");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "首页", exact: true })).toBeVisible();
   await expect(home).toHaveAttribute("aria-current", "page");
-  await expect(rail.getByRole("link")).toHaveCount(1);
-  await expect(rail.getByRole("link", { name: "在线文档" })).toHaveAttribute("aria-current", "page");
-  expect(await rail.getByRole("link", { name: "首页" }).count()).toBe(0);
-  const values = await rail.locator("a").or(home).evaluateAll(links => links.map(link => {
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "72px");
+  await expect(page.locator(".workspace-sidebar, .workspace-menu-toggle")).toHaveCount(0);
+  await expect(rail.getByRole("link")).toHaveText(["", ""]);
+  await expect(rail.getByRole("link").first()).toHaveAccessibleName("首页");
+  await expect(rail.getByRole("link", { name: "在线文档" })).not.toHaveAttribute("aria-current");
+  const values = await rail.locator("a").evaluateAll(links => links.map(link => {
     const box = link.getBoundingClientRect();
     const icon = link.querySelector("svg");
     return { href: link.getAttribute("href"), width: box.width, height: box.height, icon: icon ? { width: icon.getBoundingClientRect().width, height: icon.getBoundingClientRect().height, pointerEvents: getComputedStyle(icon).pointerEvents } : null };
@@ -43,6 +61,12 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await home.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("首页");
   await expectNoContinuingMotion(rail);
+  await rail.getByRole("link", { name: "在线文档" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("文档");
+  await rail.getByRole("link", { name: "在线文档" }).click();
+  await expect(menu.getByRole("link", { name: "开始" })).toBeVisible();
+  await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", "252px");
   if (process.env.ORBIS_ICON_EVIDENCE) appendFileSync(process.env.ORBIS_ICON_EVIDENCE, JSON.stringify({ theme, values }) + "\n");
 });

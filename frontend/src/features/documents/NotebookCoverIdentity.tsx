@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { BookOpen } from "@orbis/ui/icons";
 
+export const notebookCoverIconClassName = "size-16 rounded-lg max-[600px]:size-11";
+
 export function NotebookCoverIdentity({ icon, title, metadata }: { icon: ReactNode; title: string; metadata: ReactNode }) {
   return (
     <div className="notebook-identity flex min-w-0 max-w-full flex-[1_1_260px] items-center gap-4 max-[600px]:basis-full max-[600px]:gap-3.5">
@@ -15,6 +17,6 @@ export function NotebookCoverIdentity({ icon, title, metadata }: { icon: ReactNo
 
 export function NotebookCoverPending({ metadata = "正在读取目录…" }: { metadata?: ReactNode }) {
   return <NotebookCoverIdentity title="正在加载…" metadata={metadata}
-    icon={<span className="flex h-16 w-[54px] shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground max-[600px]:size-11"><BookOpen aria-hidden="true" size={25} /></span>}
+    icon={<span className={`${notebookCoverIconClassName} flex shrink-0 items-center justify-center bg-muted text-muted-foreground`}><BookOpen aria-hidden="true" size={25} /></span>}
   />;
 }

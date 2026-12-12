@@ -169,6 +169,64 @@ func TestTagsRollbackAndDeletion(t *testing.T) {
 	f.env.Call(t, "PUT", f.root+"/quick-notes/"+n.ID, f.owner.AccessToken, input, 409)
 }
 
+func TestTagCountsSeparateTrashFromActiveNotes(t *testing.T) {
+	f := setup(t)
+	other := f.member(t)
+	path := f.root + "/quick-note-tags"
+	createTag := func(name string) tag {
+		t.Helper()
+		return testenv.Decode[tag](t, f.env.Call(t, "POST", path, f.owner.AccessToken, map[string]any{
+			"operation_id": uuid.NewString(), "expected_version": 0, "name": name,
+		}, http.StatusCreated))
+	}
+	work, empty := createTag("工作"), createTag("空标签")
+	input := body("keep")
+	input["tag_ids"] = []string{work.ID}
+	f.create(t, input)
+	input = body("move")
+	input["tag_ids"] = []string{work.ID}
+	moving := f.create(t, input)
+
+	type item struct {
+		tag
+		DeletedCount *int64 `json:"deleted_count"`
+	}
+	type tagList struct{ Items []item }
+	check := func(active, deleted int64) {
+		t.Helper()
+		list := testenv.Decode[tagList](t, f.env.Call(t, "GET", path, f.owner.AccessToken, nil, http.StatusOK))
+		if len(list.Items) != 2 {
+			t.Fatalf("want two personal tags, got %d", len(list.Items))
+		}
+		for _, row := range list.Items {
+			wantActive, wantDeleted := active, deleted
+			if row.ID == empty.ID {
+				wantActive, wantDeleted = 0, 0
+			} else if row.ID != work.ID {
+				t.Fatalf("unexpected tag %s", row.ID)
+			}
+			if row.DeletedCount == nil || row.Count != wantActive || *row.DeletedCount != wantDeleted {
+				t.Fatalf("incorrect tag counts for %s, want %d active and %d deleted", row.ID, wantActive, wantDeleted)
+			}
+		}
+	}
+	check(2, 0)
+	change := func(deleted bool) {
+		t.Helper()
+		moving = testenv.Decode[note](t, f.env.Call(t, "PATCH", f.root+"/quick-notes/"+moving.ID, f.owner.AccessToken, map[string]any{
+			"operation_id": uuid.NewString(), "expected_version": moving.Version, "is_deleted": deleted,
+		}, http.StatusOK))
+	}
+	change(true)
+	check(1, 1)
+	foreign := testenv.Decode[tagList](t, f.env.Call(t, "GET", path, other.AccessToken, nil, http.StatusOK))
+	if len(foreign.Items) != 0 {
+		t.Fatal("personal tag counts leaked to another workspace member")
+	}
+	change(false)
+	check(2, 0)
+}
+
 func TestConcurrentRetriesAndEdits(t *testing.T) {
 	f := setup(t)
 	input := body("exactly once")

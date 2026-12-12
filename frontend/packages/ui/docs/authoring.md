@@ -2,9 +2,29 @@
 
 组件属于 `src/<component>/index.tsx`，在文件底部显式导出，并登记 `package.json#exports`。应用只通过 `@orbis/ui/<component>` 使用；没有 root barrel，不导入包的内部目录。包内不引入路由、业务 schema、查询、应用状态或应用目录。
 
-通用组件采用 shadcn 的 `base-nova` 官方源码、默认样式与组合 API。Base UI 的 `render`、事件详情、受控与非受控属性以及原语类型均为正常公共能力。Props 直接来自实现的上游类型，消费者需要类型时使用 `ComponentProps<typeof Button>` 等派生方式；不再复制一套 owned Props、状态类型或旧组件接口。
+通用组件以 shadcn 的 `base-nova` 源码和组合 API 为基础，配色、视觉层级和交互状态遵循 [Orbis 界面设计规范](styling.md)。Base UI 的 `render`、事件详情、受控与非受控属性以及原语类型均为正常公共能力。Props 直接来自实现的上游类型，消费者需要类型时使用 `ComponentProps<typeof Button>` 等派生方式；不再复制一套 owned Props、状态类型或旧组件接口。
 
-Button 使用 `default`、`outline`、`secondary`、`ghost`、`destructive`、`link` 变体。组合元素使用 `render`；链接保留 Link/a 的语义。加载、业务文案和保存策略由消费者显式组合 `disabled`、`focusableWhenDisabled`、`aria-busy` 与 Spinner。旧 `loading`、`appearance`、`asChild`、`onPress` 和 `isPending` 接口已退出，不在新目录中复刻。
+[Button](../src/button/index.tsx) 用 `secondary`、`bright`、`default` 区分浅色、亮色和实色按钮。三种外观均支持前置、后置、双侧和纯图标。按需保留 `outline`、`ghost`、`destructive`、`link`。
+
+```tsx
+import { Button } from "@orbis/ui/button";
+import { ChevronDown, Plus } from "@orbis/ui/icons";
+
+<>
+  <Button variant="secondary" startIcon={<Plus />}>新建分组</Button>
+  <Button variant="bright" endIcon={<ChevronDown />}>选择</Button>
+  <Button startIcon={<Plus />} endIcon={<ChevronDown />}>新建</Button>
+  <Button variant="bright" size="icon-sm" aria-label="创建内容">
+    <Plus aria-hidden="true" />
+  </Button>
+</>
+```
+
+`startIcon` 和 `endIcon` 接收 React 元素，组件把它们标记为装饰图标。直接传入的子元素保持原有结构。组合元素使用 `render`，链接保留 Link/a 的语义。加载、业务文案和保存策略由消费者显式组合 `disabled`、`focusableWhenDisabled`、`aria-busy` 与 Spinner。旧 `loading`、`appearance`、`asChild`、`onPress` 和 `isPending` 接口已退出，不在新目录中复刻。
+
+信息型 Chip 和标签使用 `Badge variant="info"`。可切换的分类筛选使用 `ToggleGroup variant="filter"`，通过图标和文字组合内容，图标标记为装饰。保留 Toggle 的按压语义、键盘焦点和受控选择逻辑。
+
+从 `@orbis/ui/card` 导入 `Card` 和 `cardVariants`。用 `<Card render={<article />} />` 保留原有语义，已有链接或拖拽节点可直接使用 `cardVariants()`。内容面板使用 `appearance="panel"` 保持当前主题的面板底色。整面封面使用 `appearance="artwork"` 或 `cardVariants({ appearance: "artwork" })` 保留底图。卡片的点击、菜单权限和拖拽由业务组件处理。
 
 Select 使用 Select/SelectTrigger/SelectValue/SelectContent/SelectItem 组合，选项标签需要在首次打开前显示时给 Root 提供 `items`。可见标签、描述和错误消息由表单拥有者与触发器显式关联。Dialog 使用 DialogHeader/Title/Description/Footer 组合标题和正文，采用上游的关闭与焦点 API。产品文案、请求生命周期、空值转换和保存失败恢复留在 `src/shared/ui` 的业务组合或相应 feature。
 
