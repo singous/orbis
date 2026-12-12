@@ -74,7 +74,7 @@
       --muted-foreground: #606978;
       --info: #e8eefb;
       --info-foreground: #1b5ddc;
-      --accent: #f1f2f3;
+      --accent: #F2F4F7;
       --accent-foreground: var(--foreground);
       --destructive: oklch(0.46 0.245 27.325);
       --border: #e8eaed;

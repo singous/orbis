@@ -43,7 +43,7 @@ test("neutral desktop hover highlights targets without moving the rows", async (
   ]) {
     const before = await target.boundingBox();
     await target.hover();
-    await expect(target).toHaveCSS("background-color", "rgb(241, 242, 243)");
+    await expect(target).toHaveCSS("background-color", "rgb(242, 244, 247)");
     expect(await target.boundingBox()).toEqual(before);
   }
   const book = page.locator(".home-notebook").first();

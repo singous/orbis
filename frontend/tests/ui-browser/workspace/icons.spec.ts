@@ -14,6 +14,14 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await page.goto("/documents");
   await expect(page.getByRole("heading", { name: "我的文档", exact: true })).toBeVisible();
   const rail = page.getByRole("navigation", { name: "业务板块", exact: true });
+  if (theme === "light") {
+    await expect(rail).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    const documents = rail.getByRole("link", { name: "在线文档" });
+    await documents.hover();
+    await expect(documents).toHaveCSS("background-color", "rgb(242, 244, 247)");
+  }
+  const container = page.getByRole("complementary", { name: "应用导航" });
+  expect(await container.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   const menu = page.getByRole("navigation", { name: "文档导航", exact: true });
   const home = menu.getByRole("link", { name: "首页", exact: true });
   await home.focus();
