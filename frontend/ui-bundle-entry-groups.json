@@ -10,6 +10,13 @@
       "reason": "The frozen module exported both existing public delivery and authenticated preview routes. Both successors inherit the original entry loading boundary budget derived from its retained build graph. Complete own-lineage attribution remains diagnostic, including SiteReader and further family-local extraction. SiteReader stays synchronous, preserving bootstrap handoff."
     }
   ],
+  "newEntries": [
+    {
+      "entry": "src/features/bots/BotsPage.tsx",
+      "reference": "src/features/documents/RecentDocumentsPage.tsx",
+      "reason": "Use the existing workspace route with a paginated document list, search and actions as the upper bound for the Bot roster, history and document picker."
+    }
+  ],
   "redirects": [
     {
       "originalEntry": "src/features/documents/CollectionsPage.tsx",

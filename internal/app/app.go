@@ -15,6 +15,8 @@ import (
 	"orbis.local/orbis/internal/asset"
 	"orbis.local/orbis/internal/board"
 	boardstore "orbis.local/orbis/internal/board/postgres"
+	"orbis.local/orbis/internal/bot"
+	botstore "orbis.local/orbis/internal/bot/postgres"
 	"orbis.local/orbis/internal/collaborator"
 	collaboratorstore "orbis.local/orbis/internal/collaborator/postgres"
 	"orbis.local/orbis/internal/document"
@@ -188,6 +190,7 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	collaborationSockets := httpapi.NewCollaborationSockets()
 	boards := board.New(boardstore.New(db, boardCatalog, security.NewCursorSigner(cfg.SigningKey)), workspaces, wallClock, boardCatalog, boardRenderer)
 	router, err := httpapi.New(httpapi.Dependencies{
+		Bots:                 bot.New(botstore.New(db), workspaces, wallClock),
 		Boards:               boards,
 		AgentBoards:          integration.NewBoards(appstore.NewAgentBoards(db, wallClock, cfg.SigningKey, boardCatalog, boardRenderer)),
 		QuickNotes:           quicknote.New(quickstore.New(db, engine), workspaces, wallClock),

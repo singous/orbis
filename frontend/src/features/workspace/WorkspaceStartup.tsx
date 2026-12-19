@@ -14,7 +14,7 @@ export function WorkspaceStartup({ loadingKind }: { loadingKind?: WorkspaceLoadi
   const { menu } = resolveWorkspaceArea(pathname);
   const surface = getAppSurface();
   const isDocument = loadingKind === "document";
-  return <main data-app-surface={surface} data-notebook-navigation={loadingKind === "notebook" || undefined} aria-busy="true" className={cn(
+  return <main data-app-surface={surface} data-wide-sidebar={menu?.id === "bots" || loadingKind === "notebook" || undefined} aria-busy="true" className={cn(
     workspaceShellClassName,
     "workspace-startup motion-reduce:[&_.skeleton]:animate-none",
     menu ? "has-section-menu" : "sidebar-unavailable sidebar-collapsed",

@@ -53,6 +53,18 @@ export function bundleBudgetPolicy(config, baseline, original) {
     }
     baselineEntries.delete(originalEntry);
   }
+  // A new route can share a comparable frozen entry's full loading ceiling.
+  // Never replace an existing lineage or take a numeric allowance from config.
+  for (const item of config.newEntries ?? []) {
+    const { entry, reference, reason } = item;
+    if (Object.keys(item).some(key => !["entry", "reference", "reason"].includes(key))
+        || !entry?.startsWith("src/features/") || !reason?.trim()
+        || baselineEntries.has(entry) || retiredEntries.has(entry)
+        || !Object.hasOwn(baseline.report.featureGzipBytes, reference) || retiredEntries.has(reference)) {
+      throw new Error(`Invalid new feature budget: ${entry}`);
+    }
+    baselineEntries.set(entry, reference);
+  }
   const loadContexts = config.loadContexts ?? [];
   const baselineContextLoadGzipBytes = contextLoads(manifest, sizes, resolvedLoadContexts(loadContexts, manifest, baselineEntries));
   const baselineLoadGzipBytes = Object.fromEntries([...baselineEntries].map(([entry, originalEntry]) => {

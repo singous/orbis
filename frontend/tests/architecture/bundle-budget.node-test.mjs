@@ -258,3 +258,24 @@ test("the complete reader attribution still requires its expected static consume
   writeBuild(fixture.currentDirectory, missingEdge, fixture.contents);
   assert.throws(() => bundleReport(fixture.currentDirectory, fixture.policy), /Missing, ambiguous or non-static owned shared output/);
 });
+
+test("new routes inherit a measured reference ceiling without overriding existing budgets", t => {
+  const fixture = readerBuilds(t);
+  const entry = "src/features/bots/BotsPage.tsx";
+  const rule = { entry, reference: publicEntry, reason: "Similar static data dependencies" };
+  const policyFor = newEntries => bundleBudgetPolicy({ ...fixture.config, newEntries }, fixture.baseline, fixture.original);
+  const policy = policyFor([rule]);
+  assert.equal(policy.baselineLoadGzipBytes[entry], fixture.policy.baselineLoadGzipBytes[publicEntry]);
+  const report = bundleReport(fixture.currentDirectory, policy);
+  const check = current => budgetViolations(current, fixture.baseline.report, { policy });
+  assert.ok(check(report).some(message => message.includes("Missing expected feature entry")));
+  const current = { ...report, featureGzipBytes: { ...report.featureGzipBytes, [entry]: 10 } };
+  assert.ok(check(current).some(message => message.includes("Missing entry loading boundary")));
+  const limit = Math.floor(policy.baselineLoadGzipBytes[entry] * 1.1);
+  const load = size => ({ ...current, featureLoadGzipBytes: { ...current.featureLoadGzipBytes, [entry]: size } });
+  assert.deepEqual(check(load(limit)), []);
+  assert.ok(check(load(limit + 1)).some(message => message.startsWith(`${entry} entry loading boundary`)));
+  for (const invalid of [[rule, rule], [{ ...rule, entry: publicEntry }], [{ ...rule, reference: entry }], [{ ...rule, baselineLoadGzipBytes: 1e9 }]]) {
+    assert.throws(() => policyFor(invalid), /Invalid new feature budget/);
+  }
+});

@@ -1,3 +1,4 @@
+import { BotTaskMenuItem } from "../BotTaskMenuItem";
 import { useDocumentDiscussion } from "./use-document-discussion";
 import { CollaborationMembers } from "./CollaborationMembers";
 
@@ -640,6 +641,7 @@ export default function CollaborativeDocumentEditorPage() {
             <Button type="button" aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>
           } />
           <DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作">
+            <BotTaskMenuItem documentId={noteId} />
             <DropdownMenuItem label="归档文档" disabled={documentActionsDisabled} onClick={() => { void archive().catch(() => {}); }}>
               <Archive aria-hidden="true" size={16} /><span>归档文档</span>
             </DropdownMenuItem>

@@ -470,9 +470,9 @@ describe("WorkspaceShell (desktop surface)", () => {
     renderShell();
     const rail = screen.getByRole("navigation", { name: "业务板块" });
 
-    expect(within(rail).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/home", "/documents"]);
+    expect(within(rail).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/home", "/documents", "/bots"]);
     const planned = within(rail).getAllByRole("button");
-    expect(planned.map(item => item.getAttribute("aria-label"))).toEqual(["Bot", "资产库", "知识库", "记忆空间", "插件"]);
+    expect(planned.map(item => item.getAttribute("aria-label"))).toEqual(["资产库", "知识库", "记忆空间", "插件"]);
     for (const item of planned) {
       expect(item).toHaveAttribute("aria-disabled", "true");
       expect(item).not.toHaveAttribute("aria-current");

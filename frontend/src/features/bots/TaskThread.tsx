@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@orbis/ui/button";
+import { Badge } from "@orbis/ui/badge";
+import { Textarea } from "@orbis/ui/textarea";
+import { FileText, FileWarning, Pencil, RotateCcw, Settings2 } from "@orbis/ui/icons";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@orbis/ui/dialog";
+import { BriefPreview } from "./BriefPreview";
+import { BotAvatar } from "./BotAvatar";
+import { DocumentPicker } from "./DocumentPicker";
+import { TaskComposer, ComposerFrame } from "./TaskComposer";
+import type { Brief, Profile } from "./api";
+import type { BotSave } from "./use-bot-data";
+
+const time = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
+
+function References({ brief }: { brief: Brief }) {
+  return <div className="flex flex-wrap gap-1.5">
+    {brief.sources.map(s => <Link className="focus-ring flex max-w-full items-center gap-1 rounded-lg bg-accent px-2 py-1 text-sm text-foreground hover:text-info-foreground"
+      to={`/documents/${s.id}`} key={s.id}>
+      <FileText className="size-4 shrink-0" />
+      <span className="truncate">{s.title}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">v{s.version}</span>
+      {s.changed && <span className="shrink-0 text-xs text-info-foreground">已更新</span>}
+    </Link>)}
+    {brief.unavailable_sources > 0 && <span className="flex items-center gap-1 text-sm text-muted-foreground">
+      <FileWarning className="size-4" />{brief.unavailable_sources} 篇文档不可用
+    </span>}
+  </div>;
+}
+
+type Props = { bot: Profile; brief: Brief; busy: boolean; save: BotSave };
+
+export function TaskThread({ bot, brief, busy, save }: Props) {
+  const [preview, setPreview] = useState(false);
+  const [sourceEdit, setSourceEdit] = useState<Brief | null>(null);
+  const [edit, setEdit] = useState<{ task: Brief["task"]; position: number; text: string } | null>(null);
+  const { task } = brief;
+  const editable = !bot.is_archived && task.status === "draft";
+  const thread = useRef<HTMLDivElement>(null);
+  const last = brief.messages.length;
+  const firstMessage = brief.messages[0];
+  const first = brief.messages[0]?.body ?? "";
+  const details = first.startsWith(task.title) ? first.slice(task.title.length).trim() : first;
+
+  useEffect(() => {
+    const region = thread.current;
+    if (region && last > 1) region.scrollTop = region.scrollHeight;
+  }, [last]);
+
+  return <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="任务详情">
+    <div ref={thread} className="min-h-0 grow overflow-y-auto overscroll-contain px-5 max-sm:px-3">
+      <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)] gap-5 py-8 sm:px-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge variant={editable ? "info" : "secondary"}>{task.status === "cancelled" ? "已取消" : "任务草稿"}</Badge>
+            <time className="text-xs text-muted-foreground" dateTime={new Date(task.created_at_ms).toISOString()}>{time.format(task.created_at_ms)}</time>
+          </div>
+          <h1 className="mt-3 text-xl leading-8 font-semibold wrap-anywhere sm:text-2xl">{task.title}</h1>
+          {details && <p className="mt-3 whitespace-pre-wrap text-[15px] leading-6 wrap-anywhere">{details}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {editable && <Button startIcon={<FileText />} size="sm" variant="outline" onClick={() => setPreview(true)}>查看简报</Button>}
+          {editable && <Button size="sm" variant="ghost" startIcon={<Pencil />} disabled={busy}
+            onClick={() => setEdit({ task, position: firstMessage.position, text: firstMessage.body })}>修改任务</Button>}
+          {editable && <Button size="sm" variant="ghost" startIcon={<Settings2 />} onClick={() => setSourceEdit(brief)} disabled={busy}>管理文档</Button>}
+          {editable && <Button size="sm" variant="ghost" className="ms-auto text-muted-foreground" disabled={busy}
+            onClick={() => save({ type: "state", task, action: "cancel" })}>取消任务</Button>}
+        </div>
+        {(brief.sources.length > 0 || brief.unavailable_sources > 0) && <References brief={brief} />}
+        <ol className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 empty:hidden" aria-label="任务说明">
+          {brief.messages.slice(1).map(m => <li key={m.position} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span>补充说明</span>
+              <time dateTime={new Date(m.created_at_ms).toISOString()}>{time.format(m.created_at_ms)}</time>
+              {editable && <Button type="button" variant="ghost" size="icon-xs" aria-label={`修改第 ${m.position - 1} 条补充说明`}
+                onClick={() => setEdit({ task, position: m.position, text: m.body })} disabled={busy}><Pencil /></Button>}
+            </div>
+            <div className="w-fit max-w-full rounded-2xl rounded-tl-md bg-accent px-4 py-3 text-[15px] leading-7 whitespace-pre-wrap wrap-anywhere">{m.body}</div>
+          </li>)}
+        </ol>
+        {brief.instructions && <details className="text-sm text-muted-foreground">
+          <summary className="cursor-pointer font-medium">本次任务的长期要求</summary>
+          <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{brief.instructions}</p>
+        </details>}
+      </div>
+    </div>
+    {editable ? <ComposerFrame>
+      <TaskComposer bot={bot} task={task} busy={busy} save={save} />
+    </ComposerFrame> : <div className="flex justify-center gap-3 p-5">
+      {!bot.is_archived && <Button variant="secondary" startIcon={<RotateCcw />} disabled={busy}
+        onClick={() => save({ type: "state", task, action: "reopen" })}>重新打开任务</Button>}
+    </div>}
+    {sourceEdit && editable && <DocumentPicker initial={sourceEdit.sources} busy={busy} close={() => setSourceEdit(null)}
+      onApply={sources => save({ type: "sources", task: sourceEdit.task, ids: sources.map(s => s.id) }, () => setSourceEdit(null))} />}
+    {editable && <BriefPreview open={preview} bot={bot} task={task} close={() => setPreview(false)} />}
+    {edit && editable && <Dialog open onOpenChange={open => { if (!open && !busy) setEdit(null); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-lg">
+        <DialogHeader><DialogTitle>{edit.position === 1 ? "修改任务" : "修改补充说明"}</DialogTitle></DialogHeader>
+        <Textarea autoFocus aria-label="修改内容" value={edit.text} disabled={busy} className="max-h-[50dvh] min-h-32 leading-6" maxLength={4000}
+          onChange={event => setEdit({ ...edit, text: event.target.value })} />
+        {edit.task.version !== task.version && <p role="alert" className="text-sm text-destructive">任务已在别处更新。请保留修改后重新打开。</p>}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" disabled={busy} onClick={() => setEdit(null)}>取消</Button>
+          <Button disabled={busy || !edit.text.trim() || edit.task.version !== task.version}
+            onClick={() => save({ type: "edit-message", ...edit }, () => setEdit(null))}>保存修改</Button>
+        </div>
+      </DialogContent>
+    </Dialog>}
+  </section>;
+}
+
+export function NewTask({ bot, busy, save, source, onSaved }: Omit<Props, "brief"> & { source?: string; onSaved: (id: string) => void }) {
+  return <section className="flex min-h-0 flex-1 flex-col overflow-y-auto" aria-label="新任务">
+    <div className="my-auto w-full py-8 sm:pb-[12vh]">
+      <div className="mx-auto mb-8 flex max-w-xl flex-col items-center gap-3 px-5 text-center">
+        <BotAvatar avatar={bot.avatar} className="size-20" />
+        <h1 className="max-w-full text-2xl font-semibold tracking-tight wrap-anywhere">{bot.name}</h1>
+        {bot.role && <p className="max-w-full text-sm text-muted-foreground wrap-anywhere">{bot.role}</p>}
+      </div>
+      {bot.is_archived ? <p className="text-center text-sm text-muted-foreground">已归档，可查看历史任务。</p> :
+        <ComposerFrame><TaskComposer bot={bot} source={source} busy={busy} save={save} onSaved={onSaved} /></ComposerFrame>}
+    </div>
+  </section>;
+}

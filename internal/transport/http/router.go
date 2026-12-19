@@ -15,6 +15,7 @@ import (
 	"orbis.local/orbis/api"
 	"orbis.local/orbis/internal/asset"
 	"orbis.local/orbis/internal/board"
+	"orbis.local/orbis/internal/bot"
 	"orbis.local/orbis/internal/collaborator"
 	"orbis.local/orbis/internal/document"
 	"orbis.local/orbis/internal/identity"
@@ -35,6 +36,7 @@ type SetupService interface {
 }
 
 type Dependencies struct {
+	Bots                  *bot.Service
 	Collaborators         *collaborator.Service
 	CollaborationSockets  *CollaborationSockets
 	Imports               *integration.Imports
@@ -246,6 +248,7 @@ func New(deps Dependencies) (*gin.Engine, error) {
 	scope.GET("/documents/:document_id/export/markdown", h.exportDocument)
 	scope.HEAD("/documents/:document_id/export/markdown", h.exportDocument)
 	scope.GET("/assets", h.assets)
+	h.botRoutes(scope)
 	scope.GET("/quick-notes", h.quickNotes)
 	scope.POST("/quick-notes", h.writeQuickNote)
 	scope.GET("/quick-notes/summary", h.quickNoteSummary)

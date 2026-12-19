@@ -45055,10 +45055,2124 @@
         ],
         "description": "始终鉴权；支持 GET/HEAD、Range、If-Range、ETag 条件请求。图片/音视频白名单类型 inline，其他类型 attachment；HTML/SVG 以 application/octet-stream 下载。所有响应保留请求 ID，设置 nosniff、no-store 和 sandbox CSP。二进制成功不使用 JSON 封装，下载前错误使用 JSON。400 INVALID_RANGE；416 RANGE_NOT_SATISFIABLE 带 Content-Range: bytes */size；412 PRECONDITION_FAILED；503 ASSET_UNAVAILABLE。开始输出后不追加 JSON 错误。"
       }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots": {
+      "get": {
+        "operationId": "listBots",
+        "summary": "浏览个人 Bot",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。主 Bot 优先，随后按更新时间倒序。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "浏览个人 Bot",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotProfilePage"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createBot",
+        "summary": "创建个人 Bot",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。首个活跃 Bot 自动成为主 Bot。 operation_id 在本人和空间内唯一。相同请求重放原回执，不同请求复用标识或版本冲突均返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBot"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建个人 Bot",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CREATED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots/{bot_id}": {
+      "get": {
+        "operationId": "getBot",
+        "summary": "读取个人 Bot",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。归档后仍可读。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取个人 Bot",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotProfile"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      },
+      "put": {
+        "operationId": "editBot",
+        "summary": "修改个人 Bot",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。长期要求对新建任务生效。 operation_id 在本人和空间内唯一。相同请求重放原回执，不同请求复用标识或版本冲突均返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditBot"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "修改个人 Bot",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeBotState",
+        "summary": "更换主 Bot、归档或恢复",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。归档后保留任务。主 Bot 归档后优先选最近更新的活跃 Bot。 operation_id 在本人和空间内唯一。相同请求重放原回执，不同请求复用标识或版本冲突均返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBotState"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更换主 Bot、归档或恢复",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots/{bot_id}/tasks": {
+      "get": {
+        "operationId": "listBotTasks",
+        "summary": "查看任务历史",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。按更新时间倒序。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 20,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查看任务历史",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotTaskPage"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createBotTask",
+        "summary": "保存任务草稿",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。保存长期要求、用户指令与文档引用。不会启动执行或调用模型。 operation_id 在本人和空间内唯一。相同请求重放原回执，不同请求复用标识或版本冲突均返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBotTask"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "保存任务草稿",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CREATED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots/{bot_id}/tasks/{task_id}": {
+      "get": {
+        "operationId": "getBotTask",
+        "summary": "获取任务及当前可见的文档",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。引用动态鉴权，已失效文档仅返回数量。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "获取任务及当前可见的文档",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotTaskBrief"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeBotTaskState",
+        "summary": "取消或重新打开任务",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。重新打开只恢复为草稿。 operation_id 在本人和空间内唯一。相同请求重放原回执，不同请求复用标识或版本冲突均返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBotTaskState"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "取消或重新打开任务",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots/{bot_id}/tasks/{task_id}/messages": {
+      "post": {
+        "operationId": "addBotMessage",
+        "summary": "补充任务说明",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。草稿最多 40 条，不自动执行。 operation_id 在本人和空间内唯一。相同请求重放原回执，不同请求复用标识或版本冲突均返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBotMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "补充任务说明",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots/{bot_id}/tasks/{task_id}/sources": {
+      "put": {
+        "operationId": "replaceBotSources",
+        "summary": "更新任务的参考文档",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。整体替换最多 5 篇，传空数组清空，保存当前版本用于以后对照。 operation_id 在本人和空间内唯一。相同请求重放原回执，不同请求复用标识或版本冲突均返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceBotSources"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新任务的参考文档",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots/{bot_id}/tasks/{task_id}/messages/{position}": {
+      "put": {
+        "operationId": "editBotMessage",
+        "summary": "修改已保存的任务说明",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。仅能修改草稿中的现有说明，首条修改同步任务标题。 operation_id 在本人和空间内唯一。相同请求重放原回执，不同请求复用标识或版本冲突均返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "position",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBotMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "修改已保存的任务说明",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bot-operations/{bot_operation_id}": {
+      "get": {
+        "operationId": "getBotOperation",
+        "summary": "核对个人 Bot 操作回执",
+        "description": "仅当前空间内原发起人可查询。未提交或当前不可见返回 404。只核对原提交结果，绝不触发执行。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_operation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已保存的操作回执",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots/{bot_id}/tasks/{task_id}/context": {
+      "get": {
+        "operationId": "getBotTaskContext",
+        "summary": "核对 Bot 任务简报与参考原文",
+        "description": "仅当前空间正式成员本人主动请求时组装。只读，按任务版本核对，只取仍可见的已提交顶层非空文字，每篇最多 3 段、每段 180 字符。缺失引用仅计数，归档、已取消或任务版本变化返回 409。不调用模型。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "核对 Bot 任务简报与参考原文",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "OK"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotTaskContext"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BotProfile": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "avatar",
+          "role",
+          "instructions",
+          "is_primary",
+          "is_archived",
+          "version",
+          "created_at_ms",
+          "updated_at_ms"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "avatar": {
+            "type": "string",
+            "enum": [
+              "tide",
+              "sprout",
+              "sun",
+              "berry",
+              "iris",
+              "ink"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "is_archived": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "bot_id",
+          "title",
+          "status",
+          "version",
+          "created_at_ms",
+          "updated_at_ms"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "cancelled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotProfilePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotProfile"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotTaskPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotTask"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotTaskBrief": {
+        "type": "object",
+        "required": [
+          "task",
+          "instructions",
+          "messages",
+          "sources",
+          "unavailable_sources",
+          "role"
+        ],
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/BotTask"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "position",
+                "body",
+                "created_at_ms"
+              ],
+              "properties": {
+                "position": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "body": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 40
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotSource"
+            },
+            "maxItems": 5
+          },
+          "unavailable_sources": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotReceipt": {
+        "type": "object",
+        "required": [
+          "bot_id",
+          "task_id",
+          "version"
+        ],
+        "properties": {
+          "bot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateBot": {
+        "type": "object",
+        "required": [
+          "operation_id",
+          "name",
+          "avatar",
+          "role",
+          "instructions"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "avatar": {
+            "type": "string",
+            "enum": [
+              "tide",
+              "sprout",
+              "sun",
+              "berry",
+              "iris",
+              "ink"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "additionalProperties": false
+      },
+      "EditBot": {
+        "type": "object",
+        "required": [
+          "operation_id",
+          "expected_version",
+          "name",
+          "avatar",
+          "role",
+          "instructions"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "avatar": {
+            "type": "string",
+            "enum": [
+              "tide",
+              "sprout",
+              "sun",
+              "berry",
+              "iris",
+              "ink"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeBotState": {
+        "type": "object",
+        "required": [
+          "operation_id",
+          "expected_version",
+          "action"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "make_primary",
+              "archive",
+              "restore"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateBotTask": {
+        "type": "object",
+        "required": [
+          "operation_id",
+          "bot_version",
+          "body",
+          "document_ids"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bot_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "document_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 5,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "AddBotMessage": {
+        "type": "object",
+        "required": [
+          "operation_id",
+          "expected_version",
+          "body"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReplaceBotSources": {
+        "type": "object",
+        "required": [
+          "operation_id",
+          "expected_version",
+          "document_ids"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "document_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 5,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeBotTaskState": {
+        "type": "object",
+        "required": [
+          "operation_id",
+          "expected_version",
+          "action"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "cancel",
+              "reopen"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "QuickNote": {
         "type": "object",
         "properties": {
@@ -59049,6 +61163,147 @@
           "next_after"
         ],
         "additionalProperties": false
+      },
+      "BotExcerpt": {
+        "type": "object",
+        "required": [
+          "block_id",
+          "revision",
+          "text",
+          "truncated"
+        ],
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 180
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotSource": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "version",
+          "changed"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotTaskContext": {
+        "type": "object",
+        "required": [
+          "task",
+          "instructions",
+          "messages",
+          "unavailable_sources",
+          "role",
+          "materials"
+        ],
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/BotTask"
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "position",
+                "body",
+                "created_at_ms"
+              ],
+              "properties": {
+                "position": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "body": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              },
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 40
+          },
+          "unavailable_sources": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "materials": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "source",
+                "excerpts"
+              ],
+              "properties": {
+                "source": {
+                  "$ref": "#/components/schemas/BotSource"
+                },
+                "excerpts": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotExcerpt"
+                  },
+                  "maxItems": 3
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -59066,6 +61321,16 @@
     "responses": {
       "DocumentAccessError": {
         "description": "请求失败，详见错误码和消息。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "BotError": {
+        "description": "请求失败，资源不可见时隐藏其存在性。",
         "content": {
           "application/json": {
             "schema": {

@@ -2,6 +2,7 @@ import { lazy } from "react";
 import { Navigate, useLocation, type RouteObject } from "react-router-dom";
 import type { WorkspaceLoadingKind } from "../features/workspace/WorkspaceLoadingContent";
 
+const BotsPage = lazy(() => import("../features/bots/BotsPage").then(module => ({ default: module.BotsPage })));
 const QuickNotesPage = lazy(() => import("../features/quick-notes/QuickNotesPage").then(module => ({ default: module.QuickNotesPage })));
 const SheetsHome = lazy(() => import("../features/sheets/SheetsHome").then(m => ({default:m.SheetsHome})));
 const SheetPage = lazy(() => import("../features/sheets/SheetPage").then(m => ({default:m.SheetPage})));
@@ -28,6 +29,7 @@ function NotebookShelfRedirect() {
 export type WorkspaceRouteHandle = { workspaceLoading: WorkspaceLoadingKind };
 
 export const workspaceRoutes: (RouteObject & { handle?: WorkspaceRouteHandle })[] = [
+  { path: "/bots/:botId?", element: <BotsPage /> },
   { path: "/documents/quick-notes", element: <QuickNotesPage /> },
   { path: "/sheets", element: <SheetsHome /> },
   { path: "/sheets/:sheetId", element: <SheetPage /> },
