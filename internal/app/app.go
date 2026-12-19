@@ -24,6 +24,9 @@ import (
 	idstore "orbis.local/orbis/internal/identity/postgres"
 	"orbis.local/orbis/internal/integration"
 	itstore "orbis.local/orbis/internal/integration/postgres"
+	"orbis.local/orbis/internal/models"
+	modelstore "orbis.local/orbis/internal/models/postgres"
+	"orbis.local/orbis/internal/models/protocol"
 	"orbis.local/orbis/internal/platform/clock"
 	"orbis.local/orbis/internal/platform/config"
 	"orbis.local/orbis/internal/platform/database"
@@ -49,6 +52,7 @@ import (
 )
 
 type Application struct {
+	models                 *models.Service
 	collaborationSockets   *httpapi.CollaborationSockets
 	collaborationEngine    *crdtengine.Client
 	collaborationSnapshots *tasks.CollaborationSnapshots
@@ -121,6 +125,14 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 		cfg.LegacyRefreshSecret,
 	)
 	workspaces := workspace.New(appstore.NewWorkspaces(db), wallClock)
+	modelRepo := modelstore.New(db)
+	modelService, err := models.New(modelRepo, workspaces, wallClock, protocol.NewClient(), cfg.ModelKey, logger)
+	if err != nil {
+		return cleanup(err)
+	}
+	if err = modelRepo.RefreshCatalog(ctx); err != nil {
+		return cleanup(fmt.Errorf("refresh model catalog: %w", err))
+	}
 	mailer, err := mailadapter.New(cfg.Mail)
 	if err != nil {
 		return cleanup(err)
@@ -190,6 +202,7 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	router, err := httpapi.New(httpapi.Dependencies{
 		Boards:               boards,
 		AgentBoards:          integration.NewBoards(appstore.NewAgentBoards(db, wallClock, cfg.SigningKey, boardCatalog, boardRenderer)),
+		Models:               modelService,
 		QuickNotes:           quicknote.New(quickstore.New(db, engine), workspaces, wallClock),
 		CollaborationSockets: collaborationSockets,
 		Identity:             accounts, Workspaces: workspaces, Documents: documents,
@@ -225,12 +238,15 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	if serve && engine != nil {
 		snapshots = tasks.StartCollaborationSnapshots(ctx, documentRepo, wallClock, logger)
 	}
-	return &Application{Handler: router, pool: pool, objects: objects, assets: assets, imports: importWorkers, versions: versionWorkers, importStore: importsRepo, collaborationEngine: collaborationEngine, collaborationSockets: collaborationSockets, collaborationSnapshots: snapshots}, nil
+	return &Application{models: modelService, Handler: router, pool: pool, objects: objects, assets: assets, imports: importWorkers, versions: versionWorkers, importStore: importsRepo, collaborationEngine: collaborationEngine, collaborationSockets: collaborationSockets, collaborationSnapshots: snapshots}, nil
 }
 
 // Close releases the database pool after request processing has stopped.
 func (a *Application) Close() error {
 	a.closeOnce.Do(func() {
+		if a.models != nil {
+			a.models.Close()
+		}
 		if a.collaborationSockets != nil {
 			a.collaborationSockets.Close()
 		}

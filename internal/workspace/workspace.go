@@ -21,6 +21,7 @@ type Permission string
 const Publish Permission = "publish"
 const Read Permission = "read"
 const Edit Permission = "edit"
+const ManageModels Permission = "models.manage"
 const ManageMembers Permission = "members.manage"
 const TransferOwnership Permission = "ownership.transfer"
 
@@ -53,9 +54,9 @@ func ValidName(name string) (string, error) {
 func Allowed(role string, permission Permission) bool {
 	switch role {
 	case "owner":
-		return permission == Read || permission == Edit || permission == ManageMembers || permission == Publish || permission == TransferOwnership
+		return permission == Read || permission == Edit || permission == ManageModels || permission == ManageMembers || permission == Publish || permission == TransferOwnership
 	case "admin":
-		return permission == Read || permission == Edit || permission == ManageMembers || permission == Publish
+		return permission == Read || permission == Edit || permission == ManageModels || permission == ManageMembers || permission == Publish
 	case "editor":
 		return permission == Read || permission == Edit
 	case "viewer":
