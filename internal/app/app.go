@@ -15,6 +15,8 @@ import (
 	"orbis.local/orbis/internal/asset"
 	"orbis.local/orbis/internal/board"
 	boardstore "orbis.local/orbis/internal/board/postgres"
+	"orbis.local/orbis/internal/bot"
+	botstore "orbis.local/orbis/internal/bot/postgres"
 	"orbis.local/orbis/internal/collaborator"
 	collaboratorstore "orbis.local/orbis/internal/collaborator/postgres"
 	"orbis.local/orbis/internal/document"
@@ -53,6 +55,8 @@ import (
 
 type Application struct {
 	models                 *models.Service
+	stopBots               context.CancelFunc
+	botsDone               chan struct{}
 	collaborationSockets   *httpapi.CollaborationSockets
 	collaborationEngine    *crdtengine.Client
 	collaborationSnapshots *tasks.CollaborationSnapshots
@@ -199,7 +203,12 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	}
 	collaborationSockets := httpapi.NewCollaborationSockets()
 	boards := board.New(boardstore.New(db, boardCatalog, security.NewCursorSigner(cfg.SigningKey)), workspaces, wallClock, boardCatalog, boardRenderer)
+	// The workspace model adapter is intentionally absent until the shared
+	// model service is available. Never fall back to an external model.
+	var replies bot.Generator
+	bots := bot.New(botstore.New(db), workspaces, wallClock, replies)
 	router, err := httpapi.New(httpapi.Dependencies{
+		Bots:                 bots,
 		Boards:               boards,
 		AgentBoards:          integration.NewBoards(appstore.NewAgentBoards(db, wallClock, cfg.SigningKey, boardCatalog, boardRenderer)),
 		Models:               modelService,
@@ -238,12 +247,23 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	if serve && engine != nil {
 		snapshots = tasks.StartCollaborationSnapshots(ctx, documentRepo, wallClock, logger)
 	}
-	return &Application{models: modelService, Handler: router, pool: pool, objects: objects, assets: assets, imports: importWorkers, versions: versionWorkers, importStore: importsRepo, collaborationEngine: collaborationEngine, collaborationSockets: collaborationSockets, collaborationSnapshots: snapshots}, nil
+	app := &Application{models: modelService, Handler: router, pool: pool, objects: objects, assets: assets, imports: importWorkers, versions: versionWorkers, importStore: importsRepo, collaborationEngine: collaborationEngine, collaborationSockets: collaborationSockets, collaborationSnapshots: snapshots}
+	if serve && replies != nil {
+		owner, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		app.stopBots = cancel
+		app.botsDone = make(chan struct{})
+		go func() { defer close(app.botsDone); bots.Serve(owner, logger) }()
+	}
+	return app, nil
 }
 
 // Close releases the database pool after request processing has stopped.
 func (a *Application) Close() error {
 	a.closeOnce.Do(func() {
+		if a.stopBots != nil {
+			a.stopBots()
+			<-a.botsDone
+		}
 		if a.models != nil {
 			a.models.Close()
 		}

@@ -1,3 +1,4 @@
+import { BotTaskMenuItem } from "../../bots/EntryPoints";
 import type { ComponentProps } from "react";
 import { useDocumentDiscussion } from "./use-document-discussion";
 import { editorLoadMoreClassName } from "./editor-control-styles";
@@ -793,6 +794,7 @@ export function LegacyDocumentEditorPage() {
       {canUseWorkspaceActions ? <DropdownMenu>
         <DropdownMenuTrigger disabled={!draft || editorBusy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} />
         <DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作">
+          <BotTaskMenuItem documentId={noteId} />
           <DropdownMenuItem label="归档文档" disabled={!draft || editorBusy} onClick={() => { void handleArchive(); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu> : null}

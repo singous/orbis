@@ -10,7 +10,7 @@ import (
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
-const Version = 34
+const Version = 36
 
 //go:embed *.sql
 var files embed.FS

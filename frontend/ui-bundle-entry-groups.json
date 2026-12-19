@@ -8,6 +8,18 @@
       "maxEntryGzipBytes": 13312,
       "maxLoadGzipBytes": 348160,
       "reason": "Workspace provider management and usage are one lazy route. Cap the page at 13 KiB and the complete loading boundary at 340 KiB including shared workspace UI."
+    },
+    {
+      "entry": "src/features/bots/BotPending.tsx",
+      "maxEntryGzipBytes": 1024,
+      "maxLoadGzipBytes": 245760,
+      "reason": "Limit the loading state to 1 KiB with a 240 KiB static boundary, including real skeleton geometry."
+    },
+    {
+      "entry": "src/features/bots/BotsPage.tsx",
+      "maxEntryGzipBytes": 16384,
+      "maxLoadGzipBytes": 358400,
+      "reason": "Keep private tasks, role settings and previews in a lazy 16 KiB chunk with at most 350 KiB including workspace UI."
     }
   ],
   "groups": [
