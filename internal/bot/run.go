@@ -25,12 +25,20 @@ const (
 	stopCheckInterval = time.Second
 )
 
+var (
+	ErrModelChanged    = errors.New("workspace model selection changed")
+	ErrInvalidContext  = errors.New("task context no longer available")
+	ErrInvalidReply    = errors.New("provider did not return a complete text reply")
+	ErrIncompleteReply = errors.New("provider stopped before completing the reply")
+)
+
 // Target identifies the resolved workspace deployment. Revision must change
 // when routing, credentials or effective configuration change.
 type Target struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Revision string `json:"revision"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Revision  string `json:"revision"`
+	MaxOutput int    `json:"-"`
 }
 
 type Run struct {
@@ -170,6 +178,7 @@ func (s *Service) run(parent context.Context, job Job) (string, string, error) {
 			}
 		}
 	}()
+	material.Target = current
 	text, err := s.generator.Reply(ctx, job, material)
 	cause := ctx.Err()
 	cancel()
@@ -177,7 +186,16 @@ func (s *Service) run(parent context.Context, job Job) (string, string, error) {
 	if cause != nil {
 		return "", "interrupted", errors.Join(cause, err)
 	}
-	if err != nil {
+	switch {
+	case errors.Is(err, ErrModelChanged):
+		return "", "model_changed", err
+	case errors.Is(err, ErrInvalidContext):
+		return "", "context_unavailable", err
+	case errors.Is(err, ErrIncompleteReply):
+		return "", "incomplete_reply", err
+	case errors.Is(err, ErrInvalidReply):
+		return "", "invalid_result", err
+	case err != nil:
 		return "", "generation_failed", err
 	}
 	text = strings.TrimSpace(text)

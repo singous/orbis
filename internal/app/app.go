@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"orbis.local/orbis/api"
+	"orbis.local/orbis/internal/app/botmodels"
 	appstore "orbis.local/orbis/internal/app/postgres"
 	"orbis.local/orbis/internal/asset"
 	"orbis.local/orbis/internal/board"
@@ -203,9 +204,10 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	}
 	collaborationSockets := httpapi.NewCollaborationSockets()
 	boards := board.New(boardstore.New(db, boardCatalog, security.NewCursorSigner(cfg.SigningKey)), workspaces, wallClock, boardCatalog, boardRenderer)
-	// The workspace model adapter is intentionally absent until the shared
-	// model service is available. Never fall back to an external model.
 	var replies bot.Generator
+	if cfg.ModelKey != "" {
+		replies = botmodels.New(modelService)
+	}
 	bots := bot.New(botstore.New(db), workspaces, wallClock, replies)
 	router, err := httpapi.New(httpapi.Dependencies{
 		Bots:                 bots,

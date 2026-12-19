@@ -39,7 +39,7 @@ func (s *Service) Probe(ctx context.Context, a Scope, id, feature string) (Probe
 }
 
 func (s *Service) probe(ctx context.Context, a Scope, m Model, c Connection, feature string) (ProbeResult, error) {
-	t := Target{a, m.ID, "test"}
+	t := Target{Scope: a, ID: m.ID, Source: "test"}
 	if feature != "" {
 		t.Source = "detection"
 		if m.Kind != protocol.Chat {

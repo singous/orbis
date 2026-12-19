@@ -20,8 +20,8 @@ import (
 	"orbis.local/orbis/tests/testenv"
 )
 
-// Only tests supply an engine. No provider keys, network calls or model fixtures
-// are installed in the application.
+// This double isolates queue behavior. The model-service integration tests
+// replace only the provider client, in models_test.go.
 type testGenerator struct {
 	target bot.Target
 	calls  atomic.Int32

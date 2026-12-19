@@ -149,7 +149,7 @@ func New(repo Repository, access Access, c clock.Clock, generator Generator) *Se
 // Private drafts do not write to any shared resource. Document-only guest
 // invitations do not establish a workspace membership on these routes.
 func (s *Service) require(ctx context.Context, scope Scope) error {
-	return s.access.Require(ctx, scope.ActorID, scope.WorkspaceID, workspace.Read)
+	return s.access.Require(workspace.WithDocumentAccess(ctx, "", ""), scope.ActorID, scope.WorkspaceID, workspace.Read)
 }
 
 func (s *Service) Profiles(ctx context.Context, scope Scope, archived bool, page pagination.Page) ([]Profile, int64, error) {

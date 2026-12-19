@@ -282,3 +282,29 @@ func TestRetrievedVectorOrderAndValidation(t *testing.T) {
 		t.Fatal(result, err)
 	}
 }
+
+func TestNonStreamingCompletionSignals(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		json    string
+		partial bool
+	}{
+		{"chat", `{"choices":[{"finish_reason":"length","message":{"content":"part"}}],"usage":{"completion_tokens":7}}`, true},
+		{"nested", `{"output":{"choices":[{"finish_reason":"length","message":{"content":"part"}}]},"usage":{"output_tokens":7}}`, true},
+		{"responses", `{"status":"incomplete","usage":{"output_tokens":7}}`, true},
+		{"anthropic", `{"stop_reason":"max_tokens","content":[{"text":"part"}],"usage":{"output_tokens":7}}`, true},
+		{"gemini", `{"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"text":"part"}]}}],"usageMetadata":{"candidatesTokenCount":7}}`, true},
+		{"complete", `{"choices":[{"finish_reason":"stop","message":{"content":"done"}}],"usage":{"completion_tokens":7}}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var body object
+			if err := json.Unmarshal([]byte(tc.json), &body); err != nil {
+				t.Fatal(err)
+			}
+			result, err := parseChat(body)
+			if result.Incomplete != tc.partial || result.Output == nil || *result.Output != 7 || (err != nil) != (tc.name == "responses") {
+				t.Fatalf("completion and usage: %+v, %v", result, err)
+			}
+		})
+	}
+}

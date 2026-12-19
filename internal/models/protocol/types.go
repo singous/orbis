@@ -114,9 +114,12 @@ type Tokens struct {
 type Result struct {
 	Chunk
 	Tokens
-	Vectors [][]float64
-	Ranks   []Rank
-	AudioMS *int64
+	// Incomplete marks a non-streaming reply that stopped before completion.
+	// Consumers may keep usage without treating partial text as a final answer.
+	Incomplete bool
+	Vectors    [][]float64
+	Ranks      []Rank
+	AudioMS    *int64
 }
 
 type Request struct {

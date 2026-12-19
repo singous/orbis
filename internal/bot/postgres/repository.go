@@ -32,6 +32,9 @@ func missing(err error) error {
 }
 
 func (r *Repository) read(ctx context.Context, s bot.Scope, fn func(*gorm.DB) error) error {
+	// Workers and internal callers may originate from a document-scoped route.
+	// A single document grant cannot substitute for current workspace membership.
+	ctx = workspace.WithDocumentAccess(ctx, "", "")
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		role, err := wsstore.New(tx).Role(ctx, s.WorkspaceID, s.ActorID)
 		if err != nil {

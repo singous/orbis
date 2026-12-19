@@ -14,12 +14,12 @@ import (
 	"orbis.local/orbis/tests/testenv"
 )
 
-func TestPrepareBotTaskIsReadOnlyBoundedAndScoped(t *testing.T) {
-	f := setup(t)
+func noteCreator(t *testing.T, f fixture) func(string, ...string) string {
+	t.Helper()
 	base := "/api/v1/workspaces/" + f.workspace
 	owner := f.owner.AccessToken
 	cid := testenv.Decode[struct{ ID string }](t, f.env.Call(t, "POST", base+"/collections", owner, map[string]any{"title": "试验"}, 201)).ID
-	makeNote := func(title string, texts ...string) string {
+	return func(title string, texts ...string) string {
 		t.Helper()
 		id := testenv.Decode[struct{ ID string }](t, f.env.Call(t, "POST", base+"/collections/"+cid+"/documents", owner, map[string]any{"title": title}, 201)).ID
 		var blocks []document.Block
@@ -31,6 +31,12 @@ func TestPrepareBotTaskIsReadOnlyBoundedAndScoped(t *testing.T) {
 		}, 200)
 		return id
 	}
+}
+
+func TestPrepareBotTaskIsReadOnlyBoundedAndScoped(t *testing.T) {
+	f := setup(t)
+	owner := f.owner.AccessToken
+	makeNote := noteCreator(t, f)
 	first := makeNote("验收资料", "首条记录", strings.Repeat("测", 230), "第三项", "禁止出现在节选里的第四项")
 	second := makeNote("评审纪要", "仅为计划")
 	makeNote("非指定材料", "不应读取的文字")

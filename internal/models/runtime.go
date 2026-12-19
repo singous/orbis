@@ -16,6 +16,9 @@ type Target struct {
 	Scope
 	ID     string
 	Source string
+	// When set, ID must still be the default in the same snapshot as the
+	// selected credentials. An explicit ID must never bypass that check.
+	DefaultRevision string
 }
 
 func disabled() error { return fault.New(fault.Conflict, "MODEL_DISABLED", "连接或模型已停用") }
@@ -66,9 +69,22 @@ func (s *Service) run(ctx context.Context, t Target, kind string, r protocol.Req
 	if !validText(t.Source, 80) || t.ID != "" && !validID(t.ID) {
 		return protocol.Result{}, fault.Field("target", "请指定模型调用来源和有效的模型 ID")
 	}
-	m, c, err := s.repo.Resolve(ctx, t.Scope, t.ID, kind)
+	id := t.ID
+	if t.DefaultRevision != "" {
+		id = ""
+	}
+	m, c, err := s.repo.Resolve(ctx, t.Scope, id, kind)
 	if err != nil {
 		return protocol.Result{}, err
+	}
+	if t.DefaultRevision != "" {
+		current, err := selection(m, c)
+		if err != nil {
+			return protocol.Result{}, err
+		}
+		if kind != protocol.Chat || current.ID != t.ID || current.Revision != t.DefaultRevision {
+			return protocol.Result{}, Conflict()
+		}
 	}
 	if m.Kind != kind {
 		return protocol.Result{}, mismatch()

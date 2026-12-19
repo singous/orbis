@@ -104,14 +104,16 @@ func parts(c *Chunk, v any) {
 }
 
 func parseChat(v object) (Result, error) {
-	r := Result{Tokens: usage(v)}
-	if v["error"] != nil || v["status"] == "failed" || v["status"] == "incomplete" {
+	r := Result{Tokens: usage(v), Incomplete: v["status"] == "incomplete"}
+	if v["error"] != nil || v["status"] == "failed" || r.Incomplete {
 		return r, invalid()
 	}
 	if output := obj(v["output"]); output != nil {
 		v = output
 	}
-	if m := obj(first(v["choices"])["message"]); m != nil {
+	choice, candidate := first(v["choices"]), first(v["candidates"])
+	r.Incomplete = choice["finish_reason"] == "length" || v["stop_reason"] == "max_tokens" || candidate["finishReason"] == "MAX_TOKENS"
+	if m := obj(choice["message"]); m != nil {
 		parts(&r.Chunk, m["content"])
 		r.Reasoning = str(m["reasoning_content"])
 		for _, x := range arr(m["tool_calls"]) {
@@ -120,7 +122,7 @@ func parseChat(v object) (Result, error) {
 		}
 	}
 	parts(&r.Chunk, v["content"])
-	parts(&r.Chunk, obj(first(v["candidates"])["content"])["parts"])
+	parts(&r.Chunk, obj(candidate["content"])["parts"])
 	for _, x := range arr(v["output"]) {
 		item := obj(x)
 		parts(&r.Chunk, item["content"])
