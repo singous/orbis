@@ -13,13 +13,22 @@ const profile = z.object({
 });
 const task = z.object({ ...metadata, bot_id: id, title: z.string(), status: z.enum(["draft", "cancelled"]) });
 const source = z.object({ id, title: z.string(), version, changed: z.boolean() });
+const target = z.object({ id, name: z.string(), revision: z.string() });
+const run = z.object({
+  id, task_version: version, model_name: z.string(),
+  status: z.enum(["queued", "running", "succeeded", "failed", "cancelled"]),
+  reply: z.string(), failure: z.string(), hidden: z.boolean(),
+  queued_at_ms: z.number().int(), finished_at_ms: z.number().int().nullable(),
+});
 const brief = z.object({
+  runs: z.array(run),
   task, role: z.string(), instructions: z.string(),
   messages: z.array(z.object({ position: version, body: z.string(), created_at_ms: z.number().int() })),
   sources: z.array(source),
   unavailable_sources: z.number().int().nonnegative(),
 });
-const context = brief.omit({ sources: true }).extend({
+const context = brief.omit({ sources: true, runs: true }).extend({
+  target: target.optional(),
   materials: z.array(z.object({
     source, excerpts: z.array(z.object({ block_id: id, revision: version, text: z.string(), truncated: z.boolean() })),
   })),
@@ -33,6 +42,11 @@ export type Profile = z.infer<typeof profile>;
 export type ProfileFields = Pick<Profile, "name" | "avatar" | "role" | "instructions">;
 export type Task = z.infer<typeof task>;
 export type Brief = z.infer<typeof brief>;
+export type Run = z.infer<typeof run>;
+export type ModelTarget = z.infer<typeof target>;
+export function activeRun(item: Run | undefined) {
+  return item?.status === "queued" || item?.status === "running";
+}
 export type TaskContext = z.infer<typeof context>;
 export type Source = Pick<Brief["sources"][number], "id" | "title">;
 export type Receipt = z.infer<typeof receipt>;
@@ -73,6 +87,7 @@ export type Change =
   | { type: "message"; task: Task; text: string }
   | { type: "edit-message"; task: Task; position: number; text: string }
   | { type: "sources"; task: Task; ids: string[] }
+  | { type: "generate"; task: Task; target: ModelTarget }
   | { type: "state"; task: Task; action: "cancel" | "reopen" };
 
 export function command(auth: AuthRequestOptions, change: Change) {
@@ -84,6 +99,9 @@ export function command(auth: AuthRequestOptions, change: Change) {
     case "message": return { url: path(auth, change.task.bot_id, change.task.id) + "/messages", method: "POST", data: { body: change.text, expected_version: change.task.version } };
     case "edit-message": return { url: path(auth, change.task.bot_id, change.task.id) + `/messages/${change.position}`, method: "PUT", data: { body: change.text, expected_version: change.task.version } };
     case "sources": return { url: path(auth, change.task.bot_id, change.task.id) + "/sources", method: "PUT", data: { document_ids: change.ids, expected_version: change.task.version } };
+    case "generate": return { url: path(auth, change.task.bot_id, change.task.id) + "/runs", method: "POST", data: {
+      expected_version: change.task.version, model_id: change.target.id, model_revision: change.target.revision,
+    } };
     case "state": return { url: path(auth, change.task.bot_id, change.task.id), method: "PATCH", data: { action: change.action, expected_version: change.task.version } };
   }
 }

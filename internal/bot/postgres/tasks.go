@@ -39,7 +39,10 @@ func (r *Repository) Brief(ctx context.Context, s bot.Scope, id, taskID string) 
 	err := r.read(ctx, s, func(tx *gorm.DB) error {
 		var err error
 		brief, err = readBrief(ctx, tx, s, id, taskID)
-		return err
+		if err != nil {
+			return err
+		}
+		return listRuns(tx, &brief)
 	})
 	return brief, err
 }
@@ -100,6 +103,9 @@ func writeTask(ctx context.Context, tx *gorm.DB, p bot.Profile, w bot.Write) (bo
 			return bot.Receipt{}, err
 		}
 		version = task.Version + 1
+		if err := checkRun(ctx, tx, w, version); err != nil {
+			return bot.Receipt{}, err
+		}
 		changes := map[string]any{"version": version, "status": next, "updated_at_ms": w.Timestamp}
 		if w.Action == bot.EditMessage {
 			update := tx.Exec("UPDATE bot_messages SET body=? WHERE task_id=? AND position=?", w.Body, id, w.Position)

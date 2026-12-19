@@ -22,6 +22,7 @@ func (h *handler) botRoutes(scope *gin.RouterGroup) {
 	tasks.POST("", h.startBotDraft)
 	tasks.GET("/:task_id", h.botBrief)
 	tasks.GET("/:task_id/context", h.botTaskContext)
+	tasks.POST("/:task_id/runs", h.generateBotReply)
 	tasks.POST("/:task_id/messages", h.saveBotMessage)
 	tasks.PUT("/:task_id/messages/:position", h.saveBotMessage)
 	tasks.PUT("/:task_id/sources", h.replaceBotSources)
@@ -118,6 +119,9 @@ func (h *handler) applyBotChange(c *gin.Context, input bot.Change) {
 	if input.Action == bot.Create || input.Action == bot.StartDraft {
 		status = http.StatusCreated
 	}
+	if input.Action == bot.QueueReply {
+		status = http.StatusAccepted
+	}
 	success(c, status, receipt)
 }
 
@@ -197,6 +201,20 @@ func (h *handler) startBotDraft(c *gin.Context) {
 		return
 	}
 	h.applyBotChange(c, bot.Change{Action: bot.StartDraft, OperationID: input.OperationID, BotVersion: input.BotVersion, Body: input.Body, DocumentIDs: input.DocumentIDs})
+}
+
+func (h *handler) generateBotReply(c *gin.Context) {
+	var input struct {
+		OperationID     string `json:"operation_id"`
+		ExpectedVersion int64  `json:"expected_version"`
+		ModelID         string `json:"model_id"`
+		ModelRevision   string `json:"model_revision"`
+	}
+	if err := decode(c, &input); err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.applyBotChange(c, bot.Change{Action: bot.QueueReply, OperationID: input.OperationID, ExpectedVersion: input.ExpectedVersion, ModelID: input.ModelID, ModelRevision: input.ModelRevision})
 }
 
 func (h *handler) saveBotMessage(c *gin.Context) {

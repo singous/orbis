@@ -65,6 +65,7 @@ type Source struct {
 // Brief is the user's handoff, not a model request. A future run must resolve
 // permissions, document versions and model availability again at execution time.
 type Brief struct {
+	Runs               []Run     `json:"runs"`
 	Role               string    `json:"role"`
 	Task               Task      `json:"task"`
 	Instructions       string    `json:"instructions"`
@@ -89,6 +90,7 @@ const (
 	Restore       Action = "restore"
 	StartDraft    Action = "start_draft"
 	EditMessage   Action = "edit_message"
+	QueueReply    Action = "generate"
 	AddMessage    Action = "add_message"
 	ChangeSources Action = "change_sources"
 	Cancel        Action = "cancel"
@@ -96,6 +98,7 @@ const (
 )
 
 type Change struct {
+	ModelID, ModelRevision           string
 	Position                         int
 	BotVersion                       int64
 	BotID, TaskID                    string
@@ -108,6 +111,7 @@ type Change struct {
 }
 
 type Write struct {
+	Target *Target
 	Scope
 	Change
 	Timestamp int64
@@ -115,6 +119,7 @@ type Write struct {
 }
 
 type Repository interface {
+	Queue
 	Profiles(context.Context, Scope, bool, pagination.Page) ([]Profile, int64, error)
 	Profile(context.Context, Scope, string) (Profile, error)
 	Tasks(context.Context, Scope, string, pagination.Page) ([]Task, int64, error)
@@ -129,13 +134,14 @@ type Access interface {
 }
 
 type Service struct {
-	repo   Repository
-	access Access
-	clock  clock.Clock
+	generator Generator
+	repo      Repository
+	access    Access
+	clock     clock.Clock
 }
 
-func New(repo Repository, access Access, c clock.Clock) *Service {
-	return &Service{repo: repo, access: access, clock: c}
+func New(repo Repository, access Access, c clock.Clock, generator Generator) *Service {
+	return &Service{repo: repo, access: access, clock: c, generator: generator}
 }
 
 // Private drafts do not write to any shared resource. Document-only guest
@@ -188,7 +194,14 @@ func (s *Service) Apply(ctx context.Context, scope Scope, input Change) (Receipt
 	if err != nil {
 		return Receipt{}, err
 	}
-	return s.repo.Apply(ctx, Write{Scope: scope, Change: input, Timestamp: s.clock.Now().UnixMilli(), Hash: security.Digest(string(raw))})
+	w := Write{Scope: scope, Change: input, Timestamp: s.clock.Now().UnixMilli(), Hash: security.Digest(string(raw))}
+	if input.Action == QueueReply && s.generator != nil {
+		w.Target, err = s.generator.Target(ctx, scope)
+		if err != nil {
+			return Receipt{}, err
+		}
+	}
+	return s.repo.Apply(ctx, w)
 }
 
 func validID(id string) bool {
@@ -251,11 +264,18 @@ func (in *Change) validate() error {
 			}
 			seen[id] = true
 		}
+	case QueueReply:
+		if !validID(in.ModelID) {
+			return fault.Field("body.model_id", "模型标识无效")
+		}
+		if !validText(in.ModelRevision, 256) || strings.TrimSpace(in.ModelRevision) == "" {
+			return fault.Field("body.model_revision", "请提供模型配置版本")
+		}
 	case MakePrimary, Archive, Restore, Cancel, Reopen:
 	default:
 		return fault.Field("body.action", "操作无效")
 	}
-	if (in.Action == AddMessage || in.Action == EditMessage || in.Action == ChangeSources || in.Action == Cancel || in.Action == Reopen) && !validID(in.TaskID) {
+	if (in.Action == QueueReply || in.Action == AddMessage || in.Action == EditMessage || in.Action == ChangeSources || in.Action == Cancel || in.Action == Reopen) && !validID(in.TaskID) {
 		return fault.Field("path.task_id", "需要有效的任务 ID")
 	}
 	return nil
@@ -294,7 +314,7 @@ func (t Task) Next(in Change) (string, error) {
 		return Cancelled, nil
 	case t.Status == Cancelled && in.Action == Reopen:
 		return Draft, nil
-	case t.Status == Draft && (in.Action == AddMessage || in.Action == EditMessage || in.Action == ChangeSources):
+	case t.Status == Draft && (in.Action == QueueReply || in.Action == AddMessage || in.Action == EditMessage || in.Action == ChangeSources):
 		return Draft, nil
 	default:
 		return "", fault.New(fault.Conflict, "BOT_TASK_STATE_CONFLICT", "当前任务不能执行此操作")

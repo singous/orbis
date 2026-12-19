@@ -5,7 +5,6 @@ import { Archive, ArrowLeft, FileText, Star, X } from "@orbis/ui/icons";
 import { Skeleton } from "@orbis/ui/skeleton";
 import { BotAvatar } from "./BotAvatar";
 import type { useBotData } from "./use-bot-data";
-
 import { botPath } from "./paths";
 
 type Props = {

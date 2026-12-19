@@ -6,7 +6,7 @@ import { reportError } from "../../shared/api/request-feedback";
 import { authStore, getAuthSessionKey } from "../../shared/auth/auth-store";
 import { useAuthRequest } from "../../shared/auth/use-auth-request";
 import { newUUID } from "../../shared/ids";
-import { command, getBot, getBrief, getRoster, getTasks, submit, type Change, type Receipt } from "./api";
+import { activeRun, command, getBot, getBrief, getRoster, getTasks, submit, type Change, type Receipt } from "./api";
 
 function next({ pagination: p }: { pagination: { page: number; page_size: number; total: number } }) {
   return p.page * p.page_size < p.total ? p.page + 1 : undefined;
@@ -37,11 +37,13 @@ export function useBotData(botId: string | undefined, taskId: string | null, arc
   const brief = useQuery({
     queryKey: [...prefix, "brief", id, taskId], enabled: Boolean(id && taskId),
     queryFn: ({ signal }) => getBrief(auth, id!, taskId!, signal), retry: false,
+    gcTime: 0, staleTime: 0,
+    refetchInterval: query => activeRun(query.state.data?.runs[0]) ? 1500 : false,
   });
   return { roster, profiles, selected, direct, tasks, brief };
 }
 
-export type BotSave = (input: Change, onSuccess?: (receipt: Receipt) => void, operationId?: string, onConflict?: () => void) => void;
+export type BotSave = (input: Change, onSuccess?: (receipt: Receipt) => void, operationId?: string, onConflict?: () => void, onUncertain?: () => void) => void;
 
 export function useBotSave() {
   const auth = useAuthRequest();
@@ -68,12 +70,14 @@ export function useBotSave() {
     },
     onSettled: () => { pending.current = false; },
   });
-  const save: BotSave = (input, onSuccess, operationId, onConflict) => {
+  const save: BotSave = (input, onSuccess, operationId, onConflict, onUncertain) => {
     if (pending.current) return;
     const request = command(auth, input);
     pending.current = true;
     mutation.mutate({ request, operationId }, { onError: error => {
-      if (error instanceof ApiError && error.status === 409 && auth.canNotify?.() !== false) onConflict?.();
+      if (auth.canNotify?.() === false) return;
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) onConflict?.();
+      else onUncertain?.();
     }, onSuccess: receipt => {
       if (auth.canNotify?.() !== false) onSuccess?.(receipt);
     } });

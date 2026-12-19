@@ -44,6 +44,8 @@ test("create, edit, choose primary and restore an archived Bot", async ({ reques
 
 test("keep materials and follow-ups across reloads without starting inference", async ({ page, request }) => {
   const { session, botId } = await createPersonalBot(request);
+  const checks: string[] = [];
+  page.on("request", request => { if (request.url().includes("/bot-operations/")) checks.push(request.url()); });
   const title = "验收清单 " + crypto.randomUUID().slice(0, 6);
   const book = await createCollection(request, session, title);
   const doc = await createDocument(request, session, book.id, title);
@@ -91,6 +93,7 @@ test("keep materials and follow-ups across reloads without starting inference", 
   await page.getByRole("button", { name: "重新打开任务" }).click();
   await expect(message).toBeVisible();
   await expect(main).toContainText("仅保存草稿");
+  expect(checks).toHaveLength(0);
 });
 
 test("a document opens a private Bot draft with just its reference", async ({ request, page }) => {

@@ -9,7 +9,7 @@ import { BriefPreview } from "./BriefPreview";
 import { BotAvatar } from "./BotAvatar";
 import { DocumentPicker } from "./DocumentPicker";
 import { TaskComposer, ComposerFrame } from "./TaskComposer";
-import type { Brief, Profile } from "./api";
+import { activeRun, type Brief, type Profile, type Run } from "./api";
 import type { BotSave } from "./use-bot-data";
 
 const time = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
@@ -29,6 +29,31 @@ function References({ brief }: { brief: Brief }) {
   </div>;
 }
 
+const failureText: Record<string, string> = {
+  model_changed: "模型配置已变化，请重新确认。",
+  source_changed: "参考资料已变化，请先核对文档。",
+  context_unavailable: "当前无法读取任务资料。",
+  model_unavailable: "当前工作空间的模型暂不可用。",
+  interrupted: "执行中断，没有自动重试。",
+  invalid_result: "未收到可用的回复。",
+  generation_failed: "生成失败，请检查模型服务后再试。",
+};
+
+function RunRecord({ run, stale }: { run: Run; stale: boolean }) {
+  const label = { queued: "排队中", running: "正在生成", succeeded: "已回复", failed: "未完成", cancelled: "已停止" }[run.status];
+  return <article className="min-w-0">
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <span className="max-w-full truncate">{run.model_name}</span>
+      <time dateTime={new Date(run.queued_at_ms).toISOString()}>{time.format(run.queued_at_ms)}</time>
+      <span role="status">{label}</span>
+      {stale && <span>历史版本</span>}
+    </div>
+    {run.hidden ? <p className="mt-2 text-sm text-muted-foreground">关联资料已发生变化，原回复已隐藏。</p> :
+      run.status === "succeeded" ? <p className="mt-2 whitespace-pre-wrap text-[15px] leading-7 wrap-anywhere">{run.reply}</p> :
+      run.status === "failed" && <p className="mt-2 text-sm text-destructive">{failureText[run.failure] ?? "未能生成回复。"}</p>}
+  </article>;
+}
+
 type Props = { bot: Profile; brief: Brief; busy: boolean; save: BotSave };
 
 export function TaskThread({ bot, brief, busy, save }: Props) {
@@ -36,7 +61,8 @@ export function TaskThread({ bot, brief, busy, save }: Props) {
   const [sourceEdit, setSourceEdit] = useState<Brief | null>(null);
   const [edit, setEdit] = useState<{ task: Brief["task"]; position: number; text: string } | null>(null);
   const { task } = brief;
-  const editable = !bot.is_archived && task.status === "draft";
+  const active = activeRun(brief.runs[0]);
+  const editable = !bot.is_archived && task.status === "draft" && !active;
   const thread = useRef<HTMLDivElement>(null);
   const last = brief.messages.length;
   const firstMessage = brief.messages[0];
@@ -53,7 +79,7 @@ export function TaskThread({ bot, brief, busy, save }: Props) {
       <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)] gap-5 py-8 sm:px-5">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <Badge variant={editable ? "info" : "secondary"}>{task.status === "cancelled" ? "已取消" : "任务草稿"}</Badge>
+            <Badge variant={editable ? "info" : "secondary"}>{task.status === "cancelled" ? "已取消" : active ? "处理中" : brief.runs[0]?.status === "succeeded" && brief.runs[0].task_version === task.version ? "已回复" : "任务草稿"}</Badge>
             <time className="text-xs text-muted-foreground" dateTime={new Date(task.created_at_ms).toISOString()}>{time.format(task.created_at_ms)}</time>
           </div>
           <h1 className="mt-3 text-xl leading-8 font-semibold wrap-anywhere sm:text-2xl">{task.title}</h1>
@@ -64,7 +90,7 @@ export function TaskThread({ bot, brief, busy, save }: Props) {
           {editable && <Button size="sm" variant="ghost" startIcon={<Pencil />} disabled={busy}
             onClick={() => setEdit({ task, position: firstMessage.position, text: firstMessage.body })}>修改任务</Button>}
           {editable && <Button size="sm" variant="ghost" startIcon={<Settings2 />} onClick={() => setSourceEdit(brief)} disabled={busy}>管理文档</Button>}
-          {editable && <Button size="sm" variant="ghost" className="ms-auto text-muted-foreground" disabled={busy}
+          {(active || editable) && <Button size="sm" variant="ghost" className="ms-auto text-muted-foreground" disabled={busy}
             onClick={() => save({ type: "state", task, action: "cancel" })}>取消任务</Button>}
         </div>
         {(brief.sources.length > 0 || brief.unavailable_sources > 0) && <References brief={brief} />}
@@ -79,6 +105,9 @@ export function TaskThread({ bot, brief, busy, save }: Props) {
             <div className="w-fit max-w-full rounded-2xl rounded-tl-md bg-accent px-4 py-3 text-[15px] leading-7 whitespace-pre-wrap wrap-anywhere">{m.body}</div>
           </li>)}
         </ol>
+        {brief.runs.length > 0 && <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 border-t border-border pt-5" aria-label="执行记录">
+          {brief.runs.map(item => <RunRecord key={item.id} run={item} stale={item.task_version !== task.version} />)}
+        </section>}
         {brief.instructions && <details className="text-sm text-muted-foreground">
           <summary className="cursor-pointer font-medium">本次任务的长期要求</summary>
           <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{brief.instructions}</p>
@@ -88,12 +117,12 @@ export function TaskThread({ bot, brief, busy, save }: Props) {
     {editable ? <ComposerFrame>
       <TaskComposer bot={bot} task={task} busy={busy} save={save} />
     </ComposerFrame> : <div className="flex justify-center gap-3 p-5">
-      {!bot.is_archived && <Button variant="secondary" startIcon={<RotateCcw />} disabled={busy}
+      {!bot.is_archived && task.status === "cancelled" && <Button variant="secondary" startIcon={<RotateCcw />} disabled={busy}
         onClick={() => save({ type: "state", task, action: "reopen" })}>重新打开任务</Button>}
     </div>}
     {sourceEdit && editable && <DocumentPicker initial={sourceEdit.sources} busy={busy} close={() => setSourceEdit(null)}
       onApply={sources => save({ type: "sources", task: sourceEdit.task, ids: sources.map(s => s.id) }, () => setSourceEdit(null))} />}
-    {editable && <BriefPreview open={preview} bot={bot} task={task} close={() => setPreview(false)} />}
+    {editable && <BriefPreview busy={busy} save={save} open={preview} bot={bot} task={task} close={() => setPreview(false)} />}
     {edit && editable && <Dialog open onOpenChange={open => { if (!open && !busy) setEdit(null); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-lg">
         <DialogHeader><DialogTitle>{edit.position === 1 ? "修改任务" : "修改补充说明"}</DialogTitle></DialogHeader>

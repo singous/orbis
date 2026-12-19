@@ -24,9 +24,10 @@ type Material struct {
 	Excerpts []Excerpt `json:"excerpts"`
 }
 
-// TaskContext is assembled on demand. It is never persisted, queued or sent
-// outside Orbis. Future runs must prepare a fresh context from the server.
+// TaskContext is assembled on demand. Viewing it never invokes a model.
+// Queued jobs rebuild it from the authorized, version-checked sources.
 type TaskContext struct {
+	Target             *Target    `json:"target,omitempty"`
 	Task               Task       `json:"task"`
 	Role               string     `json:"role"`
 	Instructions       string     `json:"instructions"`
@@ -42,7 +43,17 @@ func (s *Service) Prepare(ctx context.Context, scope Scope, botID, taskID string
 	if version < 1 {
 		return TaskContext{}, fault.Field("query.version", "请指定当前任务版本")
 	}
-	return s.repo.Prepare(ctx, scope, botID, taskID, version)
+	prepared, err := s.repo.Prepare(ctx, scope, botID, taskID, version)
+	if err != nil {
+		return TaskContext{}, err
+	}
+	if s.generator != nil {
+		prepared.Target, err = s.generator.Target(ctx, scope)
+		if err != nil {
+			return TaskContext{}, err
+		}
+	}
+	return prepared, nil
 }
 
 // CheckPreview rejects inactive profiles and stale versions before any source text is read.

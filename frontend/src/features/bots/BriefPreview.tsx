@@ -11,6 +11,7 @@ import { reportError } from "../../shared/api/request-feedback";
 import { showToast } from "../../shared/ui/Toast";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { getTaskContext, type Brief, type Profile, type Task, type TaskContext } from "./api";
+import type { BotSave } from "./use-bot-data";
 import { BotAvatar } from "./BotAvatar";
 
 export function briefText(name: string, context: TaskContext) {
@@ -24,7 +25,7 @@ export function briefText(name: string, context: TaskContext) {
   ].filter(Boolean).join("\n\n");
 }
 
-export function BriefPreview({ bot, task, open, close }: { bot: Profile; task: Task; open: boolean; close: () => void }) {
+export function BriefPreview({ bot, task, open, close, save, busy }: { bot: Profile; task: Task; open: boolean; save: BotSave; busy: boolean; close: () => void }) {
   const auth = useAuthRequest();
   const client = useQueryClient();
   const session = useStore(authStore, getAuthSessionKey);
@@ -48,6 +49,8 @@ export function BriefPreview({ bot, task, open, close }: { bot: Profile; task: T
   }, [client, data, session, bot.id, task.id]);
   if (!open) return null;
 
+  const target = data?.target;
+  const sourceChange = Boolean(data?.unavailable_sources || data?.materials.some(m => m.source.changed));
   async function copy() {
     if (!data) return;
     try {
@@ -88,9 +91,17 @@ export function BriefPreview({ bot, task, open, close }: { bot: Profile; task: T
             {data.unavailable_sources > 0 && <p role="status" className="text-muted-foreground">{data.unavailable_sources} 篇参考文档已不可用</p>}
           </>}
       </div>
-      <div className="flex items-center justify-end gap-3">
-        <span className="text-xs text-muted-foreground">复制时不包含原文节选</span>
-        <Button disabled={!data} startIcon={<Copy />} onClick={() => void copy()}>复制简报</Button>
+      <div className="grid gap-3">
+        {data && !target && <p className="text-xs text-muted-foreground">尚未接入工作空间模型</p>}
+        {target && <p className="text-xs text-muted-foreground wrap-anywhere">
+          {sourceChange ? "请先核对已变化的来源并重新保存文档选择。" :
+            `生成时会将任务、要求与上述节选发送至工作空间模型「${target.name}」，可能消耗用量。`}
+        </p>}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="me-auto text-xs text-muted-foreground">复制时不包含原文节选</span>
+          <Button variant={target ? "secondary" : "default"} disabled={!data} startIcon={<Copy />} onClick={() => void copy()}>复制简报</Button>
+          {target && <Button disabled={busy || sourceChange} onClick={() => save({ type: "generate", task, target }, close)}>生成一次回复</Button>}
+        </div>
       </div>
     </DialogContent>
   </Dialog>;

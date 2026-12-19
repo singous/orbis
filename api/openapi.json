@@ -45848,7 +45848,7 @@
       "get": {
         "operationId": "getBotTask",
         "summary": "获取任务及当前可见的文档",
-        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。引用动态鉴权，已失效文档仅返回数量。",
+        "description": "仅当前工作空间正式成员本人可访问，含只读成员，不修改共享资源。引用动态鉴权，已失效文档仅返回数量。 最近 10 次执行按新至旧展示。原资料发生变化或不可用时不返回派生回复文本。",
         "security": [
           {
             "bearerAuth": []
@@ -46565,7 +46565,7 @@
       "get": {
         "operationId": "getBotTaskContext",
         "summary": "核对 Bot 任务简报与参考原文",
-        "description": "仅当前空间正式成员本人主动请求时组装。只读，按任务版本核对，只取仍可见的已提交顶层非空文字，每篇最多 3 段、每段 180 字符。缺失引用仅计数，归档、已取消或任务版本变化返回 409。不调用模型。",
+        "description": "仅当前空间正式成员本人主动请求时组装。只读，按任务版本核对，只取仍可见的已提交顶层非空文字，每篇最多 3 段、每段 180 字符。缺失引用仅计数，归档、已取消或任务版本变化返回 409。不调用模型。 仅在当前空间有可用模型时附带 target，未接入时省略。",
         "security": [
           {
             "bearerAuth": []
@@ -46648,6 +46648,129 @@
                     },
                     "data": {
                       "$ref": "#/components/schemas/BotTaskContext"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "401": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "403": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "404": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "409": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "413": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "422": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "500": {
+            "$ref": "#/components/responses/BotError"
+          },
+          "503": {
+            "$ref": "#/components/responses/BotError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/bots/{bot_id}/tasks/{task_id}/runs": {
+      "post": {
+        "operationId": "generateBotReply",
+        "summary": "请求生成一次私有回复",
+        "description": "仅当前空间本人按简报中的模型、配置修订和任务版本明确发起。202 表示受理。未接入返回 503 BOT_MODEL_UNAVAILABLE，不入队。任务、来源或模型变化返回 409。相同 operation_id 和相同请求重放回执，禁止自动替换上游。读取任务可查询最近 10 次执行。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "bot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotStartRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "已受理",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "request_id",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "ACCEPTED"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BotReceipt"
                     }
                   },
                   "additionalProperties": false
@@ -46849,7 +46972,8 @@
           "messages",
           "sources",
           "unavailable_sources",
-          "role"
+          "role",
+          "runs"
         ],
         "properties": {
           "task": {
@@ -46905,6 +47029,13 @@
           "role": {
             "type": "string",
             "maxLength": 60
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRun"
+            },
+            "maxItems": 10
           }
         },
         "additionalProperties": false
@@ -61301,8 +61432,124 @@
               },
               "additionalProperties": false
             }
+          },
+          "target": {
+            "$ref": "#/components/schemas/BotModelTarget"
           }
         },
+        "additionalProperties": false
+      },
+      "BotModelTarget": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "BotRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "model_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "reply": {
+            "type": "string",
+            "maxLength": 16000
+          },
+          "failure": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "queued_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finished_at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "task_version",
+          "model_name",
+          "status",
+          "reply",
+          "failure",
+          "hidden",
+          "queued_at_ms",
+          "finished_at_ms"
+        ],
+        "additionalProperties": false
+      },
+      "BotStartRun": {
+        "type": "object",
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "model_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "model_revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "operation_id",
+          "expected_version",
+          "model_id",
+          "model_revision"
+        ],
         "additionalProperties": false
       }
     },

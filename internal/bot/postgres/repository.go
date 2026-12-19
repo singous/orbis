@@ -98,17 +98,24 @@ func (r *Repository) Receipt(ctx context.Context, scope bot.Scope, id string) (b
 
 // Lock one member before checking receipts or changing the primary Bot.
 // The same lock also serializes a role change/removal with this private write.
+func lockMember(ctx context.Context, tx *gorm.DB, s bot.Scope) error {
+	var member string
+	if err := tx.Raw("SELECT user_id FROM workspace_members WHERE workspace_id=? AND user_id=? FOR NO KEY UPDATE", s.WorkspaceID, s.ActorID).Scan(&member).Error; err != nil {
+		return err
+	}
+	if member == "" {
+		return fault.Missing()
+	}
+	if err := wsstore.RequireLocked(ctx, tx, s.WorkspaceID, s.ActorID, workspace.Read); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (r *Repository) Apply(ctx context.Context, w bot.Write) (bot.Receipt, error) {
 	var result bot.Receipt
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var member string
-		if err := tx.Raw("SELECT user_id FROM workspace_members WHERE workspace_id=? AND user_id=? FOR NO KEY UPDATE", w.WorkspaceID, w.ActorID).Scan(&member).Error; err != nil {
-			return err
-		}
-		if member == "" {
-			return fault.Missing()
-		}
-		if err := wsstore.RequireLocked(ctx, tx, w.WorkspaceID, w.ActorID, workspace.Read); err != nil {
+		if err := lockMember(ctx, tx, w.Scope); err != nil {
 			return err
 		}
 		previous, hash, err := lookup(tx, w.Scope, w.OperationID)
@@ -161,6 +168,11 @@ func apply(ctx context.Context, tx *gorm.DB, w bot.Write) (bot.Receipt, error) {
 		}
 		p.IsPrimary = true
 	case bot.Archive:
+		if err := tx.Exec(`UPDATE bot_runs SET status='cancelled',finished_at_ms=?
+            WHERE task_id IN (SELECT id FROM bot_tasks WHERE bot_id=?) AND status IN ('queued','running')`,
+			w.Timestamp, p.ID).Error; err != nil {
+			return bot.Receipt{}, err
+		}
 		p.IsArchived, p.IsPrimary = true, false
 	case bot.Restore:
 		p.IsArchived = false

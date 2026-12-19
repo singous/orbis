@@ -1,11 +1,11 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { Button } from "@orbis/ui/button";
 import { Textarea } from "@orbis/ui/textarea";
 import { cn } from "@orbis/ui/cn";
 import { FileText, ListChecks, Paperclip, PencilLine, Save, X } from "@orbis/ui/icons";
-import { authStore } from "../../shared/auth/auth-store";
+import { authStore, getAuthSessionKey } from "../../shared/auth/auth-store";
 import { useAuthRequest } from "../../shared/auth/use-auth-request";
 import { getNote } from "../documents/api";
 import { getBotReceipt, type Profile, type Task } from "./api";
@@ -30,10 +30,13 @@ type Props = {
 
 export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) {
   const auth = useAuthRequest();
+  const client = useQueryClient();
+  const session = useStore(authStore, getAuthSessionKey);
   const user = useStore(authStore, state => state.user?.id);
   const credential = useStore(authStore, state => state.credentialID);
   const key = `orbis.bot-draft.v1:${credential}:${user}:${auth.workspaceId}:${bot.id}:${task?.id ?? source ?? "new"}`;
   const [draft, setDraft] = useState(() => readDraft(key, task ? undefined : source));
+  const [recovering, setRecovering] = useState(() => Boolean(draft.pending));
   const input = useRef<HTMLTextAreaElement>(null);
   const [picking, setPicking] = useState(false);
   const docs = useQueries({ queries: draft.documentIds.map(id => ({
@@ -45,8 +48,8 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
   const check = useQuery({
     queryKey: ["bot-receipt", user, auth.workspaceId, operationId],
     queryFn: ({ signal }) => getBotReceipt(auth, operationId!, signal),
-    enabled: Boolean(operationId) && !busy,
-    retry: false,
+    enabled: Boolean(operationId) && recovering && !busy,
+    retry: false, meta: { silent: true },
     refetchOnWindowFocus: false,
   });
   // A page can reload between the server commit and the client's success handler.
@@ -57,8 +60,9 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
     const empty = { text: "", documentIds: [], pending: null };
     storeDraft(key, empty);
     setDraft(empty);
+    void client.invalidateQueries({ queryKey: ["bots", session] });
     onSaved?.(receipt.task_id);
-  }, [bot.id, check.data, key, onSaved, operationId, task]);
+  }, [bot.id, check.data, key, onSaved, operationId, task, client, session]);
 
   const ready = draft.text.trim() && (draft.pending || docs.every(q => q.isSuccess)) && !busy && !check.isFetching;
   function update(change: Partial<Draft>) {
@@ -69,6 +73,7 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
   function commit() {
     if (!ready) return;
     const current = pendingDraft(draft, task?.version ?? bot.version);
+    setRecovering(false);
     update(current);
     const change = task
       ? { type: "message" as const, task: { ...task, version: current.pending.version }, text: draft.text }
@@ -76,7 +81,7 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
     save(change, receipt => {
       update({ text: "", documentIds: [] });
       if (receipt.task_id) onSaved?.(receipt.task_id);
-    }, current.pending.id, () => update({ pending: null }));
+    }, current.pending.id, () => update({ pending: null }), () => setRecovering(true));
   }
   const placeholder = task ? "补充要求或上下文…" : `想交给${bot.name}什么任务？`;
   return <>
@@ -121,6 +126,6 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
 export function ComposerFrame({ children }: { children: ReactNode }) {
   return <div className="mx-auto w-full max-w-3xl px-5 pb-5 max-sm:px-3 max-sm:pb-3">
     {children}
-    <p className="mt-3 text-center text-xs text-muted-foreground">仅保存草稿，模型接入后也不会自动执行。</p>
+    <p className="mt-3 text-center text-xs text-muted-foreground">仅保存草稿，不会自动执行。</p>
   </div>;
 }
