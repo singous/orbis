@@ -46909,6 +46909,17 @@
               "cancelled"
             ]
           },
+          "run_status": {
+            "type": "string",
+            "description": "任务列表中本版本的执行状态。草稿尚未运行或已修改时省略。",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
           "version": {
             "type": "integer",
             "format": "int64",

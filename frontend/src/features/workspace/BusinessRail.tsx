@@ -5,10 +5,10 @@ import {
   RiArchiveDrawerLine, RiBookOpenLine, RiBrainLine, RiFileCopy2Fill, RiFileCopy2Line,
   RiHome4Fill, RiHome4Line, RiPuzzleLine,
 } from "@remixicon/react";
-import { Fragment, type ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import { BotMark } from "../../shared/ui/BotMark";
+import { BotMark } from "../bots/EntryPoints";
 import { X } from "../../shared/ui/icons";
 import { workspaceRailClassName } from "./workspace-chrome";
 import { workspaceRailActionClassName, workspaceRailIconClassName } from "./workspace-navigation-styles";
@@ -33,41 +33,38 @@ export function BusinessRail({ collapsed, onExpand, onClose, children }: { colla
   const { pathname } = useLocation();
   const area = resolveWorkspaceArea(pathname);
   const current = area.menu?.id ?? area.id;
-  const links = [
-    { id: "home", to: DEFAULT_WORKSPACE_PATH, label: "首页", Icon: current === "home" ? RiHome4Fill : RiHome4Line },
-    { id: "documents", to: "/documents", label: "文档", Icon: current === "documents" ? RiFileCopy2Fill : RiFileCopy2Line },
-    { id: "bots", to: "/bots", label: "Bot", Icon: BotMark },
-  ];
+  type RailIcon = ComponentType<{ className?: string }>;
+
+  function renderLink(to: string, label: string, normal: RailIcon, selected = normal) {
+    const id = resolveWorkspaceArea(to).id;
+    const active = current === id;
+    const Icon = active ? selected : normal;
+    return <Tooltip>
+      <TooltipTrigger render={
+        <Link to={to} aria-label={id === "documents" ? "在线文档" : label}
+          aria-current={active ? "page" : undefined} className={railLinkClassName}
+          onClick={event => {
+            if (active && collapsed && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+              event.preventDefault();
+              onExpand();
+            }
+          }}>
+          <Icon aria-hidden="true" className={workspaceRailIconClassName} />
+        </Link>
+      } />
+      <TooltipContent side="right" sideOffset={8}>{label}</TooltipContent>
+    </Tooltip>;
+  }
 
   return (
     <aside className={workspaceRailClassName} aria-label="应用导航">
       {onClose ? <Button className="rail-mobile-close absolute start-5 top-3" type="button" size="icon-sm" aria-label="关闭侧栏" onClick={onClose} variant="ghost"><X aria-hidden="true" /></Button> : null}
       <WorkspaceSwitcher />
       <nav className="workspace-business-nav -my-1 flex flex-none flex-col items-center gap-1 rounded-full bg-card p-1 ring-1 ring-border/80" aria-label="业务板块">
-        {links.map(({ id, to, label, Icon }) => (
-          <Fragment key={id}>
-            <Tooltip>
-              <TooltipTrigger render={
-                <Link
-                  to={to}
-                  aria-label={id === "documents" ? "在线文档" : label}
-                  aria-current={current === id ? "page" : undefined}
-                  className={railLinkClassName}
-                  onClick={event => {
-                    if (current === id && collapsed && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                      event.preventDefault();
-                      onExpand();
-                    }
-                  }}
-                >
-                  <Icon aria-hidden="true" className={workspaceRailIconClassName} />
-                </Link>
-              } />
-              <TooltipContent side="right" sideOffset={8}>{label}</TooltipContent>
-            </Tooltip>
-            {id === "documents" && children}
-          </Fragment>
-        ))}
+        {renderLink(DEFAULT_WORKSPACE_PATH, "首页", RiHome4Line, RiHome4Fill)}
+        {renderLink("/documents", "文档", RiFileCopy2Line, RiFileCopy2Fill)}
+        {children}
+        {renderLink("/bots", "Bot", BotMark)}
         {plannedAreas.map(({ name, description, Icon }) => (
           <Tooltip key={name}>
             <TooltipTrigger render={

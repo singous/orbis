@@ -1,4 +1,4 @@
-import { BotTaskMenuItem } from "../BotTaskMenuItem";
+import { BotTaskMenuItem } from "../../bots/EntryPoints";
 import type { ComponentProps } from "react";
 import { useDocumentDiscussion } from "./use-document-discussion";
 import { editorLoadMoreClassName } from "./editor-control-styles";

@@ -11,12 +11,15 @@ const profile = z.object({
   ...metadata, name: z.string(), role: z.string(), avatar: z.enum(avatars),
   instructions: z.string(), is_primary: z.boolean(), is_archived: z.boolean(),
 });
-const task = z.object({ ...metadata, bot_id: id, title: z.string(), status: z.enum(["draft", "cancelled"]) });
+const runStatus = z.enum(["queued", "running", "succeeded", "failed", "cancelled"]);
+const task = z.object({
+  ...metadata, bot_id: id, title: z.string(), status: z.enum(["draft", "cancelled"]), run_status: runStatus.optional(),
+});
 const source = z.object({ id, title: z.string(), version, changed: z.boolean() });
 const target = z.object({ id, name: z.string(), revision: z.string() });
 const run = z.object({
   id, task_version: version, model_name: z.string(),
-  status: z.enum(["queued", "running", "succeeded", "failed", "cancelled"]),
+  status: runStatus,
   reply: z.string(), failure: z.string(), hidden: z.boolean(),
   queued_at_ms: z.number().int(), finished_at_ms: z.number().int().nullable(),
 });
@@ -44,8 +47,8 @@ export type Task = z.infer<typeof task>;
 export type Brief = z.infer<typeof brief>;
 export type Run = z.infer<typeof run>;
 export type ModelTarget = z.infer<typeof target>;
-export function activeRun(item: Run | undefined) {
-  return item?.status === "queued" || item?.status === "running";
+export function activeRun(status: Run["status"] | undefined) {
+  return status === "queued" || status === "running";
 }
 export type TaskContext = z.infer<typeof context>;
 export type Source = Pick<Brief["sources"][number], "id" | "title">;

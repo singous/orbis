@@ -3,6 +3,7 @@
 package bot_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -281,4 +282,37 @@ func TestWorkerStopsAndJoinsTheRunningRequest(t *testing.T) {
 	if b := r.get(t); b.Runs[0].Failure != "interrupted" || b.Runs[0].Reply != "" {
 		t.Fatal("interrupted request was left active")
 	}
+}
+
+func TestTaskListTracksOnlyTheCurrentRunWithoutItsContent(t *testing.T) {
+	r := prepareRun(t, setup(t))
+	assertList := func(want string) {
+		t.Helper()
+		res := r.env.Call(t, "GET", r.path+"/"+r.request.BotID+"/tasks", r.owner.AccessToken, nil, 200)
+		page := testenv.Decode[struct{ Items []bot.Task }](t, res)
+		if len(page.Items) != 1 || page.Items[0].RunStatus != want {
+			t.Fatalf("task list should show %q, got %+v", want, page.Items)
+		}
+		for _, private := range []string{"仅详情显示", r.provider.target.Name, "缺少依据就标注", "model_id", "reply"} {
+			if bytes.Contains(res.Body, []byte(private)) {
+				t.Fatal("list included private run data")
+			}
+		}
+	}
+	assertList("")
+	r.queue(t)
+	assertList(bot.Queued)
+	job, err := r.store.Claim(t.Context(), r.env.Clock.Now().UnixMilli())
+	if err != nil || job == nil {
+		t.Fatalf("claim: %v", err)
+	}
+	assertList(bot.Running)
+	if err := r.store.Finish(t.Context(), *job, r.env.Clock.Now().UnixMilli(), "仅详情显示", ""); err != nil {
+		t.Fatal(err)
+	}
+	assertList(bot.Succeeded)
+	r.write(t, "POST", r.task+"/messages", map[string]any{
+		"operation_id": uuid.NewString(), "body": "请补充依据", "expected_version": 2,
+	}, 200)
+	assertList("")
 }

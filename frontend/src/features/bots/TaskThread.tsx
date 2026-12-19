@@ -61,7 +61,7 @@ export function TaskThread({ bot, brief, busy, save }: Props) {
   const [sourceEdit, setSourceEdit] = useState<Brief | null>(null);
   const [edit, setEdit] = useState<{ task: Brief["task"]; position: number; text: string } | null>(null);
   const { task } = brief;
-  const active = activeRun(brief.runs[0]);
+  const active = activeRun(brief.runs[0]?.status);
   const editable = !bot.is_archived && task.status === "draft" && !active;
   const thread = useRef<HTMLDivElement>(null);
   const last = brief.messages.length;

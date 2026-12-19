@@ -1,4 +1,4 @@
-import { BotTaskMenuItem } from "../BotTaskMenuItem";
+import { BotTaskMenuItem } from "../../bots/EntryPoints";
 import { useDocumentDiscussion } from "./use-document-discussion";
 import { CollaborationMembers } from "./CollaborationMembers";
 

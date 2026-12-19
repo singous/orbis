@@ -33,12 +33,14 @@ export function useBotData(botId: string | undefined, taskId: string | null, arc
     queryKey: [...prefix, "tasks", id], enabled: Boolean(id), initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => getTasks(auth, id!, pageParam, signal),
     getNextPageParam: next,
+    refetchInterval: query => query.state.data?.pages.some(page =>
+      page.items.some(task => task.id !== taskId && activeRun(task.run_status))) ? 4000 : false,
   });
   const brief = useQuery({
     queryKey: [...prefix, "brief", id, taskId], enabled: Boolean(id && taskId),
     queryFn: ({ signal }) => getBrief(auth, id!, taskId!, signal), retry: false,
     gcTime: 0, staleTime: 0,
-    refetchInterval: query => activeRun(query.state.data?.runs[0]) ? 1500 : false,
+    refetchInterval: query => activeRun(query.state.data?.runs[0]?.status) ? 1500 : false,
   });
   return { roster, profiles, selected, direct, tasks, brief };
 }

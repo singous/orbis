@@ -29,7 +29,11 @@ func (r *Repository) Tasks(ctx context.Context, s bot.Scope, id string, page pag
 		if err := q.Count(&count).Error; err != nil {
 			return err
 		}
-		return q.Select("id,bot_id,title,status,version,created_at_ms,updated_at_ms").Order("updated_at_ms DESC,id").Offset(page.Offset()).Limit(page.Size).Find(&items).Error
+		// The unique (task_id, task_version) index also handles the list view.
+		// A new edit returns the item to a draft without exposing old output.
+		return q.Select(`id,bot_id,title,status,version,created_at_ms,updated_at_ms,
+			(SELECT r.status FROM bot_runs r WHERE r.task_id=bot_tasks.id AND r.task_version=bot_tasks.version) AS run_status`).
+			Order("updated_at_ms DESC,id").Offset(page.Offset()).Limit(page.Size).Find(&items).Error
 	})
 	return items, count, err
 }

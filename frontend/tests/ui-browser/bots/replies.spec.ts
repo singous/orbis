@@ -68,3 +68,27 @@ for (const scenario of ["success", "revoked", "lost-response"] as const) test(`e
   expect(receipts).toEqual(scenario === "lost-response" ? [requests[0].operation_id] : []);
   expect(requests).toEqual([{ model_id: target.id, model_revision: target.revision, expected_version: 1, operation_id: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
 });
+
+test("the roster follows a background run without reading another task's answer", async ({ page }) => {
+  await installSession(page);
+  const task = { id: id(4), title: "核对评审结论", bot_id: profile.id, status: "draft", version: 2, created_at_ms: 2, updated_at_ms: 3 };
+  let reads = 0;
+  const unexpected: string[] = [];
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    let data: unknown = {};
+    if (path.endsWith("/me")) data = user;
+    else if (path.endsWith("/workspaces")) data = { items: [workspace], pagination };
+    else if (path.endsWith("/bots")) data = { items: [profile], pagination: { ...pagination, total: 1 } };
+    else if (path.endsWith("/tasks")) data = {
+      items: [{ ...task, run_status: ++reads === 1 ? "running" : "succeeded" }], pagination: { ...pagination, total: 1 },
+    };
+    else if (path.includes("/tasks/")) unexpected.push(path);
+    return route.fulfill({ json: { code: "OK", message: "", request_id: "background", data } });
+  });
+  await page.goto(`/bots/${profile.id}`);
+  const list = page.getByRole("region", { name: "任务历史" });
+  await expect(list.getByRole("link", { name: /核对评审结论.*正在生成/ })).toBeVisible();
+  await expect(list.getByRole("link", { name: /核对评审结论.*已回复/ })).toBeVisible({ timeout: 8000 });
+  expect(unexpected).toEqual([]);
+});

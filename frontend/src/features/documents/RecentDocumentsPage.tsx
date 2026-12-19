@@ -1,4 +1,4 @@
-import { BotTaskMenuItem } from "./BotTaskMenuItem";
+import { BotTaskMenuItem } from "../bots/EntryPoints";
 import { Pagination } from "@orbis/ui/pagination";
 import { useSearchParams, Link } from "react-router-dom";
 import { Button } from "@orbis/ui/button";

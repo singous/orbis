@@ -47,6 +47,8 @@ type Task struct {
 	Version     int64  `json:"version"`
 	CreatedAtMS int64  `json:"created_at_ms" gorm:"column:created_at_ms"`
 	UpdatedAtMS int64  `json:"updated_at_ms" gorm:"column:updated_at_ms"`
+	// The task list reports only the current revision's execution state.
+	RunStatus string `json:"run_status,omitempty" gorm:"->"`
 }
 
 type Message struct {
