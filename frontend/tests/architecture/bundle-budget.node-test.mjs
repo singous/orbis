@@ -258,3 +258,22 @@ test("the complete reader attribution still requires its expected static consume
   writeBuild(fixture.currentDirectory, missingEdge, fixture.contents);
   assert.throws(() => bundleReport(fixture.currentDirectory, fixture.policy), /Missing, ambiguous or non-static owned shared output/);
 });
+
+test("new routes need independent entry and load caps without overriding the frozen build", t => {
+  const { config, baseline, original, currentDirectory } = readerBuilds(t);
+  const entry = "src/features/new/ModelProvidersPage.tsx";
+  const limit = { entry, maxEntryGzipBytes: 100, maxLoadGzipBytes: 500, reason: "New route" };
+  const policy = bundleBudgetPolicy({ ...config, newEntries: [limit] }, baseline, original);
+  const report = bundleReport(currentDirectory, policy);
+  const failures = () => budgetViolations(report, baseline.report, { policy }).filter(item => item.includes(entry));
+  assert.equal(failures().length, 1);
+  report.featureGzipBytes[entry] = 100;
+  report.featureLoadGzipBytes[entry] = 500;
+  assert.deepEqual(failures(), []);
+  report.featureGzipBytes[entry]++;
+  report.featureLoadGzipBytes[entry]++;
+  assert.equal(failures().length, 2);
+  for (const duplicate of [publicEntry, previewEntry]) {
+    assert.throws(() => bundleBudgetPolicy({ ...config, newEntries: [{ ...limit, entry: duplicate }] }, baseline, original), /Invalid new feature budget/);
+  }
+});

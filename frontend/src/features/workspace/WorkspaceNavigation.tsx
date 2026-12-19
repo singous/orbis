@@ -3,7 +3,7 @@ import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { workspaceFunctionLinkClassName, workspaceFunctionMenuClassName, workspaceFunctionNavClassName, workspaceNavFooterClassName } from "./workspace-navigation-styles";
 import { StickyNote } from "@orbis/ui/icons";
-import { ChevronDown, Globe, History, Home, Search, Settings, Trash2, Users } from "../../shared/ui/icons";
+import { BrainCircuit, ChevronDown, Globe, History, Home, Search, Settings, Trash2, Users } from "../../shared/ui/icons";
 import { type ReactNode, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useStore } from "zustand";
@@ -77,6 +77,7 @@ export function WorkspaceNavigation() {
     case undefined: return null;
     case "documents": return <DocumentNavigation />;
     case "settings": return <SettingsNavigation />;
+    case "plugins": return <MenuFrame label="插件导航"><NavLink to="/plugins/model-providers" className={navClass}><BrainCircuit size={18} />模型供应商</NavLink></MenuFrame>;
     case "sites": return <MenuFrame label="站点导航"><NavLink to="/sites" className={navClass}><Globe size={18} />我的站点</NavLink></MenuFrame>;
   }
 }

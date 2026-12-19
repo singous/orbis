@@ -4,8 +4,10 @@ import { registerBones } from 'boneyard-js/react'
 
 import _document_body from './document-body.bones.json'
 import _notebook_shelf from './notebook-shelf.bones.json'
+import _model_list from './model-list.bones.json'
 
 registerBones({
   "document-body": _document_body,
   "notebook-shelf": _notebook_shelf,
+  "model-list": _model_list,
 })

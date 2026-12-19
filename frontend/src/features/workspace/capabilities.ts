@@ -30,3 +30,7 @@ export function canManageWorkspaceMembers(
 ): boolean {
   return workspace?.role === "owner" || workspace?.role === "admin";
 }
+
+export function canManageModels(workspace: Workspace | null | undefined) {
+  return workspace?.role === "owner" || workspace?.role === "admin";
+}
