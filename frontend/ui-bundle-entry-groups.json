@@ -12,6 +12,11 @@
   ],
   "newEntries": [
     {
+      "entry": "src/features/bots/BotPending.tsx",
+      "reference": "src/features/search/LegacyDocumentSearchRedirect.tsx",
+      "reason": "Keep the Bot placeholder within the smallest frozen workspace navigation boundary, independent of the full Bot route."
+    },
+    {
       "entry": "src/features/bots/BotsPage.tsx",
       "reference": "src/features/documents/RecentDocumentsPage.tsx",
       "reason": "Use the existing workspace route with a paginated document list, search and actions as the upper bound for the Bot roster, history and document picker."

@@ -1,4 +1,6 @@
 import { AutoSkeleton } from "@orbis/ui/skeleton";
+import { TaskThread } from "../../features/bots/TaskThread";
+import { BotProfileForm } from "../../features/bots/BotProfileForm";
 import { NotebookCard } from "../../features/documents/NotebookCard";
 import { NotebookShelfLayout, notebookShelfGridClassName } from "../../features/documents/NotebookShelfLayout";
 import { TiptapEditor } from "../../features/documents/editor/TiptapEditor";
@@ -34,6 +36,9 @@ const blocks: NoteBlocksV2 = {
   ],
 };
 
+const botSample = { id: sampleId(50), version: 1, created_at_ms: sampleTime, updated_at_ms: sampleTime };
+const botTaskTitle = "汇总本周的项目进展";
+
 /** Capture the shipped components with synthetic data, without requests or a signed-in workspace. */
 export function SkeletonFixtures() {
   return (
@@ -57,6 +62,23 @@ export function SkeletonFixtures() {
               <TiptapEditor readOnly blocks={blocks} onChange={() => {}} />
             </AutoSkeleton>
           </article>
+          <div className="mx-auto w-full max-w-lg px-6">
+            <AutoSkeleton name="bot-profile" loading={false}>
+              <BotProfileForm first busy={false} onSave={() => {}} />
+            </AutoSkeleton>
+          </div>
+          <div className="mx-auto w-full max-w-3xl">
+            <AutoSkeleton name="bot-task" loading={false}>
+              <TaskThread busy={false} save={() => {}} bot={{ ...botSample,
+                name: "项目助理", role: "", avatar: "tide", is_primary: false, is_archived: true, instructions: "",
+              }} brief={{
+                task: { ...botSample, bot_id: botSample.id, id: sampleId(51), title: botTaskTitle, status: "draft" },
+                role: "", instructions: "", unavailable_sources: 0, runs: [],
+                messages: [{ position: 1, body: botTaskTitle + "\n按进展、风险和后续计划整理。", created_at_ms: sampleTime }],
+                sources: [{ id: sampleId(52), title: "项目会议记录", version: 1, changed: false }],
+              }} />
+            </AutoSkeleton>
+          </div>
         </div>
       </div>
     </main>

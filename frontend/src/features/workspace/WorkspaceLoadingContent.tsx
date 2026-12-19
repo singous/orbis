@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { useStore } from "zustand";
+import { lazy, Suspense } from "react";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { PageContainer, pageColumnClassName } from "../../shared/ui/PageContainer";
 import { resolveWorkspaceArea } from "./workspace-areas";
@@ -11,6 +12,8 @@ import { NotebookHomeLayout, NotebookHomeViews } from "../documents/NotebookHome
 import { NotebookCoverPending } from "../documents/NotebookCoverIdentity";
 import { DocumentPendingContent } from "../documents/DocumentPending";
 import { EditorToolbarFrame } from "../documents/editor/EditorToolbarHost";
+
+const BotPending = lazy(() => import("../bots/BotPending"));
 
 export type WorkspaceLoadingKind = "document" | "notebook-shelf" | "notebook";
 
@@ -32,6 +35,7 @@ export function WorkspaceLoadingContent({ loadingKind }: { loadingKind?: Workspa
     </NotebookHomeLayout>
   );
   const area = resolveWorkspaceArea(pathname);
+  if (area.id === "bots") return <Suspense fallback={null}><BotPending label="正在打开 Bot…" /></Suspense>;
   if (area.id === "home") return <HomeSurface className="workspace-loading-home">
     <HomeHeader />
     <div role="status" aria-label="正在打开首页…" aria-busy="true" className="sr-only">正在打开首页…</div>

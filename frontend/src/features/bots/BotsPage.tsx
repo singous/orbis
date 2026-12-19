@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Plus, Star } from "@orbis/ui/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@orbis/ui/tooltip";
 import { authStore, getAuthSessionKey } from "../../shared/auth/auth-store";
-import { LoadingState } from "../../shared/ui/LoadingState";
+import BotPending from "./BotPending";
 import { WorkspaceShell } from "../workspace/WorkspaceShell";
 import type { Profile, ProfileAction, ProfileFields } from "./api";
 import { BotAvatar } from "./BotAvatar";
@@ -100,7 +100,7 @@ function BotWorkspace() {
       <Archive className="size-9 text-muted-foreground" /><h1 className="text-lg font-medium">暂无归档的 Bot</h1>
       <Link to="/bots" className="text-sm text-info-foreground">返回我的 Bot</Link>
     </div>;
-    if (!selected || (taskId && brief.isPending)) return <div className="m-auto"><LoadingState label={taskId ? "正在打开任务…" : "正在读取 Bot…"} compact delayMs={150} /></div>;
+    if (!selected || (taskId && brief.isPending)) return <BotPending label="正在读取 Bot…" />;
     if (taskId) {
       if (brief.isError || !brief.data) return <Unavailable onRetry={() => void brief.refetch()} />;
       return <TaskThread key={taskId} bot={selected} brief={brief.data} busy={busy} save={save} />;

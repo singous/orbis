@@ -4,8 +4,12 @@ import { registerBones } from 'boneyard-js/react'
 
 import _document_body from './document-body.bones.json'
 import _notebook_shelf from './notebook-shelf.bones.json'
+import _bot_profile from './bot-profile.bones.json'
+import _bot_task from './bot-task.bones.json'
 
 registerBones({
   "document-body": _document_body,
   "notebook-shelf": _notebook_shelf,
+  "bot-profile": _bot_profile,
+  "bot-task": _bot_task,
 })
