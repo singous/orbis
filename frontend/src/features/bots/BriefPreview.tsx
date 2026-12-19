@@ -39,18 +39,22 @@ export function BriefPreview({ bot, task, open, close, save, busy }: { bot: Prof
     refetchOnMount: "always",
   });
   const data = query.isSuccess && !query.isFetching ? query.data : undefined;
-  // Keep the task chips in sync with the checked metadata, never the source text.
+  const sourceChange = Boolean(data?.unavailable_sources || data?.materials.some(m => m.source.changed));
+  // Invalidate derived text as soon as an updated or revoked source is detected.
+  // Neither excerpts nor a previously visible answer should outlive its grant.
   useEffect(() => {
     if (!data) return;
     client.setQueryData<Brief>(["bots", session, "brief", bot.id, task.id], old =>
       old?.task.version === data.task.version
-        ? { ...old, sources: data.materials.map(m => m.source), unavailable_sources: data.unavailable_sources }
+        ? {
+            ...old, sources: data.materials.map(m => m.source), unavailable_sources: data.unavailable_sources,
+            runs: sourceChange ? old.runs.map(run => run.status === "succeeded" ? { ...run, reply: "", hidden: true } : run) : old.runs,
+          }
         : old);
-  }, [client, data, session, bot.id, task.id]);
+  }, [client, data, session, bot.id, task.id, sourceChange]);
   if (!open) return null;
 
   const target = data?.target;
-  const sourceChange = Boolean(data?.unavailable_sources || data?.materials.some(m => m.source.changed));
   async function copy() {
     if (!data) return;
     try {
@@ -100,7 +104,7 @@ export function BriefPreview({ bot, task, open, close, save, busy }: { bot: Prof
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="me-auto text-xs text-muted-foreground">复制时不包含原文节选</span>
           <Button variant={target ? "secondary" : "default"} disabled={!data} startIcon={<Copy />} onClick={() => void copy()}>复制简报</Button>
-          {target && <Button disabled={busy || sourceChange} onClick={() => save({ type: "generate", task, target }, close)}>生成一次回复</Button>}
+          {target && <Button disabled={busy || sourceChange} onClick={() => save({ type: "generate", task, target }, close, { onConflict: close, onUncertain: close })}>生成一次回复</Button>}
         </div>
       </div>
     </DialogContent>

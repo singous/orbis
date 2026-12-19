@@ -81,7 +81,11 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
     save(change, receipt => {
       update({ text: "", documentIds: [] });
       if (receipt.task_id) onSaved?.(receipt.task_id);
-    }, current.pending.id, () => update({ pending: null }), () => setRecovering(true));
+    }, {
+      operationId: current.pending.id,
+      onConflict: () => update({ pending: null }),
+      onUncertain: () => setRecovering(true),
+    });
   }
   const placeholder = task ? "补充要求或上下文…" : `想交给${bot.name}什么任务？`;
   return <>

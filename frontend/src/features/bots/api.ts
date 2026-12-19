@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiRequest, workspacePath } from "../../shared/api/api-client";
+import { ApiError, apiRequest, withRequestFeedback, workspacePath } from "../../shared/api/api-client";
 import { authRequestOptions, type AuthRequestOptions } from "../../shared/auth/use-auth-request";
 
 const id = z.string().uuid();
@@ -99,7 +99,7 @@ export function command(auth: AuthRequestOptions, change: Change) {
     case "message": return { url: path(auth, change.task.bot_id, change.task.id) + "/messages", method: "POST", data: { body: change.text, expected_version: change.task.version } };
     case "edit-message": return { url: path(auth, change.task.bot_id, change.task.id) + `/messages/${change.position}`, method: "PUT", data: { body: change.text, expected_version: change.task.version } };
     case "sources": return { url: path(auth, change.task.bot_id, change.task.id) + "/sources", method: "PUT", data: { document_ids: change.ids, expected_version: change.task.version } };
-    case "generate": return { url: path(auth, change.task.bot_id, change.task.id) + "/runs", method: "POST", data: {
+    case "generate": return { runTask: change.task, url: path(auth, change.task.bot_id, change.task.id) + "/runs", method: "POST", data: {
       expected_version: change.task.version, model_id: change.target.id, model_revision: change.target.revision,
     } };
     case "state": return { url: path(auth, change.task.bot_id, change.task.id), method: "PATCH", data: { action: change.action, expected_version: change.task.version } };
@@ -108,11 +108,23 @@ export function command(auth: AuthRequestOptions, change: Change) {
 
 export async function getBotReceipt(auth: AuthRequestOptions, operationId: string, signal: AbortSignal) {
   const url = workspacePath(auth, `/bot-operations/${id.parse(operationId)}`);
-  return receipt.parse(await apiRequest(url, { ...authRequestOptions(auth), feedback: { error: false }, signal }));
+  return receipt.parse(await apiRequest(url, { ...authRequestOptions(auth), feedback: { ...auth.feedback, error: false }, signal, cache: "no-store" }));
 }
 
 export async function submit(auth: AuthRequestOptions, request: ReturnType<typeof command>, operationId: string) {
-  return receipt.parse(await apiRequest(request.url, {
-    ...authRequestOptions(auth), method: request.method, body: { ...request.data, operation_id: operationId },
-  }));
+  return withRequestFeedback(auth, async scoped => {
+    try {
+      return receipt.parse(await apiRequest(request.url, {
+        ...authRequestOptions(scoped), method: request.method, body: { ...request.data, operation_id: operationId },
+      }));
+    } catch (error) {
+      // A disconnected client cannot infer whether a potentially billable run
+      // was already accepted. Read its receipt once and never replay the POST.
+      const task = request.runTask;
+      if (!task || scoped.canNotify?.() === false || (error instanceof ApiError && error.status < 500)) throw error;
+      const saved = await getBotReceipt(scoped, operationId, AbortSignal.timeout(5000)).catch(() => null);
+      if (saved?.task_id === task.id && saved.bot_id === task.bot_id && saved.version === task.version + 1) return saved;
+      throw error;
+    }
+  });
 }

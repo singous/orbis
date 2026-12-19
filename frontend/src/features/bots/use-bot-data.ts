@@ -43,7 +43,8 @@ export function useBotData(botId: string | undefined, taskId: string | null, arc
   return { roster, profiles, selected, direct, tasks, brief };
 }
 
-export type BotSave = (input: Change, onSuccess?: (receipt: Receipt) => void, operationId?: string, onConflict?: () => void, onUncertain?: () => void) => void;
+type SaveOptions = { operationId?: string; onConflict?: () => void; onUncertain?: () => void };
+export type BotSave = (input: Change, onSuccess?: (receipt: Receipt) => void, options?: SaveOptions) => void;
 
 export function useBotSave() {
   const auth = useAuthRequest();
@@ -63,14 +64,14 @@ export function useBotSave() {
       last.current = null;
       void refresh();
     },
-    onError: error => {
+    onError: (error, { request }) => {
       if (auth.canNotify?.() === false) return;
       reportError(error);
-      if (error instanceof ApiError && error.status === 409) void refresh();
+      if (request.runTask || (error instanceof ApiError && error.status === 409)) void refresh();
     },
     onSettled: () => { pending.current = false; },
   });
-  const save: BotSave = (input, onSuccess, operationId, onConflict, onUncertain) => {
+  const save: BotSave = (input, onSuccess, { operationId, onConflict, onUncertain } = {}) => {
     if (pending.current) return;
     const request = command(auth, input);
     pending.current = true;
