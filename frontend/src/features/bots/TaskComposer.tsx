@@ -25,7 +25,7 @@ type Props = {
   source?: string;
   save: BotSave;
   busy: boolean;
-  onSaved?: (taskId: string) => void;
+  onSaved?: (taskId: string, review?: boolean) => void;
 };
 
 export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) {
@@ -70,7 +70,7 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
     storeDraft(key, next);
     setDraft(next);
   }
-  function commit() {
+  function commit(review = false) {
     if (!ready) return;
     const current = pendingDraft(draft, task?.version ?? bot.version);
     setRecovering(false);
@@ -80,7 +80,7 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
       : { type: "draft" as const, bot: { ...bot, version: current.pending.version }, text: draft.text, ids: draft.documentIds };
     save(change, receipt => {
       update({ text: "", documentIds: [] });
-      if (receipt.task_id) onSaved?.(receipt.task_id);
+      if (receipt.task_id) onSaved?.(receipt.task_id, review);
     }, {
       operationId: current.pending.id,
       onConflict: () => update({ pending: null }),
@@ -112,7 +112,12 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {!task && <Button type="button" variant="ghost" size="sm" className="rounded-full text-muted-foreground" startIcon={<Paperclip />} disabled={busy || docs.some(q => q.isPending)} onClick={() => setPicking(true)}>添加文档</Button>}
         <span className="ms-auto text-xs text-muted-foreground">{draft.text.length > 3500 ? `${draft.text.length} / 4000` : ""}</span>
-        <Button type="submit" className="rounded-full px-4" startIcon={<Save />} disabled={!ready}>{check.isFetching ? "正在核实" : draft.pending && !busy ? "重试保存" : task ? "保存补充" : "保存任务"}</Button>
+        <Button type="submit" className="rounded-full" variant={task || (draft.pending && !busy) ? "default" : "ghost"} disabled={!ready}
+          startIcon={task || (draft.pending && !busy) ? <Save /> : undefined}>
+          {check.isFetching ? "正在核实" : draft.pending && !busy ? "重试保存" : task ? "保存补充" : "保存任务"}
+        </Button>
+        {!task && (!draft.pending || busy) && <Button type="button" className="rounded-full px-3" disabled={!ready}
+          onClick={() => commit(true)}>预览发送</Button>}
       </div>
     </form>
     {!task && !draft.text && <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -130,6 +135,6 @@ export function TaskComposer({ bot, task, source, save, busy, onSaved }: Props) 
 export function ComposerFrame({ children }: { children: ReactNode }) {
   return <div className="mx-auto w-full max-w-3xl px-5 pb-5 max-sm:px-3 max-sm:pb-3">
     {children}
-    <p className="mt-3 text-center text-xs text-muted-foreground">仅保存草稿，不会自动执行。</p>
+    <p className="mt-3 text-center text-xs text-muted-foreground">确认生成后才会调用模型。</p>
   </div>;
 }

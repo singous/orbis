@@ -3,7 +3,7 @@ import { cn } from "@orbis/ui/cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@orbis/ui/tooltip";
 import {
   RiArchiveDrawerLine, RiBookOpenLine, RiFileCopy2Fill, RiFileCopy2Line,
-  RiHome4Fill, RiHome4Line, RiPuzzleFill, RiPuzzleLine,
+  RiHome4Fill, RiHome4Line, RiPuzzleLine,
 } from "@remixicon/react";
 import type { ComponentType, ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -84,7 +84,7 @@ export function BusinessRail({ collapsed, onExpand, onClose, children }: { colla
             </TooltipContent>
           </Tooltip>
         ))}
-        {renderLink("/plugins/model-providers", "插件", RiPuzzleLine, RiPuzzleFill)}
+        {renderLink("/plugins/model-providers", "插件", RiPuzzleLine)}
       </nav>
       <div className="rail-bottom mt-auto pt-7"><WorkspaceAccountMenu /></div>
     </aside>

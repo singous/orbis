@@ -105,7 +105,8 @@ function BotWorkspace() {
       if (brief.isError || !brief.data) return <Unavailable onRetry={() => void brief.refetch()} />;
       return <TaskThread key={taskId} bot={selected} brief={brief.data} busy={busy} save={save} />;
     }
-    return <NewTask key={selected.id} bot={selected} busy={busy} save={save} source={source} onSaved={id => navigate(botPath(selected.id, id))} />;
+    return <NewTask key={selected.id} bot={selected} busy={busy} save={save} source={source}
+      onSaved={(id, review) => navigate(botPath(selected.id, id), { state: review ? { reviewTask: id } : null })} />;
   }
 
   return <WorkspaceShell contentLayout="document" sidebar={sidebar}

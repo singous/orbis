@@ -12,6 +12,7 @@ import { showToast } from "../../shared/ui/Toast";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { getTaskContext, type Brief, type Profile, type Task, type TaskContext } from "./api";
 import type { BotSave } from "./use-bot-data";
+import { canManageModels } from "../workspace/capabilities";
 import { BotAvatar } from "./BotAvatar";
 
 export function briefText(name: string, context: TaskContext) {
@@ -29,6 +30,7 @@ export function BriefPreview({ bot, task, open, close, save, busy }: { bot: Prof
   const auth = useAuthRequest();
   const client = useQueryClient();
   const session = useStore(authStore, getAuthSessionKey);
+  const manageModels = useStore(authStore, state => canManageModels(state.workspace));
   const query = useQuery({
     queryKey: ["bot-context", session, open ? task.id : null, task.version],
     enabled: open,
@@ -79,9 +81,10 @@ export function BriefPreview({ bot, task, open, close, save, busy }: { bot: Prof
               {data.messages.map(m => <p className="mt-1 whitespace-pre-wrap" key={m.position}>{m.body}</p>)}</section>
             {data.materials.length > 0 && <section className="grid gap-2">
               <h3 className="font-semibold">参考文档</h3>
-              {data.materials.map(({ source, excerpts }) => <article className="grid min-w-0 gap-1 rounded-xl bg-accent px-4 py-3" key={source.id}>
+              {data.materials.map(({ source, excerpts }, index) => <article className="grid min-w-0 gap-1 rounded-xl bg-accent px-4 py-3" key={source.id}>
                 <Link className="focus-ring flex items-center gap-2 font-medium hover:text-info-foreground" to={`/documents/${source.id}`}>
                   <FileText className="size-4 shrink-0" />
+                  <span className="shrink-0 text-xs text-muted-foreground">[{index + 1}]</span>
                   <span className="min-w-0 truncate">{source.title}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">v{source.version}</span>
                   {source.changed && <span className="shrink-0 text-xs text-info-foreground">已更新</span>}
@@ -96,10 +99,14 @@ export function BriefPreview({ bot, task, open, close, save, busy }: { bot: Prof
           </>}
       </div>
       <div className="grid gap-3">
-        {data && !target && <p className="text-xs text-muted-foreground">尚未接入工作空间模型</p>}
+        {data && !target && <p className="text-xs leading-5 text-muted-foreground">
+          当前空间没有可用的默认语言模型。{manageModels ?
+            <Link className="focus-ring text-info-foreground hover:underline" to="/plugins/model-providers">设置默认模型</Link>
+            : "请联系空间管理员设置。"}
+        </p>}
         {target && <p className="text-xs text-muted-foreground wrap-anywhere">
           {sourceChange ? "请先核对已变化的来源并重新保存文档选择。" :
-            `生成时会将任务、要求与上述节选发送至工作空间模型「${target.name}」，可能消耗用量。`}
+            `将把任务、职责、要求和所列文档节选发送至「${target.name}」，可能产生费用。`}
         </p>}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="me-auto text-xs text-muted-foreground">复制时不包含原文节选</span>

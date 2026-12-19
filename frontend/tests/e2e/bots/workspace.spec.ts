@@ -45,7 +45,9 @@ test("create, edit, choose primary and restore an archived Bot", async ({ reques
 test("keep materials and follow-ups across reloads without starting inference", async ({ page, request }) => {
   const { session, botId } = await createPersonalBot(request);
   const checks: string[] = [];
-  page.on("request", request => { if (request.url().includes("/bot-operations/")) checks.push(request.url()); });
+  page.on("request", request => {
+    if (request.url().includes("/bot-operations/") || new URL(request.url()).pathname.endsWith("/runs")) checks.push(request.url());
+  });
   const title = "验收清单 " + crypto.randomUUID().slice(0, 6);
   const book = await createCollection(request, session, title);
   const doc = await createDocument(request, session, book.id, title);
@@ -83,6 +85,8 @@ test("keep materials and follow-ups across reloads without starting inference", 
   await expect(main).toContainText("未验收项放到待办清单");
   await page.getByRole("button", { name: "查看简报" }).click();
   await expect(page.getByRole("dialog")).toContainText("只使用指定资料");
+  await expect(page.getByRole("link", { name: "设置默认模型" })).toHaveAttribute("href", "/plugins/model-providers");
+  await expect(page.getByRole("button", { name: "生成一次回复" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "管理文档" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "移除 " + title }).click();
@@ -92,7 +96,7 @@ test("keep materials and follow-ups across reloads without starting inference", 
   await expect(message).toHaveCount(0);
   await page.getByRole("button", { name: "重新打开任务" }).click();
   await expect(message).toBeVisible();
-  await expect(main).toContainText("仅保存草稿");
+  await expect(main).toContainText("确认生成后才会调用模型");
   expect(checks).toHaveLength(0);
 });
 
@@ -219,4 +223,25 @@ test("brief preview fetches only requested committed excerpts", async ({ page, r
   expect(contexts).toHaveLength(2);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("region", { name: "任务详情" })).not.toContainText(doc.title);
+});
+
+test("preview saves one draft, never executes and is consumed before reload", async ({ request, page }) => {
+  const { session, botId } = await createPersonalBot(request);
+  const calls: string[] = [];
+  page.on("request", r => { if (r.method() === "POST" && /\/(tasks|runs)$/.test(new URL(r.url()).pathname)) calls.push(new URL(r.url()).pathname); });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openWithSession(page, session, "/bots/" + botId);
+  const review = page.getByRole("button", { name: "预览发送" });
+  await expect(review).toBeDisabled();
+  await page.getByRole("textbox", { name: "任务内容" }).fill("先核对后生成");
+  await review.click();
+  const dialog = page.getByRole("dialog", { name: "任务简报" });
+  await expect(dialog).toContainText("先核对后生成");
+  await expect(dialog).toContainText("当前空间没有可用的默认语言模型");
+  await expect(dialog.getByRole("button", { name: "生成一次回复" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "先核对后生成" })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  expect(calls).toEqual([workspacePath(session, "/bots/" + botId + "/tasks")]);
 });
