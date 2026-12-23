@@ -27,6 +27,7 @@ type Config struct {
 	DatabaseURL         string
 	AutoMigrate         bool
 	SigningKey          string
+	ModelKey            string
 	AccessTTL           time.Duration
 	RefreshTTL          time.Duration
 	ReadTimeout         time.Duration
@@ -58,6 +59,7 @@ func Load() (Config, error) {
 		}
 		c.MaxBodyBytes = n
 	}
+	c.ModelKey = os.Getenv("ORBIS_MODEL_KEY")
 	c.CollaborationURL = os.Getenv("ORBIS_COLLABORATION_URL")
 	c.CollaborationKey = os.Getenv("ORBIS_COLLABORATION_KEY")
 	if v := os.Getenv("ORBIS_STORAGE_DIR"); v != "" {

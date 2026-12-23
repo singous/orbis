@@ -11,10 +11,13 @@ import (
 	"sync"
 
 	"orbis.local/orbis/api"
+	"orbis.local/orbis/internal/app/botmodels"
 	appstore "orbis.local/orbis/internal/app/postgres"
 	"orbis.local/orbis/internal/asset"
 	"orbis.local/orbis/internal/board"
 	boardstore "orbis.local/orbis/internal/board/postgres"
+	"orbis.local/orbis/internal/bot"
+	botstore "orbis.local/orbis/internal/bot/postgres"
 	"orbis.local/orbis/internal/collaborator"
 	collaboratorstore "orbis.local/orbis/internal/collaborator/postgres"
 	"orbis.local/orbis/internal/document"
@@ -24,6 +27,9 @@ import (
 	idstore "orbis.local/orbis/internal/identity/postgres"
 	"orbis.local/orbis/internal/integration"
 	itstore "orbis.local/orbis/internal/integration/postgres"
+	"orbis.local/orbis/internal/models"
+	modelstore "orbis.local/orbis/internal/models/postgres"
+	"orbis.local/orbis/internal/models/protocol"
 	"orbis.local/orbis/internal/platform/clock"
 	"orbis.local/orbis/internal/platform/config"
 	"orbis.local/orbis/internal/platform/database"
@@ -49,6 +55,9 @@ import (
 )
 
 type Application struct {
+	models                 *models.Service
+	stopBots               context.CancelFunc
+	botsDone               chan struct{}
 	collaborationSockets   *httpapi.CollaborationSockets
 	collaborationEngine    *crdtengine.Client
 	collaborationSnapshots *tasks.CollaborationSnapshots
@@ -121,6 +130,14 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 		cfg.LegacyRefreshSecret,
 	)
 	workspaces := workspace.New(appstore.NewWorkspaces(db), wallClock)
+	modelRepo := modelstore.New(db)
+	modelService, err := models.New(modelRepo, workspaces, wallClock, protocol.NewClient(), cfg.ModelKey, logger)
+	if err != nil {
+		return cleanup(err)
+	}
+	if err = modelRepo.RefreshCatalog(ctx); err != nil {
+		return cleanup(fmt.Errorf("refresh model catalog: %w", err))
+	}
 	mailer, err := mailadapter.New(cfg.Mail)
 	if err != nil {
 		return cleanup(err)
@@ -187,9 +204,16 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	}
 	collaborationSockets := httpapi.NewCollaborationSockets()
 	boards := board.New(boardstore.New(db, boardCatalog, security.NewCursorSigner(cfg.SigningKey)), workspaces, wallClock, boardCatalog, boardRenderer)
+	var replies bot.Generator
+	if cfg.ModelKey != "" {
+		replies = botmodels.New(modelService)
+	}
+	bots := bot.New(botstore.New(db), workspaces, wallClock, replies)
 	router, err := httpapi.New(httpapi.Dependencies{
+		Bots:                 bots,
 		Boards:               boards,
 		AgentBoards:          integration.NewBoards(appstore.NewAgentBoards(db, wallClock, cfg.SigningKey, boardCatalog, boardRenderer)),
+		Models:               modelService,
 		QuickNotes:           quicknote.New(quickstore.New(db, engine), workspaces, wallClock),
 		CollaborationSockets: collaborationSockets,
 		Identity:             accounts, Workspaces: workspaces, Documents: documents,
@@ -225,12 +249,26 @@ func newApplication(ctx context.Context, cfg config.Config, logger *slog.Logger,
 	if serve && engine != nil {
 		snapshots = tasks.StartCollaborationSnapshots(ctx, documentRepo, wallClock, logger)
 	}
-	return &Application{Handler: router, pool: pool, objects: objects, assets: assets, imports: importWorkers, versions: versionWorkers, importStore: importsRepo, collaborationEngine: collaborationEngine, collaborationSockets: collaborationSockets, collaborationSnapshots: snapshots}, nil
+	app := &Application{models: modelService, Handler: router, pool: pool, objects: objects, assets: assets, imports: importWorkers, versions: versionWorkers, importStore: importsRepo, collaborationEngine: collaborationEngine, collaborationSockets: collaborationSockets, collaborationSnapshots: snapshots}
+	if serve && replies != nil {
+		owner, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		app.stopBots = cancel
+		app.botsDone = make(chan struct{})
+		go func() { defer close(app.botsDone); bots.Serve(owner, logger) }()
+	}
+	return app, nil
 }
 
 // Close releases the database pool after request processing has stopped.
 func (a *Application) Close() error {
 	a.closeOnce.Do(func() {
+		if a.stopBots != nil {
+			a.stopBots()
+			<-a.botsDone
+		}
+		if a.models != nil {
+			a.models.Close()
+		}
 		if a.collaborationSockets != nil {
 			a.collaborationSockets.Close()
 		}

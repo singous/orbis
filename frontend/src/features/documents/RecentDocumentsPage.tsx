@@ -1,3 +1,4 @@
+import { BotTaskMenuItem } from "../bots/EntryPoints";
 import { Pagination } from "@orbis/ui/pagination";
 import { useSearchParams, Link } from "react-router-dom";
 import { Button } from "@orbis/ui/button";
@@ -117,6 +118,7 @@ export function RecentDocumentsPage() {
                     <DropdownMenuContent align="end" size="sm">
                       <DropdownMenuItem render={<Link to={to} />}><ArrowUpRight aria-hidden="true" />打开文档</DropdownMenuItem>
                       <DropdownMenuItem render={<Link to={`/collections/${note.notebook_id}`} />}><BookOpen aria-hidden="true" />前往笔记本</DropdownMenuItem>
+                      <BotTaskMenuItem documentId={note.id} />
                       <DropdownMenuItem onClick={async () => {
                         try {
                           if (!navigator.clipboard) throw new Error("当前浏览器无法访问剪贴板。");

@@ -52,7 +52,9 @@ type Environment struct {
 	Clock              *Clock
 	OutboxDir          string
 	StorageDir         string
-	contract           routers.Router
+	// Isolated workers in integration tests must use this database's ephemeral vault key.
+	ModelKey string
+	contract routers.Router
 }
 
 type Clock struct{ milliseconds atomic.Int64 }
@@ -148,6 +150,7 @@ func newEnvironment(t *testing.T, enableMail bool, uploadLimit int64, enableQueu
 	}
 	cfg := config.Config{
 		Address: "127.0.0.1:0", DatabaseURL: u.String(), SigningKey: key,
+		ModelKey:  strings.ReplaceAll(uuid.NewString()+uuid.NewString(), "-", ""),
 		AccessTTL: 15 * time.Minute, RefreshTTL: 24 * time.Hour,
 		ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, ShutdownTimeout: 5 * time.Second,
 		MaxBodyBytes: config.DefaultBodyLimit, StorageDirectory: filepath.Join(t.TempDir(), "objects"), MaxUploadBytes: uploadLimit,
@@ -203,7 +206,7 @@ func newEnvironment(t *testing.T, enableMail bool, uploadLimit int64, enableQueu
 	if err != nil {
 		t.Fatal(err)
 	}
-	environment := &Environment{Handler: application.Handler, DB: db, URL: u.String(), contract: contract, Clock: wallClock, OutboxDir: outbox, StorageDir: cfg.StorageDirectory}
+	environment := &Environment{Handler: application.Handler, DB: db, URL: u.String(), contract: contract, Clock: wallClock, OutboxDir: outbox, StorageDir: cfg.StorageDirectory, ModelKey: cfg.ModelKey}
 	environment.CleanupImports = func(ctx context.Context) (int, error) { return application.CleanupImports(ctx) }
 	stopped := false
 	environment.StopApplication = func(t *testing.T) {

@@ -9,7 +9,7 @@ type LoadingStateProps = {
   variant?: "cards" | "rows" | "editor" | "editor-body";
   compact?: boolean;
   delayMs?: number;
-  bones?: "notebook-shelf" | "document-body";
+  bones?: "notebook-shelf" | "document-body" | "model-list";
 };
 
 /** Keep the label accessible whether generated bones are available or not. */

@@ -44,7 +44,7 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await expect(menu).toHaveCount(0);
   await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", `${desktopRailWidth}px`);
   await expect(page.locator(".workspace-sidebar, .workspace-menu-toggle")).toHaveCount(0);
-  await expect(rail.getByRole("link")).toHaveText(["", ""]);
+  await expect(rail.getByRole("link")).toHaveText(["", "", "", ""]);
   await expect(rail.getByRole("link").first()).toHaveAccessibleName("首页");
   await expect(rail.getByRole("link", { name: "在线文档" })).not.toHaveAttribute("aria-current");
   const values = await rail.locator("a").evaluateAll(links => links.map(link => {
@@ -72,12 +72,14 @@ for (const theme of ["light", "dark"]) test(`navigation icons keep native contro
   await rail.getByRole("link", { name: "在线文档" }).click();
   await expect(menu.getByRole("link", { name: "开始" })).toBeVisible();
   await expect(page.locator(".workspace-main-navigation")).toHaveCSS("width", `${documentNavWidth}px`);
-  const bot = rail.getByRole("button", { name: "Bot", exact: true });
+  const bot = rail.getByRole("link", { name: "Bot", exact: true });
   await bot.hover();
-  await expect(page.getByRole("tooltip").filter({ hasText: "搭建自己的智能体" })).toBeVisible();
+  await expect(page.getByRole("tooltip").filter({ hasText: "Bot" })).toBeVisible();
   await bot.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/documents$/);
+  await expect(page).toHaveURL(/\/bots$/);
+  await expect(bot).toHaveAttribute("aria-current", "page");
+  await bot.focus();
   await page.keyboard.press("Tab");
   await expect(rail.getByRole("button", { name: "资产库" })).toBeFocused();
   await expect(page.getByRole("tooltip").filter({ hasText: "资产库 · 暂未开放" })).toBeVisible();

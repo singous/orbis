@@ -2,6 +2,8 @@ import { lazy } from "react";
 import { Navigate, useLocation, type RouteObject } from "react-router-dom";
 import type { WorkspaceLoadingKind } from "../features/workspace/WorkspaceLoadingContent";
 
+const ModelProvidersPage = lazy(() => import("../features/model-providers/ModelProvidersPage"));
+const BotsPage = lazy(() => import("../features/bots/BotsPage"));
 const QuickNotesPage = lazy(() => import("../features/quick-notes/QuickNotesPage").then(module => ({ default: module.QuickNotesPage })));
 const SheetsHome = lazy(() => import("../features/sheets/SheetsHome").then(m => ({default:m.SheetsHome})));
 const SheetPage = lazy(() => import("../features/sheets/SheetPage").then(m => ({default:m.SheetPage})));
@@ -28,6 +30,7 @@ function NotebookShelfRedirect() {
 export type WorkspaceRouteHandle = { workspaceLoading: WorkspaceLoadingKind };
 
 export const workspaceRoutes: (RouteObject & { handle?: WorkspaceRouteHandle })[] = [
+  { path: "/bots/:botId?", element: <BotsPage /> },
   { path: "/documents/quick-notes", element: <QuickNotesPage /> },
   { path: "/sheets", element: <SheetsHome /> },
   { path: "/sheets/:sheetId", element: <SheetPage /> },
@@ -35,6 +38,8 @@ export const workspaceRoutes: (RouteObject & { handle?: WorkspaceRouteHandle })[
   { path: "/search/open", element: <SearchOpenPage /> },
   { path: "/sites", element: <SitesPage /> },
   { path: "/sites/:siteId", element: <SiteEditorPage /> },
+  { path: "/plugins", element: <Navigate to="/plugins/model-providers" replace /> },
+  { path: "/plugins/model-providers", element: <ModelProvidersPage /> },
   { path: "/home", element: <HomePage /> },
   { path: "/documents", element: <DocumentOverviewPage />, handle: { workspaceLoading: "notebook-shelf" } },
   { path: "/documents/recent", element: <RecentDocumentsPage /> },

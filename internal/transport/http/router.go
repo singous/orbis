@@ -15,10 +15,12 @@ import (
 	"orbis.local/orbis/api"
 	"orbis.local/orbis/internal/asset"
 	"orbis.local/orbis/internal/board"
+	"orbis.local/orbis/internal/bot"
 	"orbis.local/orbis/internal/collaborator"
 	"orbis.local/orbis/internal/document"
 	"orbis.local/orbis/internal/identity"
 	"orbis.local/orbis/internal/integration"
+	"orbis.local/orbis/internal/models"
 	"orbis.local/orbis/internal/platform/fault"
 	"orbis.local/orbis/internal/publishing"
 	"orbis.local/orbis/internal/quicknote"
@@ -35,6 +37,8 @@ type SetupService interface {
 }
 
 type Dependencies struct {
+	Models                *models.Service
+	Bots                  *bot.Service
 	Collaborators         *collaborator.Service
 	CollaborationSockets  *CollaborationSockets
 	Imports               *integration.Imports
@@ -206,6 +210,7 @@ func New(deps Dependencies) (*gin.Engine, error) {
 	private.GET("/collaborating-documents/:document_id", h.collaboratingDocument)
 	private.POST("/document-invitations/:token/join", h.joinDocument)
 	scope := private.Group("/workspaces/:workspace_id", h.pathIDs())
+	h.registerModels(scope)
 	docAccess := scope.Group("/documents/:document_id", h.documentAccessScope())
 	docAccess.GET("/assets/:asset_id/content", h.documentAssetContent)
 	docAccess.POST("/assets", h.uploadAsset)
@@ -246,6 +251,7 @@ func New(deps Dependencies) (*gin.Engine, error) {
 	scope.GET("/documents/:document_id/export/markdown", h.exportDocument)
 	scope.HEAD("/documents/:document_id/export/markdown", h.exportDocument)
 	scope.GET("/assets", h.assets)
+	h.botRoutes(scope)
 	scope.GET("/quick-notes", h.quickNotes)
 	scope.POST("/quick-notes", h.writeQuickNote)
 	scope.GET("/quick-notes/summary", h.quickNoteSummary)
