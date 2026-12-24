@@ -172,6 +172,9 @@
   user-select: none;
   min-width: 0;
 }
+:where(.sheet-workspace) .sheet-cell:has(.sheet-people-group) {
+  container-type: inline-size;
+}
 :where(.sheet-workspace) .sheet-cell > span {
   overflow: hidden;
   text-overflow: ellipsis;

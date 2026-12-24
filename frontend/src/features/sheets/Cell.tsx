@@ -4,7 +4,7 @@ import { Progress, ProgressValue } from "@orbis/ui/progress";
 import { Spinner } from "@orbis/ui/spinner";
 import { useQuery } from "@tanstack/react-query";
 import { imageDataURL } from "../../shared/api/blob";
-import { Avatar, AvatarFallback, AvatarImage } from "@orbis/ui/avatar";
+import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@orbis/ui/avatar";
 import { Badge } from "@orbis/ui/badge";
 import { cn } from "@orbis/ui/cn";
 import { sheetActionClassName, sheetMutedClassName } from "./sheet-chrome";
@@ -64,20 +64,38 @@ function MemberPhoto({ id, asset }: { id: string; asset: string }) {
   });
   return photo.data ? <AvatarImage src={photo.data} alt="" draggable={false} /> : null;
 }
-export function PersonChip({ id, label, avatar_asset_id }: {
-  id: string; label: string; avatar_asset_id?: string | null;
-}) {
-  const color = personColor(id);
+type Person = { id: string; label: string; avatar_asset_id?: string | null };
+
+function PersonAvatar({ id, label, avatar_asset_id }: Person) {
+  return (
+    <Avatar size="sm" aria-hidden="true">
+      {avatar_asset_id && <MemberPhoto id={id} asset={avatar_asset_id} />}
+      <AvatarFallback style={{ backgroundColor: `var(--sheet-ink-${personColor(id)})`, color: "var(--card)" }}>
+        {[...label][0]?.toUpperCase()}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
+export function PersonChip(person: Person) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
-      <Avatar size="sm" aria-hidden="true">
-        {avatar_asset_id && <MemberPhoto id={id} asset={avatar_asset_id} />}
-        <AvatarFallback style={{ backgroundColor: `var(--sheet-ink-${color})`, color: "var(--card)" }}>
-          {[...label][0]?.toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
-      <span className="sheet-person-name truncate">{label}</span>
+      <PersonAvatar {...person} />
+      <span className="sheet-person-name truncate">{person.label}</span>
     </span>
+  );
+}
+
+const MAX_VISIBLE_PEOPLE = 3;
+
+function PeopleGroup({ people }: { people: Person[] }) {
+  const names = people.map(person => person.label).join("、");
+  const more = people.length - MAX_VISIBLE_PEOPLE;
+  return (
+    <AvatarGroup role="img" aria-label={names} title={names} className="sheet-people-group items-center @max-[100px]:-space-x-3">
+      {people.slice(0, MAX_VISIBLE_PEOPLE).map(person => <PersonAvatar key={person.id} {...person} />)}
+      {more > 0 && <AvatarGroupCount className="text-[11px] font-medium tabular-nums">+{more}</AvatarGroupCount>}
+    </AvatarGroup>
   );
 }
 
@@ -244,12 +262,13 @@ export const CellValue = memo(function CellValue({
     field.kind === "updated_by"
   ) {
     const ids = Array.isArray(value) ? value : [String(value)];
+    const people = ids.map(id => field.options.find(o => o.id === id) ?? { id, label: "成员" });
+    if (!people.length) return null;
+    if (people.length === 1) return <PersonChip {...people[0]} />;
+    if (!expanded) return <PeopleGroup people={people} />;
     return (
-      <span className={cn("inline-flex min-w-0 items-center gap-1.5", expanded && "flex-wrap")}>
-        {ids.map(id => {
-          const member = field.options.find(o => o.id === id);
-          return <PersonChip key={id} id={id} label={member?.label ?? "成员"} avatar_asset_id={member?.avatar_asset_id} />;
-        })}
+      <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+        {people.map(person => <PersonChip key={person.id} {...person} />)}
       </span>
     );
   }
