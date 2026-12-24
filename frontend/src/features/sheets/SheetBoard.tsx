@@ -4,6 +4,7 @@ import { Pagination } from "@orbis/ui/pagination";
 import "./grid.css";
 import { cn } from "@orbis/ui/cn";
 import { sheetMutedClassName } from "./sheet-chrome";
+import { ApiError } from "../../shared/api/api-client";
 import { reportError } from "../../shared/api/request-feedback";
 import { useQuery } from "@tanstack/react-query";
 import { ActiveViewOnly } from "./SheetViewPanels";
@@ -28,6 +29,7 @@ import {
   type Value,
   type View,
 } from "./model";
+import { queryVersion } from "./sheet-cache";
 import { boardColumnQuery, type SheetController } from "./use-sheet";
 
 const INLINE_TEXT_LIMIT = 12;
@@ -57,6 +59,7 @@ const BoardCell = memo(function BoardCell({
   const trigger = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   const saving = useRef(false);
+  const editingVersion = useRef(row.version);
   const control = cellEditorKind(field.kind);
   const editable = !readOnly && control !== "readonly";
   const direct = control === "rating" || control === "progress" || control === "checkbox";
@@ -67,6 +70,7 @@ const BoardCell = memo(function BoardCell({
   }, [editing]);
   function edit() {
     if (!editable || busy || editing || direct) return;
+    editingVersion.current = row.version;
     setValue(raw);
     setEditHeight(cell.current?.getBoundingClientRect().height ?? 24);
   }
@@ -80,7 +84,7 @@ const BoardCell = memo(function BoardCell({
       }
       const result = typeof next === "string" && control === "number" ? parseCell(field, next) : next;
       if (JSON.stringify(result) !== JSON.stringify(raw)) {
-        await change([{ id: row.id, version: row.version, values: { [field.id]: result } }]);
+        await change([{ id: row.id, version: editing ? editingVersion.current : row.version, values: { [field.id]: result } }]);
       }
       setEditHeight(null);
       return true;
@@ -169,12 +173,12 @@ function ColumnRecords({
     [cursor, setCursor] = useState(""),
     [previous, setPrevious] = useState<string[]>([]),
     scroll = useRef<HTMLDivElement>(null);
-  const cursorScope = JSON.stringify([view.id, c.meta.data!.version, c.meta.data!.order_revision ?? 0, c.search]);
+  const cursorScope = JSON.stringify([view.id, queryVersion(c.meta.data, view), c.meta.data!.order_revision ?? 0, c.search]);
   const previousScope = useRef(cursorScope);
   const currentCursor = previousScope.current === cursorScope ? cursor : "";
-  const column = boardColumnQuery(c.api, c.auth.workspaceId, c.meta.data!, view.id, c.search, group.id, currentCursor);
+  const column = boardColumnQuery(c.api, c.auth.workspaceId, c.meta.data!, view, c.search, group.id, currentCursor);
   const query = useQuery(column);
-  const rows = query.data?.items ?? [];
+  const rows = query.data?.items.map(c.overlay) ?? [];
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroll.current,
@@ -184,12 +188,13 @@ function ColumnRecords({
   });
   useViewScroll(scroll);
   useEffect(() => {
-    if (previousScope.current === cursorScope) return;
+    const expired = currentCursor && query.error instanceof ApiError && query.error.status === 422;
+    if (previousScope.current === cursorScope && !expired) return;
     previousScope.current = cursorScope;
     scroll.current?.scrollTo({ top: 0 });
     setCursor("");
     setPrevious([]);
-  }, [cursorScope]);
+  }, [cursorScope, currentCursor, query.error]);
   function goToPage(next: string) {
     scroll.current?.scrollTo({ top: 0 });
     setCursor(next);

@@ -348,7 +348,7 @@ export function SheetWorkspace({
           </section></DraftActions> : null;
   const recordStatus = !activeForm && c.pages.isError ? "读取记录失败" : undefined;
   const saveStatus: DocumentStatusState = c.error ? "error"
-    : c.busy ? "saving"
+    : c.saving ? "saving"
     : c.hasPending || cellDirty ? "dirty"
     : recordStatus ? "error"
     : !activeForm && (c.pages.isLoading || (view.kind === "kanban" && c.stats.isLoading)) ? "loading"
@@ -432,7 +432,7 @@ export function SheetWorkspace({
       onSelect={choose}
       onIntent={c.prefetchView}
       onMenu={setMenu}
-      status={embedded ? (!canEdit ? "只读" : c.error ? "保存失败" : c.busy ? "保存中…" : c.hasPending || cellDirty ? "待保存" : "已保存") : undefined}
+      status={embedded ? (!canEdit ? "只读" : c.error ? "保存失败" : c.saving ? "保存中…" : c.hasPending || cellDirty ? "待保存" : "已保存") : undefined}
     />
   );
   const content = (
@@ -469,7 +469,8 @@ export function SheetWorkspace({
             inputs={[
               sheet, view, fields, canEdit, query, fieldEdit, c.auth, c.change, c.busy, c.hasPending,
               c.pages.data, c.stats.data, c.pages.isLoading, c.pages.isFetchingNextPage, c.pages.hasNextPage,
-              c.pages.fetchNextPage, c.confirmedRows, c.discardVersion,
+              c.pages.fetchNextPage, c.pages.fetchPreviousPage, c.pages.hasPreviousPage, c.pages.isFetchingPreviousPage,
+              c.confirmedRows, c.discardVersion, c.overlay,
             ]}>
             {view.kind === "grid" ? (
               <SheetGrid
@@ -523,8 +524,10 @@ export function SheetWorkspace({
                 onDraftChange={setCellDirty}
                 onAdd={addRecord}
                 hasMore={c.pages.hasNextPage}
-                loading={c.pages.isLoading || c.pages.isFetchingNextPage}
-                onMore={() => c.pages.fetchNextPage()}
+                loading={c.pages.isLoading || c.pages.isFetchingNextPage || c.pages.isFetchingPreviousPage}
+                onMore={() => c.pages.fetchNextPage({ cancelRefetch: false })}
+                onPrevious={c.pages.hasPreviousPage ? () => c.pages.fetchPreviousPage({ cancelRefetch: false }) : undefined}
+                loadRecord={c.loadRecord}
                 onError={fail}
               />
             ) : (
@@ -582,6 +585,7 @@ export function SheetWorkspace({
       )}
       {record && <SheetRecordDrawer title={sheet.title} view={view} fields={fields}
         row={c.rows.find(row => row.id === record.row.id) ?? record.row}
+        detail={c.detailOptions(record.row.id)} overlay={c.overlay}
         column={record.column} trigger={record.trigger} onClose={() => setRecord(null)} />}
     </div>
   );

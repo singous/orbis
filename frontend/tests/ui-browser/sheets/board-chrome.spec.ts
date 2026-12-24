@@ -29,7 +29,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
         const body = request.postDataJSON();
         writes.push(body);
         row = { ...row, version: row.version + 1, values: { ...row.values, ...body.records[0].values } };
-        data = { records: [row], deleted: [] };
+        data = { records: [row], deleted: [], data_revision: writes.length + 1, order_revision: 0 };
       } else if (url.pathname.endsWith("/sheets/board-sheet") && request.method() === "PUT") {
         const body = request.postDataJSON();
         definitions.push(body);
@@ -40,7 +40,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
         reads.push(url);
         const group = url.searchParams.get("group"), next = url.searchParams.get("cursor") === "next";
         const items = group === null ? [row] : group === row.values.status ? next ? [{ ...row, id: "next-row", values: { ...row.values, name: "下一页记录" } }] : [row] : [];
-        data = { items, next_cursor: group === "todo" && row.values.status === "todo" && !next ? "next" : "", schema_version: 2, duplicate_ids: {} };
+        data = { items, previous_cursor: "", next_cursor: group === "todo" && row.values.status === "todo" && !next ? "next" : "", schema_version: 2, duplicate_ids: {} };
       } else if (url.pathname.endsWith("/sheets/board-sheet/stats")) data = { total: 1, groups: [{ value: row.values.status, count: 1 }] };
       else if (url.pathname.endsWith(`/collections/${notebook.id}`)) data = notebook;
       await route.fulfill({ json: { code: "OK", message: "", request_id: "sheet-board-ui", data } });

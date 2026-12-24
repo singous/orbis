@@ -70,7 +70,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
           await route.fulfill({ status: 503, json: { code: "UNAVAILABLE", message: "请重试原记录操作", request_id: "sheet-chrome", data: null } });
           return;
         }
-        data = { records: body.records.map((record: { id: string; values: Record<string, unknown> }) => ({ ...records[0], id: record.id, version: 1, values: record.values })), deleted: [] };
+        data = { records: body.records.map((record: { id: string; values: Record<string, unknown> }) => ({ ...records[0], id: record.id, version: 1, values: record.values })), deleted: [], data_revision: changes.length + 1, order_revision: 0 };
       } else if (url.pathname.endsWith("/sheets/sheet-1") && request.method() === "PUT") {
         const body = request.postDataJSON();
         updates.push(body);

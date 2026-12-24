@@ -101,6 +101,8 @@ export function SheetGrid({
   hasMore,
   loading,
   onMore,
+  onPrevious,
+  loadRecord,
   onError,
   manualOrder = true,
 }: {
@@ -120,7 +122,7 @@ export function SheetGrid({
   busy: boolean;
   hasPending: boolean;
   auth: AuthRequestOptions;
-  onChange: (patches: Patch[]) => Promise<unknown>;
+  onChange: (patches: Patch[]) => Promise<void>;
   onFieldMenu: (f: Field, anchor: Anchor) => void;
   onNewField: (anchor: Anchor) => void;
   onWidth: (id: string, width: number) => void;
@@ -131,6 +133,8 @@ export function SheetGrid({
   hasMore: boolean;
   loading: boolean;
   onMore: () => Promise<unknown>;
+  onPrevious?: () => Promise<unknown>;
+  loadRecord?: (row: Row) => Promise<Row>;
   onError: (error: unknown) => void;
 }) {
   const [rowHeaderWidth, setRowHeaderWidth] = useState(ROW_HEADER_WIDTH);
@@ -181,7 +185,6 @@ export function SheetGrid({
       if (row) void onChange([{ id, version: row.version, ...(after ? { after_id: target } : { before_id: target }) }]).catch(onError);
     });
   });
-  const committedRows = useRef(new Map<string, Row>());
   const cellDraftKey = `${draftKey}:cell`;
   const restored = useRef(false);
   const [orphanDraft, setOrphanDraft] = useState<CellDraft | null>(null);
@@ -267,14 +270,21 @@ export function SheetGrid({
   });
   useLayoutEffect(() => {
     const previous = previousOrder.current;
-    // Coordinate selections must never silently point at a different record or field.
-    if (
-      previous.rows.some((id, i) => rows[i]?.id !== id) ||
-      previous.fields.some((id, i) => fields[i]?.id !== id)
-    ) {
-      setStart(null);
-      setEnd(null);
-      setSelected(new Set());
+    // Preserve selection through prepends and eviction by record identity.
+    // A partial range is cleared instead of selecting unrelated cells.
+    if (previous.rows.some((id, i) => rows[i]?.id !== id) ||
+        previous.fields.some((id, i) => fields[i]?.id !== id)) {
+      const positions = new Map(rows.map((row, i) => [row.id, i]));
+      const remap = (point: Point | null) => {
+        if (!point) return null;
+        const row = positions.get(previous.rows[point.row]);
+        const col = fields.findIndex(field => field.id === previous.fields[point.col]);
+        return row === undefined || col < 0 ? null : { row, col };
+      };
+      const from = remap(start), to = remap(end);
+      setStart(from && to ? from : null);
+      setEnd(from && to ? to : null);
+      setSelected(old => new Set([...old].filter(id => positions.has(id))));
       dragging.current = false;
     }
     previousOrder.current = {
@@ -323,9 +333,13 @@ export function SheetGrid({
     last: string;
     count: number;
   } | null>(null);
-  async function more() {
+  const fetchingWindow = useRef(false);
+  const previousTop = useRef(0);
+  function captureAnchor() {
     const top = scroller.current?.scrollTop ?? 0;
-    const first = virtualRows.getVirtualItems().find((item) => item.end > top);
+    // The DOM can jump farther than the overscan region before the next
+    // virtualizer render. Look up the actual offset in the full measurements.
+    const first = virtualRows.getVirtualItemForOffset(top);
     if (first && items[first.index] && loadedRows.length)
       pagingAnchor.current = {
         id: items[first.index].key,
@@ -334,11 +348,34 @@ export function SheetGrid({
         last: loadedRows.at(-1)!.id,
         count: loadedRows.length,
       };
+  }
+  async function more(backward = false) {
+    const fetch = backward ? onPrevious : hasMore ? onMore : undefined;
+    if (!fetch || loading || fetchingWindow.current) return;
+    fetchingWindow.current = true;
+    captureAnchor();
     try {
-      await onMore();
+      await fetch();
     } catch (e) {
+      pagingAnchor.current = null;
       onError(e);
+    } finally {
+      fetchingWindow.current = false;
     }
+  }
+  function onScroll() {
+    const node = scroller.current;
+    if (!node || !node.clientHeight) return;
+    const top = node.scrollTop, delta = top - previousTop.current;
+    previousTop.current = top;
+    if (fetchingWindow.current) {
+      // Continue following the reader while a slow page is in flight.
+      captureAnchor();
+      return;
+    }
+    const margin = Math.max(node.clientHeight, view.row_height * 12);
+    if (delta < 0 && top < margin && onPrevious) void more(true);
+    if (delta > 0 && node.scrollHeight - top - node.clientHeight < margin && hasMore) void more();
   }
   useLayoutEffect(() => {
     const anchor = pagingAnchor.current;
@@ -351,11 +388,12 @@ export function SheetGrid({
     )
       return;
     const index = items.findIndex(item => item.key === anchor.id);
-    if (index >= 0) {
+    if (index >= 0 && loadedRows[0].id !== anchor.first) {
       let top = 0;
       for (let i = 0; i < index; i++)
         top += items[i].height;
-      virtualRows.scrollToOffset(Math.max(0, top + anchor.offset));
+      previousTop.current = Math.max(0, top + anchor.offset);
+      virtualRows.scrollToOffset(previousTop.current);
     }
     pagingAnchor.current = null;
   }, [items, loadedRows]);
@@ -379,10 +417,7 @@ export function SheetGrid({
       onError("请先保存、导出或放弃上次的单元格草稿。");
       return;
     }
-    const source = rows[p.row],
-      field = fields[p.col];
-    const local = source && committedRows.current.get(source.id);
-    const row = local && local.version > source.version ? local : source;
+    const row = rows[p.row], field = fields[p.col];
     if (!row || !field || readOnly || busy || KINDS[field.kind].system) return;
     const existing = readCellDraft(cellDraftKey);
     if (
@@ -465,26 +500,16 @@ export function SheetGrid({
         }
         if (typeof nextValue === "string" && KINDS[active.field.kind].numeric)
           nextValue = parseCell(active.field, nextValue);
-        let saved: Row | undefined;
+        let projected = active.row;
         if (
           JSON.stringify(nextValue) !==
           JSON.stringify(active.row.values[active.field.id] ?? null)
         ) {
-          const result = (await latest.current.onChange([
-            {
-              id: active.row.id,
-              version: active.row.version,
-              values: { [active.field.id]: nextValue },
-            },
-          ])) as { records: Row[] } | undefined;
-          saved = result?.records.find((r) => r.id === active.row.id);
-          if (saved) {
-            committedRows.current.set(saved.id, saved);
-            if (committedRows.current.size > 200)
-              committedRows.current.delete(
-                committedRows.current.keys().next().value!,
-              );
-          }
+          const values = { [active.field.id]: nextValue };
+          await latest.current.onChange([{ id: active.row.id, version: active.row.version, values }]);
+          // Admission means the journal is durable, not that the server replied.
+          // Tab may open the next cell before React renders the pending overlay.
+          projected = { ...active.row, version: active.row.version + 1, values: { ...active.row.values, ...values } };
         }
         const newerDraft = latest.current.editing;
         if (
@@ -492,7 +517,7 @@ export function SheetGrid({
           newerDraft.field.id === active.field.id &&
           JSON.stringify(newerDraft.value) !== JSON.stringify(active.value)
         ) {
-          setEditing({ ...newerDraft, row: saved ?? newerDraft.row });
+          setEditing({ ...newerDraft, row: projected });
           return false;
         }
         latest.current.editing = null;
@@ -530,7 +555,7 @@ export function SheetGrid({
               columns.scrollToIndex(next.col, { align: "auto" });
               const target = latest.current.rows[next.row],
                 field = latest.current.fields[next.col];
-              const record = saved?.id === target.id ? saved : target;
+              const record = projected.id === target.id ? projected : target;
               if (!KINDS[field.kind].system && field.kind !== "checkbox")
                 setEditing({
                   row: record,
@@ -738,6 +763,7 @@ export function SheetGrid({
         aria-rowcount={ariaRows}
         aria-colcount={columnCount}
         tabIndex={0}
+        onScroll={onScroll}
         onKeyDown={keyboard}
         onCopy={(event) => {
           if (editing) return;
@@ -1102,7 +1128,11 @@ export function SheetGrid({
         onCopy={() => { void navigator.clipboard.writeText(copyText()).catch(onError); }}
         onPaste={() => { void navigator.clipboard.readText().then(pasteText).catch(() => onError("浏览器无法读取剪贴板，请使用 Ctrl+V 或 Command+V 粘贴")); }}
         onInsert={(before, count) => { void onChange(Array.from({ length: count }, () => ({ id: newUUID(), version: 0, values: {}, ...(before ? { before_id: contextMenu.rowID } : { after_id: contextMenu.rowID }) }))).catch(onError); }}
-        onDuplicate={() => { const row = currentRow(contextMenu.rowID); if (row) void onChange([duplicateRecord(row, allFields, manualOrder)]).catch(onError); }}
+        onDuplicate={() => {
+          const row = currentRow(contextMenu.rowID);
+          if (row) void (loadRecord?.(row) ?? Promise.resolve(row))
+            .then(full => onChange([duplicateRecord(full, allFields, manualOrder)])).catch(onError);
+        }}
         onInspect={() => { const row = currentRow(contextMenu.rowID); if (row) onInspect({ row, trigger: scroller.current }); }} onDelete={menuDelete} />}
       <SheetSummary view={view} groupField={groupField} total={total} groups={groupCounts}
         selection={selected.size ? `已选择 ${selected.size} 条记录` : bounds

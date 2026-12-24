@@ -21,7 +21,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function mount(readOnly = false) {
   const change = vi.fn().mockResolvedValue({ records: [{ ...row, version: 3 }] });
   const onRecord = vi.fn();
-  const controller = { auth: { accessToken: "a", refreshToken: null, workspaceId: "workspace", onTokenRefresh: () => {}, onUnauthorized: () => {} }, view, busy: false, search: "", api: { records: vi.fn() }, meta: { data: { id: "sheet", version: 1 } }, stats: { data: { groups: [] } }, change } as unknown as SheetController;
+  const controller = { overlay: (row: Row) => row, auth: { accessToken: "a", refreshToken: null, workspaceId: "workspace", onTokenRefresh: () => {}, onUnauthorized: () => {} }, view, busy: false, search: "", api: { records: vi.fn() }, meta: { data: { id: "sheet", version: 1 } }, stats: { data: { groups: [] } }, change } as unknown as SheetController;
   render(<SheetBoard controller={controller} fields={[name, flag, progress, rating, hours, group]} readOnly={readOnly} onRecord={onRecord} />);
   return { change, onRecord };
 }

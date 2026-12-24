@@ -5,6 +5,7 @@
   flex: 1;
 }
 :where(.sheet-workspace) .sheet-grid-scroll {
+  overflow-anchor: none;
   flex: 1;
   overflow: auto;
   position: relative;

@@ -15,7 +15,7 @@ async function openSheet(page: Page, failSave = false) {
       if (failSave) return route.fulfill({ status: 422, json: { code: "VALIDATION_ERROR", message: "保存设置失败，请重试", request_id: "e2e-settings-failure", data: null } });
       sheet = { ...sheet, ...body, version: sheet.version + 1 };
     }
-    const data = path.endsWith("/records") ? { items: records.map(record => ({ ...record, values: { ...record.values, number: null } })), next_cursor: "", schema_version: sheet.schema_version, duplicate_ids: {} } : sheetReadData(path, sheet);
+    const data = path.endsWith("/records") ? { items: records.map(record => ({ ...record, values: { ...record.values, number: null } })), previous_cursor: "", next_cursor: "", schema_version: sheet.schema_version, duplicate_ids: {} } : sheetReadData(path, sheet);
     await route.fulfill({ json: { code: "OK", message: "", request_id: "e2e-sheet-consumers", data } });
   });
   await mountWorkspace(page);

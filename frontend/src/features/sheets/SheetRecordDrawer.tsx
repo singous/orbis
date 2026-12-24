@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Button } from "@orbis/ui/button";
 import { cn } from "@orbis/ui/cn";
 import { Table2, X } from "@orbis/ui/icons";
@@ -7,7 +7,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import { CellValue } from "./Cell";
 import { FieldIcon } from "./FieldIcon";
 import type { Field, Row, View } from "./model";
-import type { boardColumnQuery } from "./use-sheet";
+import type { boardColumnQuery, SheetController } from "./use-sheet";
 
 export type RecordTarget = {
   row: Row;
@@ -19,18 +19,23 @@ type Props = RecordTarget & {
   title: string;
   view: View;
   fields: Field[];
+  detail: ReturnType<SheetController["detailOptions"]>;
+  overlay: SheetController["overlay"];
   onClose: () => void;
 };
 
-export function SheetRecordDrawer({ title, view, fields, row, trigger, column, onClose }: Props) {
+export function SheetRecordDrawer({ title, view, fields, row, trigger, column, detail, overlay, onClose }: Props) {
   // 抽屉在选择记录时才挂载，先让 Sheet 接收到从关闭到打开的状态变化。
   const [open, setOpen] = useState(false);
   useLayoutEffect(() => setOpen(true), []);
 
-  // 订阅已打开的看板列，复用卡片的分页数据，不为详情单独发起加载。
+  // 先呈现已有列。记录投影缺少隐藏字段时，才补取这一行。
   const queries = column ? [{ ...column, enabled: false }] : [];
   const [source] = useQueries({ queries });
-  const current = source?.data?.items.find(item => item.id === row.id) ?? row;
+  const visible = source?.data?.items.find(item => item.id === row.id) ?? row;
+  const missing = fields.some(field => !(field.id in visible.values));
+  const full = useQuery({ ...detail, enabled: missing });
+  const current = overlay(full.data && full.data.version >= visible.version ? full.data : visible);
   // 先沿用当前视图的字段顺序，隐藏列也可在详情中查看。
   const byId = new Map(fields.map(field => [field.id, field]));
   const ordered = view.field_ids.flatMap(id => {
@@ -65,7 +70,11 @@ export function SheetRecordDrawer({ title, view, fields, row, trigger, column, o
             </dt>
             <dd className={cn("min-w-0 whitespace-pre-wrap text-foreground [overflow-wrap:anywhere] [&>a]:text-(--ob-icon-blue) [&>a]:hover:underline",
               primary ? "text-xl leading-7 font-semibold" : "text-sm leading-5")}>
-              {empty && field.kind !== "checkbox"
+              {!(field.id in current.values) && missing
+                ? full.isError
+                  ? <Button size="sm" variant="ghost" onClick={() => void full.refetch()}>重试加载</Button>
+                  : <span className="text-muted-foreground">加载中…</span>
+                : empty && field.kind !== "checkbox"
                 ? <span className="text-muted-foreground">—</span>
                 : <CellValue field={field} value={value} expanded />}
             </dd>

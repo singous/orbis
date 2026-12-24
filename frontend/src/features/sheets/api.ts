@@ -21,10 +21,12 @@ import {
 const pageSchema = z.object({
   duplicate_ids: z.record(z.array(z.string())).default({}),
   items: z.array(recordSchema),
+  previous_cursor: z.string(),
   next_cursor: z.string(),
   schema_version: z.number(),
 });
 export type RecordPage = z.infer<typeof pageSchema>;
+export type OrderAnchor = { id: string; side: "at" | "after" | "before"; revision: number };
 export function sheetAPI(auth: AuthRequestOptions) {
   const request = (
     path: string,
@@ -87,12 +89,25 @@ export function sheetAPI(auth: AuthRequestOptions) {
       search = "",
       group?: string,
       signal?: AbortSignal,
+      anchor?: OrderAnchor,
     ) => {
-      const p = new URLSearchParams({ view, cursor, search, limit: "100" });
+      const p = new URLSearchParams({ view, cursor, search, projection: "view", limit: "100" });
       if (group !== undefined) p.set("group", group || "");
+      if (anchor) {
+        p.set("anchor_id", anchor.id);
+        p.set("anchor_side", anchor.side);
+        p.set("order_revision", String(anchor.revision));
+      }
       return pageSchema.parse(
         await request(`/${id}/records?${p}`, "GET", undefined, signal),
       );
+    },
+    record: async (id: string, recordId: string, signal?: AbortSignal) => {
+      const page = pageSchema.parse(
+        await request(`/${id}/records?${new URLSearchParams({ record_id: recordId })}`, "GET", undefined, signal),
+      );
+      if (page.items.length !== 1 || page.items[0].id !== recordId) throw new Error("未找到记录");
+      return page.items[0];
     },
     stats: async (
       id: string,
@@ -118,6 +133,8 @@ export function sheetAPI(auth: AuthRequestOptions) {
         .object({
           records: z.array(recordSchema),
           deleted: z.array(z.string()),
+          data_revision: z.number(),
+          order_revision: z.number(),
         })
         .parse(await request(`/${id}/changes`, "POST", changes)),
     forms: async (id: string, signal?: AbortSignal) =>
@@ -128,6 +145,8 @@ export function sheetAPI(auth: AuthRequestOptions) {
       formSchema.parse(await request(`/${id}/forms`, "PUT", form)),
   };
 }
+export type ChangeReceipt = Awaited<ReturnType<ReturnType<typeof sheetAPI>["change"]>>;
+
 export async function readPublicForm(token: string, signal?: AbortSignal) {
   return z
     .object({

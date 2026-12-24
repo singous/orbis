@@ -67,14 +67,14 @@ export async function openGroupedSheet(page: Page, views = [grid, board], source
       data = sheet;
     } else if (pathname.endsWith("/changes")) {
       writes.push(request.postDataJSON());
-      data = { records: [], deleted: [] };
+      data = { records: [], deleted: [], data_revision: writes.length + 1, order_revision: 0 };
     } else if (pathname.endsWith("/stats")) {
       const options = kanban ? progress : priority;
       data = { total: rows.length, groups: options.map(option => ({
         value: option.id, count: rows.filter(row => row.values[kanban ? "status" : "priority"] === option.id).length,
       })) };
     } else if (pathname.endsWith("/records")) {
-      data = { items: group === null ? rows : rows.filter(row => row.values.status === group), next_cursor: "", schema_version: 1, duplicate_ids: {} };
+      data = { items: group === null ? rows : rows.filter(row => row.values.status === group), previous_cursor: "", next_cursor: "", schema_version: 1, duplicate_ids: {} };
     } else if (pathname.endsWith("/" + sheet.id)) data = sheet;
     else return route.fallback();
     await route.fulfill({ json: { code: "OK", message: "", request_id: "sheet-layout", data } });
