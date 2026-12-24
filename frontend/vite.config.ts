@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -37,7 +38,8 @@ export default defineConfig({
     react(),
     tailwindcss({ optimize: false }),
     themeScopes(),
-    !process.env.VITEST && boneyardPlugin({ routes: ["/__bones"], out: "./src/shared/ui/bones", breakpoints: [390, 768, 1024, 1280, 1440] }),
+    // 骨架屏快照已随源码提供。未安装采集工具时，开发服务器无需启动浏览器。
+    !process.env.VITEST && existsSync(new URL("./node_modules/playwright/package.json", import.meta.url)) && boneyardPlugin({ routes: ["/__bones"], out: "./src/shared/ui/bones", breakpoints: [390, 768, 1024, 1280, 1440] }),
   ],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
