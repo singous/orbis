@@ -432,6 +432,20 @@ export function SheetWorkspace({
       rename={rename}
       onRename={setRename}
       onSaveName={next => void saveView(next).then(() => setRename(null)).catch(fail)}
+      onOrder={c.busy || c.hasPending ? undefined : async views => {
+        await preparePendingNavigation();
+        // A URL without a view selects the first tab. Pin its current identity
+        // before changing the order, without adding a browser history entry.
+        if (selectedView !== view.id && !activeForm && views[0].id !== view.id) {
+          if (embedded) setLocalView(view.id);
+          else {
+            const next = new URLSearchParams(params);
+            next.set("view", view.id);
+            setParams(next, { replace: true });
+          }
+        }
+        return c.update({ ...sheet, definition: { ...sheet.definition, views } });
+      }}
       onSelect={choose}
       onIntent={c.prefetchView}
       onMenu={setMenu}

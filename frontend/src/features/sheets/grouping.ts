@@ -1,3 +1,4 @@
+import { moveRelative } from "./relative-order";
 import type { Field, Kind, Value, View } from "./model";
 
 export type BoardGroup = Field["options"][number] & { missing?: boolean };
@@ -43,12 +44,7 @@ export function boardGroups(view: View, field: Field, counts: { value: string; c
 }
 
 export function moveGroup(groups: BoardGroup[], id: string, target: string, after: boolean) {
-  if (id === target || !groups.some(group => group.id === id)) return;
-  const ids = groups.map(group => group.id).filter(key => key !== id);
-  const index = ids.indexOf(target);
-  if (index === -1) return;
-  ids.splice(index + Number(after), 0, id);
-  return ids.some((key, i) => key !== groups[i].id) ? ids : undefined;
+  return moveRelative(groups, id, target, after)?.map(group => group.id);
 }
 
 export function groupValue(field: Field, id: string, previous?: Value, source?: string): Value {

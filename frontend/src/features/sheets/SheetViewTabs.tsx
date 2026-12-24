@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@orbis/ui/cn";
 import { Button } from "@orbis/ui/button";
 import { FileInput, MoreVertical, Plus, SquareKanban, Table2 } from "@orbis/ui/icons";
@@ -8,6 +8,9 @@ import { Tabs, TabsList, TabsTrigger } from "@orbis/ui/tabs";
 import type { Form, View } from "./model";
 import { anchorAt } from "./Popover";
 import type { SheetMenu } from "./SheetWorkspaceMenu";
+import { moveRelative } from "./relative-order";
+import { usePointerReorder } from "./use-pointer-reorder";
+import { reportError } from "../../shared/api/request-feedback";
 import { SolidIcon } from "./FieldIcon";
 import { sheetViewBarClassName } from "./sheet-chrome";
 
@@ -20,6 +23,7 @@ type Props = {
   rename: View | null;
   onRename: (next: View | null) => void;
   onSaveName: (next: View) => void;
+  onOrder?: (next: View[]) => Promise<unknown>;
   onSelect: (id: string) => void;
   onIntent: (view: View) => void;
   onMenu: (menu: SheetMenu) => void;
@@ -27,7 +31,19 @@ type Props = {
 
 const tabIcon = { grid: Table2, kanban: SquareKanban, form: FileInput };
 
-export function SheetViewTabs({ views, forms = [], activeId, editable, status, rename, onRename, onSaveName, onSelect, onIntent, onMenu }: Props) {
+export function SheetViewTabs({ views: savedViews, onOrder, forms = [], activeId, editable, status, rename, onRename, onSaveName, onSelect, onIntent, onMenu }: Props) {
+  const [preview, setPreview] = useState<View[] | null>(null);
+  const views = preview ?? savedViews;
+  const sortable = editable && !!onOrder && !rename && !preview && views.length > 1;
+  function move(id: string, target: string, after: boolean) {
+    if (!sortable || !onOrder) return;
+    const next = moveRelative(views, id, target, after);
+    if (!next) return;
+    setPreview(next);
+    void onOrder(next).catch(reportError).finally(() => setPreview(null));
+  }
+  const reorder = usePointerReorder(move, true);
+  const pressed = useRef<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
   const intent = useRef<ReturnType<typeof setTimeout> | null>(null);
   function cancelIntent() {
@@ -35,7 +51,8 @@ export function SheetViewTabs({ views, forms = [], activeId, editable, status, r
     intent.current = null;
   }
   useEffect(() => cancelIntent, [activeId, views]);
-  const currentView = views.find(view => view.id === activeId);
+  const activeIndex = views.findIndex(view => view.id === activeId);
+  const currentView = views[activeIndex];
   const tabs = [
     ...views.map(view => ({ id: view.id, name: view.name, kind: view.kind, view })),
     ...forms.map(form => ({ id: form.id, name: form.config.title, kind: "form" as const, view: null })),
@@ -51,12 +68,20 @@ export function SheetViewTabs({ views, forms = [], activeId, editable, status, r
     const overflow = left + current.offsetWidth + parseFloat(getComputedStyle(bar).paddingInlineEnd) - bar.clientWidth;
     if (left < 0) bar.scrollLeft += left;
     else if (overflow > 0) bar.scrollLeft += overflow;
-  }, [activeId, rename?.id]);
+  }, [activeId, rename?.id, activeIndex]);
 
   return (
     <nav className={sheetViewBarClassName} aria-label="视图">
-      <Tabs ref={strip} value={activeId} className="isolate h-full min-w-0 items-center gap-0 overflow-x-auto overflow-y-hidden overscroll-x-contain pe-2 [scrollbar-width:thin] data-horizontal:flex-row"
-        onValueChange={id => { if (typeof id === "string") onSelect(id); }}>
+      <Tabs ref={strip} data-reorder-scope="sheet-views" value={activeId} className="isolate h-full min-w-0 items-center gap-0 overflow-x-auto overflow-y-hidden overscroll-x-contain pe-2 [scrollbar-width:thin] data-horizontal:flex-row"
+        onValueChange={(id, details) => {
+          // A pointer press can become a drag. Keep the roving focus index in
+          // sync, but defer activation until we know it was a click.
+          if (pressed.current === id && details.event.type === "focusin") {
+            details.cancel();
+            return;
+          }
+          if (typeof id === "string") onSelect(id);
+        }}>
         {/* 页签、菜单和重命名框按视图顺序排列，tablist 内只放页签。 */}
         <TabsList variant="attached" activateOnFocus aria-label="数据表视图" className="contents">
           {tabs.map(({ id, name, kind, view }, order) => {
@@ -70,15 +95,55 @@ export function SheetViewTabs({ views, forms = [], activeId, editable, status, r
                     intent.current = setTimeout(() => onIntent(view), 150);
                   }
                 }}
-                onPointerLeave={cancelIntent} onPointerDown={cancelIntent}
+                data-reorder-id={view ? id : undefined}
+                data-drop={reorder.target?.id === id ? (reorder.target.after ? "after" : "before") : undefined}
+                onPointerLeave={cancelIntent}
+                onPointerDown={event => {
+                  cancelIntent();
+                  if (event.button !== 0) return;
+                  reorder.dragged.current = false;
+                  // Touch can still pan the strip from the label. The icon is
+                  // a dedicated drag handle on touch screens.
+                  if (event.pointerType === "touch" && !(event.target as Element).closest("[data-tab-handle]")) return;
+                  if (sortable && view) {
+                    pressed.current = id;
+                    reorder.start(event, id, true);
+                  }
+                }}
+                onLostPointerCapture={() => { pressed.current = null; }}
+                onClickCapture={event => {
+                  // Pointer capture also produces a click after drop. It must
+                  // not activate an inactive tab or navigate away from edits.
+                  if (event.detail && reorder.dragged.current) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    reorder.dragged.current = false;
+                    strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+                  }
+                }}
+                aria-keyshortcuts={sortable && view ? "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" : undefined}
+                onKeyDown={event => {
+                  if (!sortable || !view || !event.altKey || !event.shiftKey ||
+                      !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.preventBaseUIHandler();
+                  const delta = event.key === "ArrowLeft" ? -1 : 1;
+                  const neighbor = views[order + delta];
+                  if (neighbor) move(id, neighbor.id, delta > 0);
+                }}
                 onClick={selected ? () => onSelect(id) : undefined}
                 style={{ order }} className={cn("data-active:text-(--ob-icon-blue) data-active:hover:text-(--ob-icon-blue) max-w-[min(15rem,100%)] @max-[22rem]/views:gap-1 @max-[22rem]/views:ps-2 @max-[22rem]/views:text-[13px]",
                   editable && view && "pe-8 pointer-coarse:pe-10",
+                  sortable && view && "cursor-grab active:cursor-grabbing",
+                  "data-[drop=before]:shadow-[inset_3px_0_var(--ob-icon-blue)] data-[drop=after]:shadow-[inset_-3px_0_var(--ob-icon-blue)]",
                   "@max-[22rem]/views:pe-2 @max-[22rem]/views:pointer-coarse:pe-2",
                   "@max-[16.5rem]/views:px-1 @max-[16.5rem]/views:pointer-coarse:pe-1",
-                  "@max-[15.5rem]/views:px-[3px] @max-[15.5rem]/views:pointer-coarse:pe-[3px] @max-[15.5rem]/views:text-xs @max-[15.5rem]/views:[&_svg]:hidden",
+                  "@max-[15.5rem]/views:px-[3px] @max-[15.5rem]/views:pointer-coarse:pe-[3px] @max-[15.5rem]/views:text-xs",
                   rename?.id === id && "hidden")}>
-                {selected ? <SolidIcon kind={kind} /> : <Icon aria-hidden="true" />}
+                <span aria-hidden="true" data-tab-handle="" className={cn("inline-flex shrink-0 @max-[15.5rem]/views:hidden", sortable && view && "touch-none")}>
+                  {selected ? <SolidIcon kind={kind} /> : <Icon aria-hidden="true" />}
+                </span>
                 <span className="truncate">{name}</span>
               </TabsTrigger>
             );
@@ -98,7 +163,7 @@ export function SheetViewTabs({ views, forms = [], activeId, editable, status, r
               else onRename(null);
             }} />
         ) : (
-          <Button key={view.id} style={{ order }} variant="ghost" size="icon-xs" aria-label={view.name + "操作"} aria-haspopup="dialog"
+          <Button key={view.id} data-reorder-id={view.id} style={{ order }} variant="ghost" size="icon-xs" aria-label={view.name + "操作"} aria-haspopup="dialog"
             className="relative z-2 -ms-7 me-1 text-muted-foreground pointer-coarse:-ms-9 pointer-coarse:size-8 @max-[22rem]/views:hidden"
             onClick={event => onMenu({ kind: "view", view, anchor: anchorAt(event.currentTarget) })}>
             <MoreVertical />
