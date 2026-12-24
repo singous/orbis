@@ -21,7 +21,7 @@ function mount(readOnly = false, fields: Field[] = [field], rows: Row[] = [row])
   const onChange = vi.fn().mockResolvedValue({ records: [] });
   const onError = vi.fn();
   const onWidth = vi.fn();
-  render(<SheetGrid rows={rows} confirmedRows={[]} draftKey="grid-draft" discardVersion={0} rowOffset={0} fields={fields} view={view} readOnly={readOnly} busy={false} hasPending={false} auth={auth} onChange={onChange} onFieldMenu={() => {}} onNewField={() => {}} onWidth={onWidth} onCreateOption={async () => ""} onInspect={() => {}} onDraftChange={() => {}} onAdd={() => {}} hasMore={false} loading={false} onMore={async () => {}} onRefresh={() => {}} onError={onError} />);
+  render(<SheetGrid rows={rows} confirmedRows={[]} draftKey="grid-draft" discardVersion={0} rowOffset={0} fields={fields} view={view} readOnly={readOnly} busy={false} hasPending={false} auth={auth} onChange={onChange} onFieldMenu={() => {}} onNewField={() => {}} onWidth={onWidth} onCreateOption={async () => ""} onInspect={() => {}} onDraftChange={() => {}} onAdd={() => {}} hasMore={false} loading={false} onMore={async () => {}} onError={onError} />);
   return { onChange, onError, onWidth };
 }
 function dataCell() {
@@ -85,4 +85,30 @@ describe("sheet grid editing safety", () => {
     fireEvent.keyDown(screen.getByRole("separator", { name: "调整内容列宽" }), { key: "ArrowRight" });
     expect(onWidth).not.toHaveBeenCalled();
   });
+});
+
+it.each(["rating", "progress", "person", "select", "multi_select", "attachment", "image", "datetime"] as const)(
+  "does not persist a typed character as the value of a %s picker",
+  async kind => {
+    const typed = { ...newField(kind), id: "field" };
+    const { onChange } = mount(false, [typed], [{ ...row, values: {} }]);
+    const user = userEvent.setup();
+    await user.click(dataCell());
+    await user.keyboard("9");
+    expect(screen.getByRole("textbox", { name: "编辑草稿" })).toHaveValue("");
+    expect(readCellDraft("grid-draft:cell")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  },
+);
+
+it("toggles a checkbox with F2, ignoring printable characters instead of persisting text", async () => {
+  const bool = { ...newField("checkbox"), id: "field" };
+  const { onChange } = mount(false, [bool], [{ ...row, values: { field: false } }]);
+  const user = userEvent.setup();
+  await user.click(dataCell());
+  await user.keyboard("9");
+  expect(screen.queryByRole("textbox", { name: "编辑草稿" })).toBeNull();
+  expect(onChange).not.toHaveBeenCalled();
+  await user.keyboard("{F2}");
+  expect(onChange).toHaveBeenCalledExactlyOnceWith([{ id: row.id, version: 1, values: { field: true } }]);
 });

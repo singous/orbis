@@ -7,6 +7,7 @@ export type WorkspaceShellProps = {
   sectionTitle?: ReactNode;
   sidebar?: WorkspaceSidebarConfig | false;
   toolbar?: ReactNode;
+  toolbarLayout?: "default" | "tabs";
   contentLayout?: "page" | "document";
   contextPanel?: ReactNode;
   contextOpen?: boolean;

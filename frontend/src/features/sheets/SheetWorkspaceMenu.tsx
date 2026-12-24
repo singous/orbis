@@ -1,7 +1,7 @@
 import { Separator } from "@orbis/ui/separator";
 import { cn } from "@orbis/ui/cn";
 import { sheetMenuClassName, sheetMenuActionClassName } from "./sheet-chrome";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns3, Copy, FileInput, Filter, Group, LayoutGrid, Pencil, Table2, Trash2 } from "@orbis/ui/icons";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns3, Copy, FileInput, Filter, Group, SquareKanban, Pencil, Table2, Trash2 } from "@orbis/ui/icons";
 import { Fragment } from "react";
 import { releaseFeatures } from "../../shared/release-features";
 import { Button } from "@orbis/ui/button";
@@ -66,7 +66,7 @@ export function SheetWorkspaceMenu({ menu, busy, fieldCount, visibleFieldCount, 
                 {kind === "grid" ? (
                   <Table2 size={15} />
                 ) : kind === "kanban" ? (
-                  <LayoutGrid size={15} />
+                  <SquareKanban size={15} />
                 ) : (
                   <FileInput size={15} />
                 )}

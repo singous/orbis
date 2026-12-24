@@ -192,11 +192,7 @@
 }
 :root, .light, .default, [data-theme="light"], [data-theme="default"] {
   --ob-board-hint-foreground: var(--muted-foreground);
-  --ob-sheet-toolbar-bg: var(--card);
-  --ob-sheet-chrome-border: var(--border);
-  --ob-sheet-workspace-chrome-border: var(--border);
   --ob-sheet-record-selected: var(--sidebar-accent);
-  --ob-sheet-selection-ink: var(--ob-icon-blue);
   --ob-sheet-active-border: #3b8cff;
   --ob-sheet-blue-base: #4084d5;
   --ob-sheet-pink-base: #c15d91;
@@ -208,11 +204,7 @@
 }
 .dark, [data-theme="dark"] {
   --ob-board-hint-foreground: #8995a8;
-  --ob-sheet-toolbar-bg: var(--muted);
-  --ob-sheet-chrome-border: var(--border);
-  --ob-sheet-workspace-chrome-border: var(--border);
   --ob-sheet-record-selected: var(--sidebar-accent);
-  --ob-sheet-selection-ink: var(--ob-icon-blue);
   --ob-sheet-active-border: #3b8cff;
   --ob-sheet-blue-base: #4084d5;
   --ob-sheet-pink-base: #c15d91;

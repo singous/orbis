@@ -1,6 +1,6 @@
 {
   "schemaVersion": 3,
-  "lockfileSha256": "e112506d476a9843c13cb78cfd989f84207b9ffce1bcb0843c1973772ed8fea7",
+  "lockfileSha256": "ad30a12ab40155cd6a401a5474275ac484b4e1163faf54e94da6431160392557",
   "classification": "Declared dependency closure: runtime dependencies except explicit Vite/Tailwind/shadcn build roots; fonts, icons, tw-animate-css and shadcn CSS are assets. Peers and optional binaries retain every applicable owner. This is a conservative declared-dependency inventory, not a measurement of tree-shaken emitted code. Build/test sources are not part of the frontend static distribution.",
   "packages": [
     {

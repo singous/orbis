@@ -11,6 +11,7 @@ import { Combobox } from "@orbis/ui/combobox";
 import { Input } from "@orbis/ui/input";
 import { Checkbox } from "@orbis/ui/checkbox";
 import { ValueEditor } from "./Cell";
+import { isIncompleteEmail } from "./email";
 import { COLORS, KINDS, type Field, type Kind } from "./model";
 import { Popover, type Anchor } from "./Popover";
 
@@ -25,17 +26,21 @@ const colorNames: Record<string, string> = {
 
 export function FieldSettings({
   field,
+  creating = false,
   anchor,
   onSave,
   onClose,
 }: {
   field: Field;
+  creating?: boolean;
   anchor: Anchor;
   onSave: (field: Field) => Promise<unknown>;
   onClose: () => void;
 }) {
   const includeTimeId = useId();
-  const [draft, setDraft] = useState(structuredClone(field)),
+  // 手动命名后即使名称碰巧等于类型名，也不随类型变更覆盖。
+  const [autoName, setAutoName] = useState(creating && field.name === KINDS[field.kind].label);
+  const [draft, setDraft] = useState(() => structuredClone(field)),
     [busy, setBusy] = useState(false);
   const hasOptions = draft.kind === "select" || draft.kind === "multi_select";
   function moveOption(from: number, to: number) {
@@ -50,6 +55,10 @@ export function FieldSettings({
   async function save() {
     if (!draft.name.trim()) {
       reportError("请填写字段名称");
+      return;
+    }
+    if (draft.kind === "email" && typeof draft.default === "string" && isIncompleteEmail(draft.default)) {
+      reportError("请填写完整的邮箱地址");
       return;
     }
     setBusy(true);
@@ -86,11 +95,26 @@ export function FieldSettings({
     >
       <h3>字段设置</h3>
       <div className="flex flex-col gap-5 pt-6">
-        <label className="grid gap-2 text-sm font-medium"><span>{"字段名称"}</span><Input aria-label="字段名称" value={draft.name} maxLength={120} disabled={busy} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
+        <label className="grid gap-2 text-sm font-medium">
+          <span>字段名称</span>
+          <Input aria-label="字段名称" value={draft.name} maxLength={120} disabled={busy}
+            onChange={event => {
+              const name = event.target.value;
+              setAutoName(creating && !name.trim());
+              setDraft(current => ({ ...current, name }));
+            }} />
+        </label>
         <label className="grid gap-2 text-sm font-medium"><span>{"字段类型"}</span><Combobox
           value={draft.kind}
           disabled={busy}
-          onValueChange={kind => { if (kind === null) return; setDraft({ ...draft, kind: kind as Kind, default: null }); }}
+          onValueChange={value => {
+            if (value === null || value === draft.kind) return;
+            const kind = value as Kind;
+            setDraft(current => ({
+              ...current, kind, default: null,
+              name: autoName ? KINDS[kind].label : current.name,
+            }));
+          }}
           items={fieldKindItems} label="字段类型" /></label>
         {hasOptions && (
           <section className="flex flex-col gap-3">

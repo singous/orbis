@@ -16,26 +16,37 @@
 :where(.sheet-workspace) .sheet-grid-header {
   position: sticky;
   top: 0;
-  height: 40px;
+  height: 36px;
   background: var(--card);
   z-index: 4;
-  border-bottom: 1px solid var(--ob-sheet-grid-border);
+  border-bottom: 1px solid var(--border);
 }
 :where(.sheet-workspace) .sheet-grid-heading {
   position: absolute;
   top: 0;
-  height: 40px;
-  border-right: 1px solid var(--ob-sheet-grid-border);
+  height: 36px;
+  border-right: 1px solid var(--border);
 }
 :where(.sheet-workspace) .sheet-grid-heading > button {
   height: 100%;
   width: 100%;
   justify-content: flex-start;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 6px;
+  padding: 0 9px;
   border-radius: 0;
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-medium);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-normal);
+}
+:where(.sheet-workspace) .sheet-grid-heading > button > svg:first-child {
+  color: var(--muted-foreground);
+  width: 16px;
+  height: 16px;
+}
+:where(.sheet-workspace) .sheet-grid-heading[aria-colindex="2"],
+:where(.sheet-workspace) .sheet-cell[data-first-column],
+:where(.sheet-workspace) .sheet-group-controls {
+  border-inline-end: 1px solid color-mix(in oklab, var(--muted-foreground) 28%, var(--border));
 }
 :where(.sheet-workspace) .sheet-grid-heading > button > span {
   flex: 1;
@@ -62,12 +73,12 @@
 }
 :where(.sheet-workspace) .sheet-resize:hover,
 :where(.sheet-workspace) .sheet-resize:focus-visible {
-  background: var(--primary);
+  background: linear-gradient(to right,transparent 2px,var(--sheet-active-border) 2px 4px,transparent 4px);
 }
 :where(.sheet-workspace) .sheet-add-column {
   position: absolute;
   top: 0;
-  height: 40px;
+  height: 36px;
   width: 44px;
 }
 :where(.sheet-workspace) .sheet-grid-body {
@@ -76,10 +87,10 @@
 :where(.sheet-workspace) .sheet-grid-row {
   position: absolute;
   left: 0;
-  border-bottom: 1px solid var(--ob-sheet-grid-border);
+  border-bottom: 1px solid var(--border);
 }
 :where(.sheet-workspace) .sheet-grid-row:hover {
-  background: var(--sheet-toolbar-bg);
+  background: color-mix(in oklab, var(--accent) 60%, var(--card));
 }
 :where(.sheet-workspace) .sheet-row-label {
   position: sticky;
@@ -93,7 +104,8 @@
   z-index: 2;
   background: var(--card);
   color: var(--muted-foreground);
-  border-right: 1px solid var(--ob-sheet-grid-border);
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
 }
 :where(.sheet-workspace) .sheet-grid-header .sheet-row-label {
@@ -116,10 +128,10 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  padding: 7px 12px;
+  padding: 4px 9px;
   display: flex;
   align-items: center;
-  border-right: 1px solid var(--ob-sheet-grid-border);
+  border-right: 1px solid var(--border);
   overflow: hidden;
   white-space: nowrap;
   user-select: none;
@@ -140,66 +152,61 @@
 }
 :where(.sheet-workspace) .sheet-grid-tail {
   display: flex;
-  min-height: 40px;
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--ob-sheet-grid-border);
+  min-height: 32px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--border);
 }
-:where(.sheet-workspace) .sheet-grid-tail button {
+:where(.sheet-workspace) .sheet-grid-tail button:where(:not(.sheet-new-group)) {
   flex: 1;
   justify-content: flex-start;
   padding-inline: 12px;
   color: var(--muted-foreground);
 }
-:where(.sheet-workspace) .sheet-grid-tail button:hover:not(:disabled) {
+:where(.sheet-workspace) .sheet-grid-tail button:where(:not(.sheet-new-group)):hover:not(:disabled) {
   background: var(--accent);
   color: var(--foreground);
 }
-:where(.sheet-workspace) .sheet-board-column {
-  width: 280px;
-  flex-shrink: 0;
-  min-height: 150px;
+:where(.sheet-workspace) .sheet-group-heading,
+:where(.sheet-workspace) .sheet-group-add {
+  position: absolute;
+  inset-inline: 0;
+  border-bottom: 1px solid var(--border);
 }
 :where(.sheet-workspace) .sheet-group-heading {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--muted);
-  color: var(--muted-foreground);
-  padding: 4px 16px;
-  font-size: var(--text-xs);
-  border-bottom: 1px solid var(--ob-sheet-grid-border);
-  z-index: 2;
+  padding-top: 16px;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--accent) 36%, var(--card)) 15px, var(--border) 15px 16px, var(--card) 16px);
 }
-:where(.sheet-workspace) .sheet-group-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted-foreground);
-  flex: none;
+:where(.sheet-workspace) .sheet-group-controls {
+  position: sticky;
+  left: 0;
+  width: var(--sheet-first-end);
+  height: 100%;
+}
+:where(.sheet-workspace) .sheet-grid-tail:has(.sheet-new-group) {
+  padding-block: 6px;
+  border-top: 16px solid color-mix(in oklab, var(--accent) 36%, var(--card));
 }
 :where(.sheet-workspace) .sheet-board-column {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  width: clamp(256px, 25cqw, 304px);
+  max-width: 96%;
+  max-height: 100%;
   min-height: 0;
+  flex-shrink: 0;
+  background: color-mix(in oklab, var(--lane) 55%, var(--card));
 }
 :where(.sheet-workspace) .sheet-board-cards {
-  overflow: auto;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   min-height: 0;
-  flex: 1;
-  padding: 2px;
+  padding-inline: 8px;
+  scrollbar-width: thin;
 }
 :where(.sheet-workspace) .sheet-board-item {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  padding-bottom: 12px;
+  inset: 0 0 auto;
+  padding-bottom: 5px;
 }
 /* Cell editing stays inside the selected cell; only typed pickers use anchored menus. */
 :where(.sheet-workspace) .sheet-cell.editing {
@@ -265,7 +272,7 @@
 }
 :where(.sheet-workspace) .sheet-card-cell {
   position: relative;
-  min-height: 32px;
+  min-height: 24px;
   display: flex;
   align-items: center;
 }
@@ -273,8 +280,8 @@
 :where(.sheet-workspace) .sheet-row-inspect {
   position: static;
   flex: none;
-  width: 28px;
-  min-width: 28px;
+  width: 24px;
+  min-width: 24px;
   height: 28px;
   min-height: 28px;
   padding: 2px;
@@ -288,10 +295,10 @@
   background: color-mix(in oklab, var(--primary) 5%, var(--card));
 }
 :where(.sheet-workspace) .sheet-cell {
-  --sheet-cell-content-inset: 12px;
+  --sheet-cell-content-inset: 9px;
 }
 :where(.sheet-workspace) .sheet-cell[data-first-column] {
-  --sheet-cell-content-inset: 12px;
+  --sheet-cell-content-inset: 9px;
 }
 :where(.sheet-workspace) .sheet-cell[data-first-column]:not(.editing) {
   padding-inline-start: var(--sheet-cell-content-inset);
@@ -299,6 +306,22 @@
 :where(.sheet-workspace) .sheet-inline-input,
 :where(.sheet-workspace) .sheet-inline-value {
   padding-inline-start: calc(var(--sheet-cell-content-inset) - 2px);
+}
+:where(.sheet-workspace) .sheet-card-cell .sheet-inline-editor {
+  inset: 0;
+  background: transparent;
+}
+:where(.sheet-workspace) .sheet-card-cell :is(.sheet-inline-input, .sheet-inline-value) {
+  padding-block: 0;
+  padding-inline-start: 4px;
+  line-height: 20px;
+}
+:where(.sheet-workspace) .sheet-inline-input.sheet-number-input {
+  flex: 1;
+  padding-inline: 0;
+}
+:where(.sheet-workspace) .sheet-inline-editor > button {
+  max-height: 100%;
 }
 :where(.sheet-workspace) textarea.sheet-inline-input {
   align-content: center;
@@ -316,7 +339,7 @@
     min-height: 0;
     opacity: 1;
   }
-  :where(.sheet-workspace) .sheet-cell[data-first-column] { --sheet-cell-content-inset: 12px; }
+  :where(.sheet-workspace) .sheet-cell[data-first-column] { --sheet-cell-content-inset: 9px; }
 }
 :where(.sheet-workspace) .sheet-row-drag { border: 0; background: transparent; color: var(--muted-foreground); cursor: grab; padding: 4px; display: inline-flex; align-items: center; justify-content: center; touch-action: none; }
 :where(.sheet-workspace) .sheet-row-drag, :where(.sheet-workspace) .sheet-row-drag:disabled { opacity: 0; width: 24px; height: 100%; flex: none; }
@@ -330,7 +353,7 @@
   :where(.sheet-workspace) .sheet-row-drag { opacity: 1; }
   :where(.sheet-workspace) .sheet-row-drag:disabled { opacity: .35; }
 }
-:where(.sheet-workspace) .sheet-grid-tail .sheet-add-row { flex: none; justify-content: center; width: 28px; min-width: 28px; height: 28px; min-height: 28px; border: 1px solid var(--ob-sheet-grid-border); border-radius: 50%; padding: 4px; background: var(--card); }
+:where(.sheet-workspace) .sheet-grid-tail .sheet-add-row { flex: none; justify-content: center; width: var(--sheet-row-header-width); height: 28px; border-radius: 0; padding: 0; }
 @media (pointer: coarse) {
   :where(.sheet-workspace) .sheet-row-drag, :where(.sheet-workspace) .sheet-grid-row .sheet-row-select { width: var(--ob-control-height-touch); }
   :where(.sheet-workspace) .sheet-grid-tail .sheet-add-row { min-width: var(--ob-control-height-touch); min-height: var(--ob-control-height-touch); }

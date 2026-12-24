@@ -14,9 +14,9 @@
   position: sticky;
   top: 0;
   height: 38px;
-  background: var(--muted);
+  background: color-mix(in oklab, var(--card) 92%, var(--muted));
   z-index: 3;
-  border-bottom: 1px solid var(--dt-line);
+  border-bottom: 1px solid color-mix(in oklab, var(--dt-line) 72%, transparent);
 }
 :where(.data-table) .dt-header-cell {
   position: absolute;
@@ -29,9 +29,9 @@
   border: 0;
   border-right: 1px solid var(--dt-line);
   background: transparent;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
   text-align: left;
-  color: inherit;
+  color: var(--foreground);
 }
 :where(.data-table) .dt-header-cell span {
   color: var(--dt-muted);
@@ -74,6 +74,7 @@
 :where(.data-table) .dt-grid-cell:focus-within {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 12%, transparent);
   z-index: 2;
   background: var(--dt-bg);
 }
@@ -122,4 +123,17 @@
   font-weight: 600;
   background: var(--muted);
   border-bottom: 1px solid var(--dt-line);
+}
+
+:where(.data-table) .dt-grid-row:hover {
+  background: color-mix(in oklab, var(--muted) 34%, transparent);
+}
+:where(.data-table) .dt-grid-cell {
+  transition: background-color 120ms ease;
+}
+:where(.data-table) .dt-board {
+  background: color-mix(in oklab, var(--muted) 45%, var(--card));
+}
+:where(.data-table) .dt-board > section > header {
+  min-height: 30px;
 }

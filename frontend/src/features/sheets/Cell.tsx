@@ -2,12 +2,13 @@ import { Checkbox } from "@orbis/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@orbis/ui/radio-group";
 import { Progress, ProgressValue } from "@orbis/ui/progress";
 import { Spinner } from "@orbis/ui/spinner";
-import "./values.css";
+import { Avatar, AvatarFallback } from "@orbis/ui/avatar";
+import { Badge } from "@orbis/ui/badge";
 import { cn } from "@orbis/ui/cn";
 import { sheetActionClassName, sheetMutedClassName } from "./sheet-chrome";
 import { reportError } from "../../shared/api/request-feedback";
 import { Paperclip, Star, X } from "@orbis/ui/icons";
-import { useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import {
   apiBlobRequest,
   apiRequest,
@@ -24,6 +25,8 @@ import { Combobox } from "@orbis/ui/combobox";
 import { Input } from "@orbis/ui/input";
 import { parseFileReference, uploadManagedFile } from "../files/managed-files";
 import { KINDS, cellText, type Field, type Value } from "./model";
+import { EmailInput } from "./EmailInput";
+import { ProgressControl, RatingControl } from "./CellControls";
 
 const MAX_CELL_ATTACHMENTS = 3;
 const MAX_AUTOMATIC_IMAGE_BYTES = 1 << 20;
@@ -44,27 +47,34 @@ function personColor(id: string) {
 export function PersonChip({ id, label }: { id: string; label: string }) {
   const color = personColor(id);
   return (
-    <span className="sheet-person-chip">
-      <span
-        className="sheet-person-avatar"
-        aria-hidden
-        style={{
-          background: `var(--sheet-${color})`,
-          color: `var(--sheet-ink-${color})`,
-        }}
-      >
-        {[...label][0]?.toUpperCase()}
-      </span>
-      <span className="sheet-person-name">{label}</span>
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <Avatar size="sm" aria-hidden="true">
+        <AvatarFallback style={{ backgroundColor: `var(--sheet-ink-${color})`, color: "var(--card)" }}>
+          {[...label][0]?.toUpperCase()}
+        </AvatarFallback>
+      </Avatar>
+      <span className="sheet-person-name truncate">{label}</span>
     </span>
+  );
+}
+
+/** 单选、多选和分组共用字段选项本身的颜色。 */
+export function OptionBadge({ label, color }: Pick<Field["options"][number], "label" | "color">) {
+  return (
+    <Badge variant="secondary" className="sheet-tag min-w-0 max-w-full shrink transition-none" title={label}
+      style={{ backgroundColor: `var(--sheet-${color}, var(--sheet-gray))`, color: `var(--sheet-ink-${color}, var(--foreground))` }}>
+      <span className="truncate">{label}</span>
+    </Badge>
   );
 }
 
 export function Attachment({
   id,
   image = false,
+  compact = false,
 }: {
   id: string;
+  compact?: boolean;
   image?: boolean;
 }) {
   const auth = useOptionalAuthRequest(),
@@ -116,8 +126,8 @@ export function Attachment({
   }
   return (
     <Button
-      size="sm"
-      className={cn(sheetActionClassName, "max-w-[150px] overflow-hidden whitespace-nowrap pointer-coarse:min-h-(--ob-control-height-touch)")}
+      size={compact ? "xs" : "sm"}
+      className={cn(sheetActionClassName, "min-w-0 max-w-[min(150px,100%)] overflow-hidden whitespace-nowrap", !compact && "pointer-coarse:min-h-9")}
       onClick={() =>
         void download().catch((e) =>
           reportError(e),
@@ -126,24 +136,26 @@ export function Attachment({
       title={file?.filename ?? "附件"} variant="ghost"
     >
       {image && url ? (
-        <img className="h-7 w-9 rounded-[4px] object-cover" src={url} alt={file?.filename ?? "图片"} />
+        <img className={cn("rounded-sm object-cover", compact ? "h-5 w-7" : "h-6 w-9")} src={url} alt={file?.filename ?? "图片"} />
       ) : (
         <>
           <Paperclip size={13} />
-          {file?.filename ?? "附件"}
+          <span className="truncate">{file?.filename ?? "附件"}</span>
         </>
       )}
     </Button>
   );
 }
-export function CellValue({
+export const CellValue = memo(function CellValue({
   field,
   value,
   interactive = false,
+  expanded = false,
 }: {
   field: Field;
   value?: Value;
   interactive?: boolean;
+  expanded?: boolean;
 }) {
   if (field.kind === "checkbox")
     return (
@@ -160,21 +172,10 @@ export function CellValue({
   if (field.kind === "select" || field.kind === "multi_select") {
     const ids = Array.isArray(value) ? value : [String(value)];
     return (
-      <span className="sheet-tags">
-        {ids.map((id) => {
-          const option = field.options.find((o) => o.id === id);
-          return option ? (
-            <span
-              className="sheet-tag"
-              style={{
-                background: `var(--sheet-${option.color}, var(--sheet-gray))`,
-                color: `var(--sheet-ink-${option.color}, var(--foreground))`,
-              }}
-              key={id}
-            >
-              {option.label}
-            </span>
-          ) : null;
+      <span className={cn("flex min-w-0 gap-1", expanded && "flex-wrap")}>
+        {ids.map(id => {
+          const option = field.options.find(item => item.id === id);
+          return option ? <OptionBadge key={id} {...option} /> : null;
         })}
       </span>
     );
@@ -203,11 +204,11 @@ export function CellValue({
   }
   if (field.kind === "attachment" || field.kind === "image")
     return (
-      <span className={attachmentsClassName}>
-        {(value as string[]).slice(0, MAX_CELL_ATTACHMENTS).map((id) => (
-          <Attachment id={id} image={field.kind === "image"} key={id} />
+      <span className={cn(attachmentsClassName, expanded && "flex-wrap")}>
+        {(value as string[]).slice(0, expanded ? undefined : MAX_CELL_ATTACHMENTS).map((id) => (
+          <Attachment id={id} image={field.kind === "image"} compact={!expanded} key={id} />
         ))}
-        {(value as string[]).length > MAX_CELL_ATTACHMENTS && (
+        {!expanded && (value as string[]).length > MAX_CELL_ATTACHMENTS && (
           <small className={sheetMutedClassName}>
             +{(value as string[]).length - MAX_CELL_ATTACHMENTS}
           </small>
@@ -221,7 +222,7 @@ export function CellValue({
   ) {
     const ids = Array.isArray(value) ? value : [String(value)];
     return (
-      <span className="sheet-person">
+      <span className={cn("inline-flex min-w-0 items-center gap-1.5", expanded && "flex-wrap")}>
         {ids.map((id) => (
           <PersonChip
             id={id}
@@ -244,7 +245,7 @@ export function CellValue({
       </a>
     );
   return <span>{cellText(field, value)}</span>;
-}
+});
 export function ValueEditor({
   field,
   value,
@@ -322,19 +323,19 @@ export function ValueEditor({
     );
   if (field.kind === "attachment" || field.kind === "image")
     return (
-      <div>
-        <div className={attachmentsClassName}>
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <div className="sheet-attachments flex max-h-52 w-full flex-col gap-0.5 overflow-y-auto empty:hidden">
           {(Array.isArray(value) ? value : [])
             .slice(0, attachmentLimit)
             .map((id) => (
-              <span key={id}>
+              <span key={id} className="flex min-w-0 items-center justify-between gap-1 [&>span]:truncate">
                 {publicUpload && fileNames[id] ? (
                   <span>{fileNames[id]}</span>
                 ) : (
                   <Attachment id={id} image={field.kind === "image"} />
                 )}
                 <Button className={sheetActionClassName}
-                  size="sm"
+                  size="icon-xs"
                   aria-label="移除附件"
                   onClick={() =>
                     onChange((value as string[]).filter((v) => v !== id))
@@ -356,16 +357,17 @@ export function ValueEditor({
             查看更多附件（{value.length - attachmentLimit}）
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="secondary"
-
-
-          disabled={uploading || (!auth && !publicUpload)}
-          onClick={() => fileInput.current?.click()} aria-busy={uploading || undefined}
-        >{uploading ? <Spinner aria-hidden="true" /> : null}<Paperclip size={15} />
-          {field.kind === "image" ? "上传图片" : "添加附件"}
-        </Button>
+        <div className={cn("flex items-center gap-2", onCommit && "w-full justify-between")}>
+          <Button size="sm" variant="secondary" className="pointer-coarse:min-h-9"
+            disabled={!auth && !publicUpload} aria-disabled={uploading || undefined}
+            onClick={() => { if (!uploading) fileInput.current?.click(); }} aria-busy={uploading || undefined}>
+            {uploading ? <Spinner aria-hidden="true" /> : <Paperclip size={15} />}
+            {field.kind === "image" ? "上传图片" : "添加附件"}
+          </Button>
+          {onCommit && <Button size="xs" className="pointer-coarse:min-h-9" disabled={uploading} onClick={onCommit}>
+            完成
+          </Button>}
+        </div>
         <input
           ref={fileInput}
           hidden
@@ -425,25 +427,12 @@ export function ValueEditor({
       />
     );
   if (field.kind === "rating")
-    return (
-      <div className={ratingClassName}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <Button className={cn(sheetActionClassName, "[&.sheet-action]:min-w-6")}
-            size="sm"
-            type="button"
-            key={n}
-            aria-label={`${n} 星`}
-            aria-pressed={Number(value) >= n}
-            onClick={() => onChange(n === value ? null : n)} variant="ghost"
-          >
-            <Star
-              size={22}
-              fill={Number(value) >= n ? "currentColor" : "none"}
-            />
-          </Button>
-        ))}
-      </div>
-    );
+    return <RatingControl field={field} value={value} onChange={onChange} />;
+  if (field.kind === "progress")
+    return <ProgressControl field={field} value={value} onChange={onChange} />;
+  if (field.kind === "email")
+    return <EmailInput label={field.name} size={publicMode ? "default" : "sm"} autoFocus={autoFocus}
+      value={String(value ?? "")} onChange={next => onChange(next || null)} onBlur={onCommit} />;
   const date = field.kind === "datetime";
   const formatted =
     date && value != null
@@ -457,14 +446,12 @@ export function ValueEditor({
           ? field.include_time
             ? "datetime-local"
             : "date"
-          : field.kind === "email"
-            ? "email"
-            : field.kind === "phone"
-              ? "tel"
-              : KINDS[field.kind].numeric
-                ? "number"
-                : "text"
-      } value={formatted} maxLength={8192} min={field.kind === "progress" ? 0 : undefined} max={field.kind === "progress" ? 100 : undefined} onChange={(e) => {
+          : field.kind === "phone"
+            ? "tel"
+            : KINDS[field.kind].numeric
+              ? "number"
+              : "text"
+      } value={formatted} maxLength={8192} size={publicMode ? "default" : "sm"} onChange={(e) => {
         const raw = e.target.value;
         onChange(
           !raw
