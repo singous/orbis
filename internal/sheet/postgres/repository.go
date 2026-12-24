@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -246,6 +247,11 @@ func (r *Repository) Update(ctx context.Context, sc sheet.Scope, in sheet.Update
 			for _, o := range f.Options {
 				ids = append(ids, o.ID)
 			}
+			// Layout-only changes and option additions cannot orphan a value.
+			// Avoid scanning all indexed cells under the schema lock.
+			if !slices.ContainsFunc(old[f.ID].Options, func(option sheet.Option) bool { return !slices.Contains(ids, option.ID) }) {
+				continue
+			}
 			q := tx.Table("sheet_cells").Where("sheet_id=? AND field_id=? AND text_value IS NOT NULL", sc.SheetID, f.ID)
 			if len(ids) > 0 {
 				q = q.Where("text_value NOT IN ?", ids)
@@ -446,6 +452,7 @@ func history(tx *gorm.DB, row recordRow, operation string, deleted bool, actor *
 func change(ctx context.Context, tx *gorm.DB, sc sheet.Scope, in sheet.Changes, now int64, actorKey string) (sheet.ChangeResult, error) {
 	result := sheet.ChangeResult{Records: []sheet.Record{}, Deleted: []string{}}
 	countDelta := int64(0)
+	var appended []string
 	// Relative placement changes the common order and excludes ordinary record writers.
 	// Unpositioned edits retain the shared schema lock and independent row concurrency.
 	strength := "SHARE"
@@ -548,6 +555,7 @@ func change(ctx context.Context, tx *gorm.DB, sc sheet.Scope, in sheet.Changes, 
 				return result, err
 			}
 			countDelta++
+			appended = append(appended, row.ID)
 		} else {
 			if err := tx.Model(&recordRow{}).Where("sheet_id=? AND id=?", t.ID, row.ID).Updates(map[string]any{"values": string(raw), "version": row.Version, "updated_by": actor, "updated_at_ms": now}).Error; err != nil {
 				return result, err
@@ -564,8 +572,14 @@ func change(ctx context.Context, tx *gorm.DB, sc sheet.Scope, in sheet.Changes, 
 	if err := placeRecords(tx, t.ID, in.Records, result.Records); err != nil {
 		return result, err
 	}
-	if err := tx.Exec("UPDATE sheet_activity SET revision=revision+1,record_count=record_count+?,updated_at_ms=? WHERE sheet_id=?", countDelta, now, t.ID).Error; err != nil {
+	if err := tx.Raw(`UPDATE sheet_activity SET revision=revision+1,record_count=record_count+?,updated_at_ms=?
+        WHERE sheet_id=? RETURNING revision,order_revision`, countDelta, now, t.ID).Row().Scan(&result.DataRevision, &result.OrderRevision); err != nil {
 		return result, err
+	}
+	if strength == "SHARE" && len(appended) > 0 {
+		if err := orderConcurrentAppends(tx, t.ID, appended, result.Records); err != nil {
+			return result, err
+		}
 	}
 	raw, _ := json.Marshal(result)
 	err = tx.Table("sheet_operations").Create(map[string]any{"sheet_id": t.ID, "operation_id": in.OperationID, "actor_key": actorKey, "request_hash": hash, "result": string(raw), "created_at_ms": now}).Error

@@ -79,7 +79,7 @@ func validateQuery(q *Query) error {
 	if q.Limit == 0 {
 		q.Limit = PageSize
 	}
-	if q.Limit < 1 || q.Limit > PageSize || len(q.Cursor) > 8192 || len(q.Search) > 200 {
+	if q.Limit < 1 || q.Limit > PageSize || len(q.Cursor) > MaxCursorBytes || len(q.Search) > 200 {
 		return Invalid("查询超出限制")
 	}
 	return nil
@@ -91,6 +91,18 @@ func (s *Service) Records(ctx context.Context, sc Scope, q Query) (Page, error) 
 	if err := validateQuery(&q); err != nil {
 		return Page{}, err
 	}
+	if a := q.Anchor; a != nil {
+		if !ValidID(a.ID) || a.Revision < 1 || (a.Side != "before" && a.Side != "after" && a.Side != "at") ||
+			q.Cursor != "" || q.Search != "" || q.Group != nil || q.RecordID != "" {
+			return Page{}, Invalid("手动排序定位条件无效")
+		}
+	}
+	if q.Projection != "" && q.Projection != "view" {
+		return Page{}, Invalid("不支持的字段范围")
+	}
+	if q.RecordID != "" && (!ValidID(q.RecordID) || q.ViewID != "" || q.Projection != "" || q.Cursor != "" || q.Group != nil || q.Search != "") {
+		return Page{}, Invalid("按记录标识读取详情不能同时指定视图或筛选条件")
+	}
 	return s.repo.Records(ctx, sc, q)
 }
 func (s *Service) Stats(ctx context.Context, sc Scope, q Query) (Stats, error) {
@@ -99,6 +111,9 @@ func (s *Service) Stats(ctx context.Context, sc Scope, q Query) (Stats, error) {
 	}
 	if err := validateQuery(&q); err != nil {
 		return Stats{}, err
+	}
+	if q.Projection != "" || q.RecordID != "" || q.Anchor != nil {
+		return Stats{}, Invalid("统计不支持记录投影")
 	}
 	return s.repo.Stats(ctx, sc, q)
 }

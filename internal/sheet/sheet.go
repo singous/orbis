@@ -8,6 +8,7 @@ const MaxViews = 24
 const MaxBatch = 200
 const PageSize = 100
 const MaxText = 8192
+const MaxCursorBytes = 8192
 const MaxRecordBytes = 64 << 10
 const MaxDefinitionBytes = 1 << 20
 
@@ -103,8 +104,10 @@ type Changes struct {
 	Records       []Patch `json:"records"`
 }
 type ChangeResult struct {
-	Records []Record `json:"records"`
-	Deleted []string `json:"deleted"`
+	DataRevision  int64    `json:"data_revision"`
+	OrderRevision int64    `json:"order_revision"`
+	Records       []Record `json:"records"`
+	Deleted       []string `json:"deleted"`
 }
 type Create struct {
 	DocumentID   string  `json:"document_id,omitempty"`
@@ -119,16 +122,25 @@ type Update struct {
 	Title      string     `json:"title"`
 	Definition Definition `json:"definition"`
 }
+type OrderAnchor struct {
+	ID       string
+	Side     string
+	Revision int64
+}
+
 type Query struct {
+	Anchor                 *OrderAnchor
 	ViewID, Cursor, Search string
+	RecordID, Projection   string
 	Limit                  int
 	Group                  *string
 }
 type Page struct {
-	DuplicateIDs  map[string][]string `json:"duplicate_ids,omitempty"`
-	Items         []Record            `json:"items"`
-	NextCursor    string              `json:"next_cursor"`
-	SchemaVersion int64               `json:"schema_version"`
+	PreviousCursor string              `json:"previous_cursor"`
+	DuplicateIDs   map[string][]string `json:"duplicate_ids,omitempty"`
+	Items          []Record            `json:"items"`
+	NextCursor     string              `json:"next_cursor"`
+	SchemaVersion  int64               `json:"schema_version"`
 }
 type Group struct {
 	Value string `json:"value"`

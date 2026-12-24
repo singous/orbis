@@ -86,6 +86,11 @@ func TestCursorSortsAndSchemaInvalidation(t *testing.T) {
 		t.Fatal("cursor duplicated or skipped records")
 	}
 	f.env.Call(t, "PUT", f.path, f.token, sheet.Update{Version: 2, Title: "Renamed", Definition: d}, 200)
+	if after := f.page(t, "?cursor="+url.QueryEscape(page.NextCursor)); after.Items[0].ID != next.Items[0].ID {
+		t.Fatal("renaming a sheet changed the query")
+	}
+	d.Views[0].Sorts[0].Descending = true
+	f.env.Call(t, "PUT", f.path, f.token, sheet.Update{Version: 3, Title: "Renamed", Definition: d}, 200)
 	f.env.Call(t, "GET", f.path+"/records?cursor="+url.QueryEscape(page.NextCursor), f.token, nil, 422)
 }
 func TestPublicFormScopeRetryAndStop(t *testing.T) {

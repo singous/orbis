@@ -34416,14 +34416,15 @@
             "schema": {
               "type": "string"
             },
-            "description": "Opaque cursor bound to the sheet, query, schema metadata and record ordering revision. Relative placement invalidates prior cursors with 422; restart from the first page. Ordinary record edits retain cursor compatibility."
+            "description": "Use next_cursor or previous_cursor from a matching page. The cursor binds the resolved view, filters, order, search, group, projection mode, schema and manual ordering revision. Layout changes preserve cursors. Restart on expired cursors (422)."
           },
           {
             "name": "search",
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Case-insensitive literal substring across text cells. Wildcards have no special meaning."
           },
           {
             "name": "group",
@@ -34440,6 +34441,58 @@
               "minimum": 1,
               "maximum": 100
             }
+          },
+          {
+            "name": "projection",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "view"
+              ]
+            },
+            "description": "With view, return only visible fields and the group key. Omit for complete records."
+          },
+          {
+            "name": "record_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Read one complete record by ID in this sheet. Cannot be combined with view, cursor, projection, group or search."
+          },
+          {
+            "name": "anchor_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Resume a manually reordered grid at a known record. Requires anchor_side and order_revision. Excludes filters, sorting, grouping, search, cursor and record_id."
+          },
+          {
+            "name": "anchor_side",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "before",
+                "after",
+                "at"
+              ]
+            },
+            "description": "Before or after excludes the anchor. At starts with the anchor itself."
+          },
+          {
+            "name": "order_revision",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Committed order revision for the anchor. Restart from the first page if the anchor is stale (422)."
           }
         ],
         "responses": {
@@ -34496,12 +34549,17 @@
                               "format": "uuid"
                             }
                           }
+                        },
+                        "previous_cursor": {
+                          "type": "string",
+                          "description": "Fetch the preceding window in normal display order. Empty at the beginning."
                         }
                       },
                       "required": [
                         "items",
                         "next_cursor",
-                        "schema_version"
+                        "schema_version",
+                        "previous_cursor"
                       ],
                       "additionalProperties": false
                     }
@@ -34958,11 +35016,23 @@
                             "type": "string",
                             "format": "uuid"
                           }
+                        },
+                        "data_revision": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "Revision at commit. Idempotent retries return the original revision."
+                        },
+                        "order_revision": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "Revision at commit. Idempotent retries return the original revision."
                         }
                       },
                       "required": [
                         "records",
-                        "deleted"
+                        "deleted",
+                        "data_revision",
+                        "order_revision"
                       ],
                       "additionalProperties": false
                     }
