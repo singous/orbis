@@ -8,6 +8,7 @@ import (
 
 	"orbis.local/orbis/internal/identity"
 	"orbis.local/orbis/internal/platform/fault"
+	"orbis.local/orbis/internal/workspace"
 )
 
 func profileVersion(expected int64, field string) error {
@@ -49,6 +50,13 @@ func (s *Service) SetAvatar(ctx context.Context, actor string, expected int64, r
 func (s *Service) Avatar(ctx context.Context, actor string) (Record, error) {
 	return s.repo.Avatar(ctx, actor)
 }
+func (s *Service) MemberAvatar(ctx context.Context, scope Scope, userID string) (Record, error) {
+	if err := s.access.Require(ctx, scope.ActorID, scope.WorkspaceID, workspace.Read); err != nil {
+		return Record{}, err
+	}
+	return s.repo.MemberAvatar(ctx, scope, userID)
+}
+
 func (s *Service) ClearAvatar(ctx context.Context, actor string, expected int64) (identity.User, error) {
 	if err := profileVersion(expected, "body.expected_version"); err != nil {
 		return identity.User{}, err

@@ -55,14 +55,28 @@ func queryPlan(t sheet.Sheet, q sheet.Query) (plan, error) {
 	p := plan{where: "r.sheet_id=?", args: []any{t.ID}, view: v}
 	fields := sheet.Fields(t.Definition)
 	filters := append([]sheet.Filter{}, v.Filters...)
-	if q.Group != nil && v.GroupFieldID != "" {
-		op := "eq"
-		var value any = *q.Group
-		if *q.Group == "" {
-			op = "empty"
-			value = nil
+	if q.Group != nil {
+		if v.GroupFieldID == "" {
+			return plan{}, sheet.Invalid("当前视图没有分组字段")
 		}
-		filters = append(filters, sheet.Filter{FieldID: v.GroupFieldID, Operator: op, Value: value})
+		f := fields[v.GroupFieldID]
+		if !sheet.ValidGroup(f, *q.Group) {
+			return plan{}, sheet.Invalid("分组值无效")
+		}
+		if column := actorColumn(f.Kind); column != "" {
+			if *q.Group == "" {
+				p.where += " AND " + column + " IS NULL"
+			} else {
+				p.where += " AND " + column + "=?"
+				p.args = append(p.args, *q.Group)
+			}
+		} else {
+			op := "eq"
+			if *q.Group == "" {
+				op = "empty"
+			}
+			filters = append(filters, sheet.Filter{FieldID: f.ID, Operator: op, Value: *q.Group})
+		}
 	}
 	for _, f := range filters {
 		field := fields[f.FieldID]
@@ -123,7 +137,7 @@ func queryPlan(t sheet.Sheet, q sheet.Query) (plan, error) {
 		p.args = append(p.args, "%"+term+"%")
 	}
 	sorts := []sheet.Sort{}
-	if v.GroupFieldID != "" {
+	if v.GroupFieldID != "" && !sheet.Kinds[fields[v.GroupFieldID].Kind].Multiple {
 		sorts = append(sorts, sheet.Sort{FieldID: v.GroupFieldID})
 	}
 	sorts = append(sorts, v.Sorts...)
@@ -421,8 +435,13 @@ func (r *Repository) Stats(ctx context.Context, sc sheet.Scope, q sheet.Query) (
 			return err
 		}
 		if p.view.GroupFieldID != "" {
-			args := append([]any{p.view.GroupFieldID}, p.args...)
-			return tx.Raw("SELECT coalesce(c.text_value,'') AS value,count(*) AS count FROM sheet_records r LEFT JOIN sheet_cells c ON c.sheet_id=r.sheet_id AND c.record_id=r.id AND c.field_id=? AND c.ordinal=0 WHERE "+p.where+" GROUP BY c.text_value", args...).Scan(&result.Groups).Error
+			if q.Group != nil {
+				if result.Total > 0 {
+					result.Groups = append(result.Groups, sheet.Group{Value: *q.Group, Count: result.Total})
+				}
+				return nil
+			}
+			return p.countGroups(tx, sheet.Fields(t.Definition)[p.view.GroupFieldID], &result.Groups)
 		}
 		return nil
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})

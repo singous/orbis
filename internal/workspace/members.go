@@ -10,14 +10,15 @@ import (
 const maxMemberVersion int64 = 1<<53 - 1
 
 type Member struct {
-	WorkspaceID string
-	UserID      string
-	Email       string
-	DisplayName string
-	Role        string
-	Version     int64
-	CreatedAtMS int64
-	UpdatedAtMS int64
+	AvatarAssetID *string
+	WorkspaceID   string
+	UserID        string
+	Email         string
+	DisplayName   string
+	Role          string
+	Version       int64
+	CreatedAtMS   int64
+	UpdatedAtMS   int64
 }
 
 type MemberScope struct {

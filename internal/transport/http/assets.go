@@ -101,6 +101,15 @@ func (h *handler) avatar(c *gin.Context) {
 	}
 	h.deliverAsset(c, row)
 }
+func (h *handler) memberAvatar(c *gin.Context) {
+	secureContentHeaders(c)
+	row, err := h.deps.Assets.MemberAvatar(c.Request.Context(), assetScope(c), c.Param("user_id"))
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.deliverAsset(c, row)
+}
 func (h *handler) setAvatar(c *gin.Context) {
 	expected, err := integerQuery(c, "expected_version", 0)
 	if err != nil {

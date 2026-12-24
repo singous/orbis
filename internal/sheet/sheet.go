@@ -48,6 +48,7 @@ type View struct {
 	Filters             []Filter          `json:"filters"`
 	Sorts               []Sort            `json:"sorts"`
 	GroupFieldID        string            `json:"group_field_id"`
+	GroupOrder          []string          `json:"group_order,omitempty"`
 	RowHeight           int               `json:"row_height"`
 }
 type Definition struct {

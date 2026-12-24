@@ -67,6 +67,23 @@ func (r *Assets) Avatar(ctx context.Context, actor string) (asset.Record, error)
 	}
 	return row.Domain(), err
 }
+
+// Recheck both memberships when resolving the current profile image. An
+// asset ID alone never grants access to another user's file or old avatar.
+func (r *Assets) MemberAvatar(ctx context.Context, scope asset.Scope, userID string) (asset.Record, error) {
+	var row assetstore.Record
+	err := r.db.WithContext(ctx).Table("assets a").Select("a.*").
+		Joins("JOIN users u ON u.avatar_asset_id=a.id AND u.id=a.owner_id").
+		Joins("JOIN workspace_members target ON target.user_id=u.id").
+		Joins("JOIN workspace_members viewer ON viewer.workspace_id=target.workspace_id").
+		Where("target.workspace_id=? AND viewer.user_id=? AND target.user_id=? AND u.is_active AND a.kind='avatar' AND a.state='ready'", scope.WorkspaceID, scope.ActorID, userID).
+		Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return asset.Record{}, fault.Missing()
+	}
+	return row.Domain(), err
+}
+
 func (r *Assets) ClearAvatar(ctx context.Context, actor string, expected int64) (identity.User, error) {
 	var result identity.User
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
