@@ -28,6 +28,8 @@ import { ChevronDown, Plus } from "@orbis/ui/icons";
 
 Select 使用 Select/SelectTrigger/SelectValue/SelectContent/SelectItem 组合，选项标签需要在首次打开前显示时给 Root 提供 `items`。可见标签、描述和错误消息由表单拥有者与触发器显式关联。Dialog 使用 DialogHeader/Title/Description/Footer 组合标题和正文，采用上游的关闭与焦点 API。产品文案、请求生命周期、空值转换和保存失败恢复留在 `src/shared/ui` 的业务组合或相应 feature。
 
+横向页签需要和下方内容相连时，使用 `<Tabs className="gap-0">` 和 `<TabsList variant="attached">`，让选中页签与内容区共用 `bg-card`。需要方向键直接切换时传入 `activateOnFocus`。菜单按钮、重命名输入框等独立控件放在 tablist 外。
+
 Toolbar 的键盘成员通过显式的 ToolbarButton、ToolbarLink、ToolbarInput 等原语注册。普通 Button 不会自动变成 ToolbarButton；浮层正文也不会因位于工具栏的 React 子树而自动注册。需要按钮默认样式时用 `ToolbarButton render={<Button />}` 组合，Select 等复合控件同样显式组合其触发器。
 
 独立阅读主题与外部宿主是应用的实际集成需求。通用浮层只通过 `OverlayScopeProvider` 接收显式主题范围，标准 Portal 属性仍可覆盖范围值；独立宿主使用 `@orbis/ui/portal`。详见[浮层契约](overlays.md)。这些能力不承担旧控件外观兼容。

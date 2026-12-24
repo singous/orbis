@@ -78,6 +78,7 @@ import { Spinner } from "@orbis/ui/spinner";
 
 <Checkbox id="field" checked={false} onCheckedChange={checked => { const value: boolean = checked; void value; }} ref={createRef<HTMLElement>()} />;
 <Toggle pressed onPressedChange={() => {}}>粗体</Toggle>;
+<Tabs defaultValue="one"><TabsList variant="attached" activateOnFocus><TabsTrigger value="one">标签一</TabsTrigger></TabsList></Tabs>;
 <Tabs value={0} onValueChange={() => {}}><TabsList><TabsTrigger value={0}>零</TabsTrigger></TabsList><TabsContent value={0}>内容</TabsContent></Tabs>;
 <Card render={<article />}><Badge variant="info">标签</Badge></Card>;
 <Card appearance="panel" render={<article />}>内容区</Card>;
