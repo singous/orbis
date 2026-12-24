@@ -13,8 +13,13 @@
   min-height: 180px;
   isolation: isolate;
 }
-:where(.sheet-workspace) .sheet-grid-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+/* The grid delegates focus to its active cell. With no rendered cell,
+   mark only the corner on keyboard entry, never the scroll viewport. */
+:where(.sheet-workspace) .sheet-grid-scroll:focus-visible:not([aria-activedescendant]) .sheet-grid-header .sheet-row-label {
+  box-shadow: inset 0 -2px var(--ring);
+}
 :where(.sheet-workspace) .sheet-grid-header {
+  display: flex;
   position: sticky;
   top: 0;
   height: 36px;
@@ -25,7 +30,7 @@
 :where(.sheet-workspace) .sheet-grid-heading {
   position: absolute;
   top: 0;
-  height: 36px;
+  height: 100%;
   border-right: 1px solid var(--border);
 }
 :where(.sheet-workspace) .sheet-grid-heading > button {
@@ -70,22 +75,40 @@
   width: 7px;
   height: 100%;
   cursor: col-resize;
+  outline: none;
   z-index: 2;
 }
 :where(.sheet-workspace) .sheet-resize:hover,
 :where(.sheet-workspace) .sheet-resize:focus-visible {
   background: linear-gradient(to right,transparent 2px,var(--sheet-active-border) 2px 4px,transparent 4px);
 }
-:where(.sheet-workspace) .sheet-add-column {
-  position: absolute;
-  top: 0;
-  height: 36px;
-  width: 44px;
+/* The field action is outside the virtual columns. Use the same sticky
+   track in every row, including on touch screens and while editing. */
+:where(.sheet-workspace) .sheet-column-actions,
+:where(.sheet-workspace) .sheet-grid-scroll[aria-readonly="false"] .sheet-grid-row::after {
+  position: sticky;
+  inset-inline-end: 0;
+  margin-inline-start: auto;
+  flex: none;
+  width: var(--sheet-column-action-width);
+  height: 100%;
+  background: var(--card);
+  box-shadow: -1px 0 var(--border);
+  z-index: 3;
 }
+:where(.sheet-workspace) .sheet-grid-scroll[aria-readonly="false"] .sheet-grid-row::after { content: ""; }
+:where(.sheet-workspace) .sheet-add-column {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+}
+:where(.sheet-workspace) .sheet-add-column:focus-visible { outline-offset: -2px; }
 :where(.sheet-workspace) .sheet-grid-body {
   position: relative;
 }
 :where(.sheet-workspace) .sheet-grid-row {
+  display: flex;
   position: absolute;
   left: 0;
   border-bottom: 1px solid var(--border);
@@ -97,6 +120,7 @@
   position: sticky;
   left: 0;
   width: var(--sheet-row-header-width);
+  flex: none;
   height: 100%;
   display: flex;
   align-items: center;
@@ -105,12 +129,18 @@
   z-index: 2;
   background: var(--card);
   color: var(--muted-foreground);
-  border-bottom: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
 }
-:where(.sheet-workspace) .sheet-grid-header .sheet-row-label {
-  background: var(--card);
+/* The parent row owns the horizontal line. An inset divider keeps all
+   80px available to the three row controls without shifting their center. */
+:where(.sheet-workspace) .sheet-row-label::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  border-inline-end: 1px solid var(--border);
+  pointer-events: none;
 }
 :where(.sheet-workspace) .sheet-row-select { display: grid; place-items: center; width: 32px; flex: none; height: 100%; cursor: pointer; }
 :where(.sheet-workspace) .sheet-grid-header .sheet-row-select { margin-inline: auto; }
@@ -124,7 +154,12 @@
 :where(.sheet-workspace) .sheet-grid-row:hover .sheet-row-select > .sheet-row-index,
 :where(.sheet-workspace) .sheet-row-select:has(> [data-slot="checkbox"]:focus-visible) > .sheet-row-index,
 :where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"][data-checked] ~ .sheet-row-index { opacity: 0; }
-:where(.sheet-workspace) .sheet-row-select:has(> [data-slot="checkbox"]:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
+:where(.sheet-workspace) .sheet-row-select > [aria-checked="mixed"] [data-slot="checkbox-indicator"] { display: none; }
+:where(.sheet-workspace) .sheet-row-select > [aria-checked="mixed"]::before {
+  content: "";
+  width: 8px;
+  border-block-start: 2px solid currentColor;
+}
 :where(.sheet-workspace) .sheet-cell {
   position: absolute;
   top: 0;
@@ -146,10 +181,10 @@
   background: color-mix(in oklab, var(--status-warning) 14%, var(--card));
 }
 :where(.sheet-workspace) .sheet-cell.editing {
-  overflow: visible;
-  z-index: 5;
+  z-index: 1;
   padding: 0;
   background: var(--card);
+  box-shadow: inset 0 0 0 2px var(--sheet-active-border);
 }
 :where(.sheet-workspace) .sheet-grid-tail {
   display: flex;
@@ -209,12 +244,6 @@
   inset: 0 0 auto;
   padding-bottom: 5px;
 }
-/* Cell editing stays inside the selected cell; only typed pickers use anchored menus. */
-:where(.sheet-workspace) .sheet-cell.editing {
-  overflow: hidden;
-  background: var(--card);
-  box-shadow: inset 0 0 0 2px var(--primary);
-}
 /* The active cell keeps its content untinted; range members carry the fill. */
 :where(.sheet-workspace) .sheet-cell.active {
   box-shadow: inset 0 0 0 2px var(--sheet-active-border);
@@ -267,10 +296,6 @@
   opacity: 1;
 }
 :where(.sheet-workspace) .sheet-cell > .sheet-cell-picker { pointer-events: none; }
-:where(.sheet-workspace) .sheet-row-label {
-  justify-content: center;
-  gap: 0;
-}
 :where(.sheet-workspace) .sheet-card-cell {
   position: relative;
   min-height: 24px;
@@ -354,13 +379,23 @@
   :where(.sheet-workspace) .sheet-row-drag { opacity: 1; }
   :where(.sheet-workspace) .sheet-row-drag:disabled { opacity: .35; }
 }
-:where(.sheet-workspace) .sheet-grid-tail .sheet-add-row { flex: none; justify-content: center; width: var(--sheet-row-header-width); height: 28px; border-radius: 0; padding: 0; }
+:where(.sheet-workspace) .sheet-grid-tail .sheet-add-row { position: sticky; left: 0; flex: none; justify-content: center; width: var(--sheet-row-header-width); height: 28px; border-radius: 0; padding: 0; }
 @media (pointer: coarse) {
   :where(.sheet-workspace) .sheet-row-drag, :where(.sheet-workspace) .sheet-grid-row .sheet-row-select { width: var(--ob-control-height-touch); }
   :where(.sheet-workspace) .sheet-grid-tail .sheet-add-row { min-width: var(--ob-control-height-touch); min-height: var(--ob-control-height-touch); }
 }
 :where(.sheet-workspace) .sheet-grid-header, :where(.sheet-workspace) .sheet-grid-body, :where(.sheet-workspace) .sheet-grid-row, :where(.sheet-workspace) .sheet-grid-tail { min-width: 100%; }
 @media (forced-colors: active) {
+  :where(.sheet-workspace) .sheet-grid-scroll:focus-visible:not([aria-activedescendant]) .sheet-grid-header .sheet-row-label,
+  :where(.sheet-workspace) .sheet-cell:is(.active,.editing),
+  :where(.sheet-workspace) .sheet-resize:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :where(.sheet-workspace) .sheet-column-actions,
+  :where(.sheet-workspace) .sheet-grid-scroll[aria-readonly="false"] .sheet-grid-row::after {
+    border-inline-start: 1px solid CanvasText;
+  }
   :where(.sheet-workspace) .sheet-row-select > [data-slot="checkbox"][data-checked] {
     border-color: Highlight;
     background: Highlight;

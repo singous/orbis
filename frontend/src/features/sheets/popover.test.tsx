@@ -26,13 +26,13 @@ it("restores the stable trigger after Escape or an explicit close action", async
   render(<Example />);
   const trigger = screen.getByRole("button", { name: "Open" });
   await user.click(trigger);
-  expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus());
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(trigger).toHaveFocus();
+  await waitFor(() => expect(trigger).toHaveFocus());
   await user.click(trigger);
   await user.click(screen.getByRole("button", { name: "Close" }));
-  expect(trigger).toHaveFocus();
+  await waitFor(() => expect(trigger).toHaveFocus());
 });
 
 it("keeps input composition and a nested selector from dismissing the parent", async () => {

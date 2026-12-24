@@ -56,19 +56,21 @@ import {
 import { anchorAt, type Anchor } from "./Popover";
 
 const ROW_HEADER_WIDTH = 80;
+const COLUMN_ACTION_WIDTH = 44;
 const MIN_COLUMN_WIDTH = 100;
 const MAX_COLUMN_WIDTH = 600;
 
-function RowSelection({ label, number, checked, onCheckedChange }: {
+function RowSelection({ label, number, checked, indeterminate, onCheckedChange }: {
   label: string;
   number?: number;
   checked: boolean;
+  indeterminate?: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
   const id = useId();
   return <label className="sheet-row-select" htmlFor={id}>
     <Checkbox id={id} nativeButton render={<button type="button" />}
-      aria-label={label} checked={checked} onCheckedChange={onCheckedChange}
+      aria-label={label} checked={checked} indeterminate={indeterminate} onCheckedChange={onCheckedChange}
       className="size-3.5 after:inset-0 data-unchecked:border-muted-foreground" />
     {number !== undefined && <span className="sheet-row-index" aria-hidden="true">{number}</span>}
   </label>;
@@ -137,6 +139,8 @@ export function SheetGrid({
   loadRecord?: (row: Row) => Promise<Row>;
   onError: (error: unknown) => void;
 }) {
+  const gridId = useId();
+  const actionWidth = readOnly ? 0 : COLUMN_ACTION_WIDTH;
   const [rowHeaderWidth, setRowHeaderWidth] = useState(ROW_HEADER_WIDTH);
   useEffect(() => {
     const media = window.matchMedia("(pointer: coarse)");
@@ -145,7 +149,7 @@ export function SheetGrid({
     return () => media.removeEventListener?.("change", update);
   }, []);
   const scroller = useRef<HTMLDivElement>(null),
-    dragging = useRef(false);
+    dragging = useRef<number | null>(null);
   const fields = useMemo(
     () =>
       view.field_ids
@@ -170,6 +174,7 @@ export function SheetGrid({
   const [start, setStart] = useState<Point | null>(null),
     [end, setEnd] = useState<Point | null>(null),
     [editing, setEditing] = useState<{
+      owner: symbol;
       row: Row;
       field: Field;
       value: Value;
@@ -189,6 +194,7 @@ export function SheetGrid({
   const restored = useRef(false);
   const [orphanDraft, setOrphanDraft] = useState<CellDraft | null>(null);
   const queuedCommit = useRef<{
+    owner: symbol;
     value?: Value;
     navigation?: CellNavigation;
   } | null>(null);
@@ -226,11 +232,16 @@ export function SheetGrid({
   const firstColumnEnd = rowHeaderWidth + (widths[fields[0]?.id] ?? 180);
   useEffect(() => setWidths(view.widths), [view.widths]);
   useEffect(() => {
-    const up = () => {
-      dragging.current = false;
+    const stop = () => { dragging.current = null; };
+    window.addEventListener("pointerup", stop, true);
+    window.addEventListener("pointercancel", stop, true);
+    window.addEventListener("blur", stop);
+    return () => {
+      stop();
+      window.removeEventListener("pointerup", stop, true);
+      window.removeEventListener("pointercancel", stop, true);
+      window.removeEventListener("blur", stop);
     };
-    window.addEventListener("pointerup", up);
-    return () => window.removeEventListener("pointerup", up);
   }, []);
   useEffect(() => {
     if (restored.current || readOnly || !fields.length) return;
@@ -260,7 +271,7 @@ export function SheetGrid({
       clearCellDraft(cellDraftKey, saved.row.id, saved.fieldId, saved.value);
       return;
     }
-    setEditing({ row: saved.row, field: fields[col], value: saved.value });
+    setEditing({ owner: Symbol(), row: saved.row, field: fields[col], value: saved.value });
     setStart({ row: index, col });
     setEnd({ row: index, col });
   }, [rows, fields, readOnly, cellDraftKey]);
@@ -285,7 +296,7 @@ export function SheetGrid({
       setStart(from && to ? from : null);
       setEnd(from && to ? to : null);
       setSelected(old => new Set([...old].filter(id => positions.has(id))));
-      dragging.current = false;
+      dragging.current = null;
     }
     previousOrder.current = {
       rows: rows.map((r) => r.id),
@@ -307,6 +318,9 @@ export function SheetGrid({
     getScrollElement: () => scroller.current,
     estimateSize: (i) => widths[fields[i].id] ?? 180,
     paddingStart: rowHeaderWidth,
+    paddingEnd: actionWidth,
+    scrollPaddingStart: rowHeaderWidth,
+    scrollPaddingEnd: actionWidth,
     overscan: 2,
   });
   useViewScroll(scroller);
@@ -322,7 +336,7 @@ export function SheetGrid({
   const width =
     rowHeaderWidth +
     fields.reduce((s, f) => s + (widths[f.id] ?? 180), 0) +
-    44;
+    actionWidth;
   const hasTailAction = hasMore || !readOnly;
   const ariaRows = groupField ? (hasMore || rowOffset ? -1 : items.length + 1 + Number(hasTailAction)) : (total ?? rowOffset + rows.length) + 1 + Number(hasTailAction);
   const columnCount = fields.length + (readOnly ? 1 : 2);
@@ -406,6 +420,12 @@ export function SheetGrid({
           right: Math.max(start.col, end.col),
         }
       : null;
+  function selectRecords(next: Set<string>) {
+    dragging.current = null;
+    setStart(null);
+    setEnd(null);
+    setSelected(next);
+  }
   function select(p: Point, shift: boolean) {
     setSelected(new Set());
     if (!shift || !start) setStart(p);
@@ -427,6 +447,9 @@ export function SheetGrid({
       setOrphanDraft(existing);
       return;
     }
+    // A partially visible cell may sit behind either sticky gutter.
+    virtualRows.scrollToIndex(slots[p.row], { align: "auto" });
+    columns.scrollToIndex(p.col, { align: "auto" });
     const control = cellEditorKind(field.kind);
     if (control === "checkbox") {
       if (initial === undefined)
@@ -441,7 +464,7 @@ export function SheetGrid({
     const base = existing?.row ?? row;
     if (JSON.stringify(value) !== JSON.stringify(base.values[field.id] ?? null))
       persist(base, field.id, value);
-    setEditing({ row: base, field, value, initial });
+    setEditing({ owner: Symbol(), row: base, field, value, initial });
   }
   const latest = useRef({ rows, slots, fields, onChange, editing, confirmedRows });
   latest.current = { rows, slots, fields, onChange, editing, confirmedRows };
@@ -479,12 +502,16 @@ export function SheetGrid({
   function commit(
     value?: Value,
     navigation?: CellNavigation,
+    owner?: symbol,
   ): Promise<boolean> {
-    if (saving.current) return saving.current;
     const draft = latest.current.editing;
+    // Portal and async option callbacks can outlive the cell that opened
+    // them, even if the user has since reopened that exact same cell.
+    if (owner && draft?.owner !== owner) return Promise.resolve(false);
+    if (saving.current) return saving.current;
     if (!draft) return Promise.resolve(!hasPending);
     if (hasPending || busy) {
-      if (navigation) queuedCommit.current = { value, navigation };
+      if (navigation) queuedCommit.current = { owner: draft.owner, value, navigation };
       return Promise.resolve(false);
     }
     const acknowledged = latest.current.confirmedRows.find(
@@ -493,6 +520,7 @@ export function SheetGrid({
     const active = acknowledged ? { ...draft, row: acknowledged } : draft;
     const task = Promise.resolve().then(async () => {
       try {
+        if (latest.current.editing?.owner !== active.owner) return false;
         let nextValue = value === undefined ? active.value : value;
         if (active.field.kind === "email" && typeof nextValue === "string" && isIncompleteEmail(nextValue)) {
           reportError("请填写完整的邮箱地址");
@@ -512,11 +540,8 @@ export function SheetGrid({
           projected = { ...active.row, version: active.row.version + 1, values: { ...active.row.values, ...values } };
         }
         const newerDraft = latest.current.editing;
-        if (
-          newerDraft?.row.id === active.row.id &&
-          newerDraft.field.id === active.field.id &&
-          JSON.stringify(newerDraft.value) !== JSON.stringify(active.value)
-        ) {
+        if (newerDraft?.owner !== active.owner) return false;
+        if (JSON.stringify(newerDraft.value) !== JSON.stringify(active.value)) {
           setEditing({ ...newerDraft, row: projected });
           return false;
         }
@@ -558,6 +583,7 @@ export function SheetGrid({
               const record = projected.id === target.id ? projected : target;
               if (!KINDS[field.kind].system && field.kind !== "checkbox")
                 setEditing({
+                  owner: Symbol(),
                   row: record,
                   field,
                   value: record.values[field.id] ?? null,
@@ -591,7 +617,7 @@ export function SheetGrid({
     if (hasPending || busy || !queuedCommit.current) return;
     const queued = queuedCommit.current;
     queuedCommit.current = null;
-    void flush.current(queued.value, queued.navigation);
+    void flush.current(queued.value, queued.navigation, queued.owner);
   }, [hasPending, busy, confirmedRows]);
   useEffect(
     () =>
@@ -645,12 +671,14 @@ export function SheetGrid({
     void onChange(targets.map(row => ({ id: row.id, version: row.version, delete: true }))).then(() => setSelected(new Set())).catch(onError);
   }
   function keyboard(e: KeyboardEvent) {
-    if (
-      editing ||
-      e.nativeEvent.isComposing ||
-      (e.target as HTMLElement).closest("button,input,select,a")
-    )
+    // A header separator, popover or form control owns its own keys.
+    // In particular Delete there must never clear an old grid selection.
+    if (e.defaultPrevented || e.target !== e.currentTarget || editing || e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") {
+      selectRecords(new Set());
       return;
+    }
+    if (e.key === "Tab" && !end) return;
     if ((e.ctrlKey || e.metaKey) && e.key === "a") {
       e.preventDefault();
       setSelected(new Set());
@@ -716,11 +744,22 @@ export function SheetGrid({
       edit(p, e.key);
     }
   }
+  const renderedRows = virtualRows.getVirtualItems();
+  const renderedColumns = columns.getVirtualItems();
+  const activeCellId = !selected.size && end &&
+    renderedRows.some(item => item.index === slots[end.row]) &&
+    renderedColumns.some(col => col.index === end.col)
+    ? `${gridId}-${rows[end.row].id}-${fields[end.col].id}`
+    : undefined;
   return (
     <div
       className="sheet-grid-area"
       style={
-        { "--sheet-row-header-width": `${rowHeaderWidth}px`, "--sheet-first-end": `${firstColumnEnd}px` } as CSSProperties
+        {
+          "--sheet-row-header-width": `${rowHeaderWidth}px`,
+          "--sheet-first-end": `${firstColumnEnd}px`,
+          "--sheet-column-action-width": `${actionWidth}px`,
+        } as CSSProperties
       }
     >
       {orphanDraft && (
@@ -759,19 +798,29 @@ export function SheetGrid({
         ref={scroller}
         role="grid"
         aria-label="数据表"
+        aria-readonly={readOnly}
+        aria-activedescendant={activeCellId}
         aria-busy={loading || undefined}
         aria-rowcount={ariaRows}
         aria-colcount={columnCount}
         tabIndex={0}
         onScroll={onScroll}
         onKeyDown={keyboard}
+        onPointerDown={event => {
+          if (event.target === event.currentTarget && event.button === 0 && !editing) selectRecords(new Set());
+        }}
         onCopy={(event) => {
           if (editing) return;
+          if (event.target !== event.currentTarget &&
+              !(selected.size && (event.target as HTMLElement).closest(".sheet-row-select"))) return;
           if (!bounds && !selected.size) return;
           const text = copyText();
           event.preventDefault(); event.clipboardData.setData("text/plain", text);
         }}
         onPaste={(event) => {
+          const target = event.target as HTMLElement;
+          if (target !== event.currentTarget && !target.closest(".sheet-inline-input") &&
+              !(selected.size && target.closest(".sheet-row-select"))) return;
           const text = event.clipboardData.getData("text/plain");
           if ((editing && !/[\t\r\n]/.test(text)) || readOnly || busy || hasPending) return;
           event.preventDefault(); pasteText(text);
@@ -780,9 +829,10 @@ export function SheetGrid({
         <div className="sheet-grid-header" role="row" aria-rowindex={1} style={{ width }}>
           <div className="sheet-row-label" role="columnheader" aria-colindex={1} aria-label="记录选择">
             <RowSelection label="选择当前已加载记录" checked={rows.length > 0 && selected.size === rows.length}
-              onCheckedChange={checked => setSelected(checked ? new Set(rows.map(row => row.id)) : new Set())} />
+              indeterminate={selected.size > 0 && selected.size < rows.length}
+              onCheckedChange={checked => selectRecords(checked ? new Set(rows.map(row => row.id)) : new Set())} />
           </div>
-          {columns.getVirtualItems().map((col) => {
+          {renderedColumns.map((col) => {
             const field = fields[col.index];
             return (
               <div
@@ -864,11 +914,11 @@ export function SheetGrid({
             );
           })}
           {!readOnly && (
-            <div role="columnheader" aria-colindex={columnCount} aria-label="字段操作" className="contents">
+            <div role="columnheader" aria-colindex={columnCount} aria-label="字段操作" className="sheet-column-actions">
               <Button
                 size="sm"
                 className="sheet-add-column"
-                style={{ left: width - 44 }}
+                title="添加字段"
                 aria-label="添加字段"
                 onClick={(event) => onNewField(anchorAt(event.currentTarget))} variant="ghost"
               >
@@ -884,7 +934,7 @@ export function SheetGrid({
           data-reorder-scope="records"
           style={{ height: virtualRows.getTotalSize(), width }}
         >
-          {virtualRows.getVirtualItems().map((virtual) => {
+          {renderedRows.map((virtual) => {
             const item = items[virtual.index];
             const ariaIndex = rowOffset + virtual.index + 2;
             if (item.kind !== "record") {
@@ -934,7 +984,6 @@ export function SheetGrid({
                   className="sheet-row-label"
                   role="rowheader"
                   aria-colindex={1}
-                  style={{ height: view.row_height }}
                 >
                   <button type="button" className="sheet-row-drag sheet-drag-handle" aria-label={`拖拽记录 ${recordNumber}`} title={manualOrder ? "拖拽调整记录顺序；上下键可移动" : "请先关闭排序、筛选和分组"} disabled={readOnly || busy || hasPending || !manualOrder || selected.size > 1}
                     onPointerDown={event => rowReorder.start(event, row.id)} onKeyDown={event => {
@@ -943,15 +992,15 @@ export function SheetGrid({
                       if (target) void onChange([{ id: row.id, version: row.version, ...(event.key === "ArrowUp" ? { before_id: target.id } : { after_id: target.id }) }]).catch(onError);
                     }}><GripVertical size={16} /></button>
                   <RowSelection label={`选择记录 ${recordNumber}`} number={groupField ? item.number : recordNumber}
-                    checked={selected.has(row.id)} onCheckedChange={checked => setSelected(old => {
-                      const next = new Set(old);
+                    checked={selected.has(row.id)} onCheckedChange={checked => {
+                      const next = new Set(selected);
                       if (checked) next.add(row.id);
                       else next.delete(row.id);
-                      return next;
-                    })} />
+                      selectRecords(next);
+                    }} />
                   <Button size="sm" className="sheet-row-inspect" aria-label={`查看记录 ${recordNumber}`} aria-haspopup="dialog" onClick={event => onInspect({ row, trigger: event.currentTarget })} variant="ghost"><Expand size={15} /></Button>
                 </div>
-                {columns.getVirtualItems().map((col) => {
+                {renderedColumns.map((col) => {
                   const field = fields[col.index],
                     isEditing =
                       editing?.row.id === row.id &&
@@ -970,6 +1019,7 @@ export function SheetGrid({
                   return (
                     <div
                       role="gridcell"
+                      id={isActive ? activeCellId : undefined}
                       aria-colindex={col.index + 2}
                       data-first-column={col.index === 0 || undefined}
                       aria-selected={inRange || selected.has(row.id)}
@@ -1010,10 +1060,10 @@ export function SheetGrid({
                           { row: item.index, col: col.index },
                           e.shiftKey,
                         );
-                        dragging.current = true;
+                        dragging.current = e.pointerId;
                       }}
-                      onPointerEnter={() => {
-                        if (dragging.current)
+                      onPointerEnter={event => {
+                        if (dragging.current !== null && dragging.current === event.pointerId)
                           setEnd({ row: item.index, col: col.index });
                       }}
                       onDoubleClick={(event) => {
@@ -1039,24 +1089,19 @@ export function SheetGrid({
                           auth={auth}
                           onChange={(value) => {
                             const current = latest.current.editing;
-                            if (!current) return;
+                            if (current?.owner !== editing.owner) return;
                             // 选中补全项后可在同一事件里提交，提交与恢复必须读取同一份草稿。
                             const updated = { ...current, value };
                             latest.current.editing = updated;
                             persist(current.row, current.field.id, value);
                             setEditing(updated);
                           }}
-                          onCommit={commit}
+                          onCommit={(value, navigation) => commit(value, navigation, editing.owner)}
                           onCancel={() => {
-                            queuedCommit.current = null;
                             const current = latest.current.editing;
-                            if (current)
-                              clearCellDraft(
-                                cellDraftKey,
-                                current.row.id,
-                                current.field.id,
-                                current.value,
-                              );
+                            if (current?.owner !== editing.owner) return;
+                            queuedCommit.current = null;
+                            clearCellDraft(cellDraftKey, current.row.id, current.field.id, current.value);
                             latest.current.editing = null;
                             setEditing(null);
                             scroller.current?.focus();

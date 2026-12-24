@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthRequestOptions } from "../../src/shared/auth/use-auth-request";
@@ -10,7 +10,18 @@ vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: (options: { count: n
   getVirtualItems: () => Array.from({ length: options.count }, (_, index) => ({ index, key: index, start: index * options.estimateSize(index), size: options.estimateSize(index), end: (index + 1) * options.estimateSize(index) })),
   getTotalSize: () => options.count * options.estimateSize(0), measure: () => {}, scrollToIndex: () => {}, scrollToOffset: () => {},
 }) }));
-vi.mock("../../src/features/sheets/CellEditor", () => ({ CellEditor: ({ value, onChange }: { value: Value; onChange: (value: Value) => void }) => <input aria-label="编辑草稿" value={String(value ?? "")} onChange={event => onChange(event.target.value)} /> }));
+type EditorEvents = {
+  value: Value; onChange: (value: Value) => void;
+  onCommit: (value?: Value) => Promise<boolean>; onCancel: () => void;
+};
+const editor = vi.hoisted(() => ({ current: null as EditorEvents | null }));
+vi.mock("../../src/features/sheets/CellEditor", () => ({
+  CellEditor: (props: EditorEvents) => {
+    editor.current = props;
+    return <input aria-label="编辑草稿" value={String(props.value ?? "")}
+      onChange={event => props.onChange(event.target.value)} />;
+  },
+}));
 const field = { ...newField("text"), id: "field", name: "内容" };
 const row: Row = { id: "row", version: 1, position: 0, values: { field: "已保存内容" }, created_at_ms: 1, updated_at_ms: 1, created_by: null, updated_by: null };
 const auth: AuthRequestOptions = { accessToken: "a", refreshToken: null, onTokenRefresh: () => {}, onUnauthorized: () => {} };
@@ -111,4 +122,91 @@ it("toggles a checkbox with F2, ignoring printable characters instead of persist
   expect(onChange).not.toHaveBeenCalled();
   await user.keyboard("{F2}");
   expect(onChange).toHaveBeenCalledExactlyOnceWith([{ id: row.id, version: 1, values: { field: true } }]);
+});
+
+describe("grid focus and selection boundaries", () => {
+  it("keeps resizing, typing, Tab and Delete on the separator out of the cell editor", async () => {
+    const { onWidth, onChange } = mount(false, [field, { ...field, id: "other", name: "其他" }]);
+    const original = screen.getByText("已保存内容").closest('[role="gridcell"]')!;
+    await userEvent.click(original);
+    const handle = screen.getByRole("separator", { name: "调整内容列宽" });
+    handle.focus();
+    fireEvent.keyDown(handle, { key: "Delete" });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(onWidth).toHaveBeenCalledWith(field.id, 190);
+    expect(handle).toHaveFocus();
+    expect(original).toHaveAttribute("aria-selected", "true");
+    expect(fireEvent.keyDown(handle, { key: "Tab" })).toBe(true);
+    fireEvent.keyDown(handle, { key: "a" });
+    expect(screen.queryByRole("textbox", { name: "编辑草稿" })).not.toBeInTheDocument();
+    fireEvent.paste(handle, { clipboardData: { getData: () => "无关文本" } });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("never restores a stale cell selection when checked records are cleared", async () => {
+    const user = userEvent.setup();
+    const { onChange } = mount(false, [field], [row, { ...row, id: "next" }]);
+    const grid = screen.getByRole("grid");
+    const [first] = grid.querySelectorAll(".sheet-cell");
+    await user.click(first);
+    expect(grid.getAttribute("aria-activedescendant")).toBe(first.id);
+    const all = screen.getByRole("checkbox", { name: "选择当前已加载记录" });
+    const second = screen.getByRole("checkbox", { name: "选择记录 2" });
+    await user.click(second);
+    expect(all).toHaveAttribute("aria-checked", "mixed");
+    expect(grid).not.toHaveAttribute("aria-activedescendant");
+    await user.click(second);
+    expect(first).toHaveAttribute("aria-selected", "false");
+    expect(all).not.toBeChecked();
+    fireEvent.keyDown(grid, { key: "Backspace" });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("releases range dragging on pointer cancellation and does not select a later hover", async () => {
+    mount(false, [field], [row, { ...row, id: "next" }]);
+    const [first, second] = screen.getByRole("grid").querySelectorAll(".sheet-cell");
+    fireEvent.pointerDown(first, { button: 0, pointerId: 4 });
+    fireEvent.pointerCancel(first, { pointerId: 4 });
+    fireEvent.pointerOver(second, { pointerId: 4 });
+    expect(first).toHaveClass("active");
+    expect(second).not.toHaveClass("active");
+  });
+
+  it("keeps the add-field action outside virtualized headings and omits it for read-only views", () => {
+    mount();
+    const button = screen.getByRole("button", { name: "添加字段" });
+    expect(button.parentElement).toHaveClass("sheet-column-actions");
+    expect(button.style.left).toBe("");
+    cleanup();
+    mount(true);
+    expect(screen.queryByRole("button", { name: "添加字段" })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "记录选择" }).closest("[role=row]")).toHaveStyle({ width: "260px" });
+  });
+});
+
+
+it("ignores delayed status callbacks once a different row owns the editor", async () => {
+  const status = { ...newField("select"), id: "status" };
+  const [first, second] = status.options;
+  const { onChange } = mount(false, [status], [row, { ...row, id: "next" }]);
+  const cells = screen.getByRole("grid").querySelectorAll(".sheet-cell");
+  fireEvent.doubleClick(cells[0]);
+  const stale = editor.current!;
+  await act(async () => { await stale.onCommit(first.id); });
+  fireEvent.doubleClick(cells[1]);
+  const current = editor.current!;
+  await act(async () => {
+    stale.onChange(first.id);
+    await stale.onCommit(first.id);
+    stale.onCancel();
+  });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("textbox", { name: "编辑草稿" })).toHaveValue("");
+  expect(readCellDraft("grid-draft:cell")).toBeNull();
+  await act(async () => { await current.onCommit(second.id); });
+  expect(onChange.mock.calls).toEqual([
+    [[{ id: row.id, version: 1, values: { status: first.id } }]],
+    [[{ id: "next", version: 1, values: { status: second.id } }]],
+  ]);
 });
