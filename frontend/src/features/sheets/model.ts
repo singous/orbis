@@ -1,3 +1,4 @@
+import { canGroup } from "./grouping";
 import { z } from "zod";
 import { newUUID } from "../../shared/ids";
 
@@ -81,7 +82,12 @@ export const fieldSchema = z.object({
   date_format: z.string().optional(),
   include_time: z.boolean().optional(),
 });
-export type Field = z.infer<typeof fieldSchema>;
+type StoredField = z.infer<typeof fieldSchema>;
+// Member emails are for client-side disambiguation only. They are never
+// stored in the sheet definition.
+export type Field = Omit<StoredField, "options"> & {
+  options: (StoredField["options"][number] & { email?: string; avatar_asset_id?: string | null })[];
+};
 export const viewSchema = z.object({
   text_colors: z.record(z.string()).default({}),
   highlight_duplicates: z.array(z.string()).default([]),
@@ -99,6 +105,7 @@ export const viewSchema = z.object({
   ),
   sorts: z.array(z.object({ field_id: z.string(), descending: z.boolean() })),
   group_field_id: z.string(),
+  group_order: z.array(z.string()).optional(),
   row_height: z.number(),
 });
 export type View = z.infer<typeof viewSchema>;
@@ -196,13 +203,43 @@ export function newView(sheet: Sheet, kind: View["kind"]): View {
     sorts: [],
     group_field_id:
       kind === "kanban"
-        ? (sheet.definition.fields.find((f) => f.kind === "select")?.id ?? "")
+        ? (sheet.definition.fields.find(f => f.kind === "select")?.id ??
+          sheet.definition.fields.find(f => canGroup(f.kind, "kanban"))?.id ?? "")
         : "",
     row_height: 40,
   };
 }
+const memberSeparator = /[、,，;；]/;
+function memberText(field: Field, id: string) {
+  const member = field.options.find(item => item.id === id);
+  if (!member) return id;
+  const label = member.label.trim();
+  if (!label || memberSeparator.test(label) || field.options.some(item =>
+    item.id !== id && (item.label.trim() === label || item.email?.toLowerCase() === label.toLowerCase())))
+    return member.email ?? member.id;
+  return label;
+}
+
+function parseMembers(field: Field, text: string): string[] {
+  const members = new Set<string>();
+  for (const value of text.split(memberSeparator)) {
+    const name = value.trim();
+    if (!name) continue;
+    const exact = field.options.find(o => o.id === name || o.email?.toLowerCase() === name.toLowerCase());
+    const matches = exact ? [exact] : field.options.filter(o => o.label.trim() === name);
+    if (matches.length > 1) throw new Error(`${field.name}中有同名成员“${name}”，请使用邮箱`);
+    if (!matches.length) throw new Error(`${field.name}中未找到成员“${name}”，请核对工作空间成员`);
+    members.add(matches[0].id);
+  }
+  if (!members.size) throw new Error("请输入有效的成员姓名或邮箱");
+  if (members.size > 100) throw new Error("每个单元格最多选择 100 名成员");
+  return [...members];
+}
+
 export function cellText(field: Field, value: Value | undefined): string {
   if (value == null) return "";
+  if (["person", "created_by", "updated_by"].includes(field.kind))
+    return (Array.isArray(value) ? value : [String(value)]).map(id => memberText(field, id)).join("、");
   if (field.kind === "select")
     return field.options.find((o) => o.id === value)?.label ?? "";
   if (field.kind === "multi_select")
@@ -224,8 +261,9 @@ export function cellText(field: Field, value: Value | undefined): string {
   return Array.isArray(value) ? value.join("、") : String(value);
 }
 export function parseCell(field: Field, text: string): Value {
-  if (!text) return null;
   if (KINDS[field.kind].system) throw new Error("系统字段不可编辑");
+  if (!text) return null;
+  if (field.kind === "person") return parseMembers(field, text);
   if (field.kind === "select") {
     const option = field.options.find((o) => o.label === text);
     if (!option) throw new Error(`${field.name}中没有“${text}”选项`);
@@ -239,6 +277,7 @@ export function parseCell(field: Field, text: string): Value {
     });
   if (field.kind === "checkbox") return ["是", "true", "1"].includes(text);
   if (field.kind === "datetime") {
+    text = text.replace(/^(\d{4})\/(\d{2})\/(\d{2})/, "$1-$2-$3");
     const normalized = /^\d{4}-\d{2}-\d{2}$/.test(text)
       ? `${text}T00:00:00+08:00`
       : /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/.test(text)
@@ -253,6 +292,6 @@ export function parseCell(field: Field, text: string): Value {
     if (!Number.isFinite(n)) throw new Error("请输入有效数字");
     return n;
   }
-  if (KINDS[field.kind].multiple) throw new Error("请使用人员或附件选择器");
+  if (KINDS[field.kind].multiple) throw new Error("图片和附件请使用附件选择器");
   return text;
 }

@@ -105,7 +105,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
     await group.getByRole("button", { name: "应用", exact: true }).click();
     await expect(group).toHaveCount(0);
     expect(definitions[0]).toMatchObject({ version: 4, definition: { views: [{ ...view, group_field_id: "" }, grid] } });
-    const empty = page.getByText("选择一个单选字段进行分组，即可开始使用看板。", { exact: true });
+    const empty = page.getByText("请选择一个分组字段", { exact: true });
     await expect(empty).toBeVisible();
     await expect(empty).toHaveCSS("padding", "64px 32px");
     await expect(empty).toHaveCSS("text-align", "center");

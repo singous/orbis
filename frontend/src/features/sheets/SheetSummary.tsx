@@ -3,6 +3,7 @@ import { ChevronDown } from "@orbis/ui/icons";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@orbis/ui/popover";
 import type { Field, View } from "./model";
 import { OptionBadge } from "./Cell";
+import { boardGroups } from "./grouping";
 import { ActiveViewOnly } from "./SheetViewPanels";
 import { sheetStatusBarClassName } from "./sheet-chrome";
 
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function SheetSummary({ view, groupField, total, groups, selection }: Props) {
+  const options = groupField && boardGroups(view, groupField, groups);
   return <footer className={sheetStatusBarClassName}>
     <ActiveViewOnly><Popover>
       <PopoverTrigger render={<Button variant="ghost" size="sm" className="gap-1 px-2 font-normal text-muted-foreground" title="查看记录统计">
@@ -28,7 +30,7 @@ export function SheetSummary({ view, groupField, total, groups, selection }: Pro
         {groupField && groups && <>
           <div className="truncate border-t pt-2 text-muted-foreground">{groupField.name}</div>
           {groups.map(({ value, count }) => {
-            const option = groupField.options.find(item => item.id === value);
+            const option = options?.find(item => item.id === value);
             return <div className="flex items-center justify-between gap-2" key={value}>
               <OptionBadge label={option?.label ?? "未分组"} color={option?.color ?? "gray"} />{count}
             </div>;

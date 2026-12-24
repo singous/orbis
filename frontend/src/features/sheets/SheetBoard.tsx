@@ -13,27 +13,34 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { newUUID } from "../../shared/ids";
 import { Button } from "@orbis/ui/button";
-import { Expand, MoreHorizontal, Pencil, Plus } from "@orbis/ui/icons";
+import { Expand, GripVertical, MoreHorizontal, Pencil, Plus } from "@orbis/ui/icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@orbis/ui/dropdown-menu";
 import type { RecordTarget } from "./SheetRecordDrawer";
 import { FieldIcon } from "./FieldIcon";
-import { CellValue, OptionBadge } from "./Cell";
+import { CellValue, OptionBadge, PersonChip } from "./Cell";
 import { isIncompleteEmail } from "./email";
 import { cellEditorKind } from "./cell-editor-kind";
 import { ProgressControl, RatingControl } from "./CellControls";
 import { CellEditor } from "./CellEditor";
 import {
+  KINDS,
   parseCell,
   type Field,
   type Row,
   type Value,
   type View,
 } from "./model";
+import { boardGroups, groupValue, moveGroup, type BoardGroup } from "./grouping";
+import { usePointerReorder } from "./use-pointer-reorder";
 import { queryVersion } from "./sheet-cache";
 import { boardColumnQuery, type SheetController } from "./use-sheet";
 
 const INLINE_TEXT_LIMIT = 12;
 const CARD_FIELDS = 5;
+const RECORD_TRANSFER = "application/orbis-sheet-record";
+function dragPayload(sheet: string, row: Row) {
+  return JSON.stringify({ sheet, id: row.id, version: row.version });
+}
 
 const BoardCell = memo(function BoardCell({
   auth,
@@ -156,7 +163,9 @@ type ColumnProps = {
   controller: SheetController;
   view: View;
   fields: Field[];
-  group: { id: string; label: string; color: string };
+  group: BoardGroup;
+  groupField: Field;
+  drag: React.RefObject<{ row: Row; group: string; field: string } | null>;
   readOnly: boolean;
   onRecord: (target: RecordTarget) => void;
   onEditGroup?: (target: HTMLButtonElement) => void;
@@ -166,11 +175,12 @@ function ColumnRecords({
   view,
   fields,
   group,
+  groupField,
+  drag,
   readOnly,
   onRecord,
 }: ColumnProps) {
-  const id = c.meta.data!.id,
-    [cursor, setCursor] = useState(""),
+  const [cursor, setCursor] = useState(""),
     [previous, setPrevious] = useState<string[]>([]),
     scroll = useRef<HTMLDivElement>(null);
   const cursorScope = JSON.stringify([view.id, queryVersion(c.meta.data, view), c.meta.data!.order_revision ?? 0, c.search]);
@@ -182,7 +192,7 @@ function ColumnRecords({
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroll.current,
-    estimateSize: () => 56 + Math.max(Math.min(fields.length, CARD_FIELDS) - 1, 0) * 31,
+    estimateSize: () => 56 + Math.max(fields.length - 1, 0) * 31,
     getItemKey: (index) => rows[index].id,
     overscan: 3,
   });
@@ -219,23 +229,20 @@ function ColumnRecords({
               >
                 <Card render={<article />} appearance="panel"
                   className="sheet-board-card group/card relative flex cursor-pointer flex-col gap-1.5 p-3 [&>.sheet-card-title]:mb-1.5"
-                  draggable={!readOnly && !c.busy && !c.hasPending}
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData(
-                      "application/orbis-sheet-record",
-                      JSON.stringify({
-                        sheet: id,
-                        id: row.id,
-                        version: row.version,
-                      }),
-                    )
-                  }
+                  draggable={!readOnly && !c.busy && !c.hasPending && !KINDS[groupField.kind].system}
+                  onDragStart={event => {
+                    drag.current = { row, group: group.id, field: groupField.id };
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData(RECORD_TRANSFER, dragPayload(c.meta.data!.id, row));
+                  }}
+                  onDragEnd={() => { drag.current = null; }}
                   onClick={(e) => {
                     if (!(e.target as HTMLElement).closest("button,a,input,textarea,select"))
                       onRecord({ row, trigger: e.currentTarget.querySelector(".sheet-card-inspect"), column });
                   }}
                 >
-                  {fields.slice(0, CARD_FIELDS).map((field, index) => (
+                  {!fields.length && <span className="me-6 text-sm text-muted-foreground">查看记录</span>}
+                  {fields.map((field, index) => (
                     <BoardCell
                       key={field.id}
                       auth={c.auth}
@@ -248,7 +255,8 @@ function ColumnRecords({
                     />
                   ))}
                   <Button size="icon-xs" variant="ghost" aria-haspopup="dialog" aria-label="查看记录详情" title="查看记录详情"
-                    className="sheet-card-inspect absolute end-2 top-3 text-muted-foreground opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                    className={cn("sheet-card-inspect absolute end-2 top-3 text-muted-foreground group-hover/card:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+                      fields.length > 0 && "opacity-0")}
                     onClick={event => { event.stopPropagation(); onRecord({ row, trigger: event.currentTarget, column }); }}>
                     <Expand />
                   </Button>
@@ -281,9 +289,13 @@ function ColumnRecords({
     </>
   );
 }
-function Column(props: ColumnProps & { leading: boolean }) {
-  const { controller: c, view, group, readOnly } = props,
-    id = c.meta.data!.id,
+function Column(props: ColumnProps & {
+  leading: boolean;
+  reorder: ReturnType<typeof usePointerReorder>;
+  moveBy: (delta: number) => void;
+  sortable: boolean;
+}) {
+  const { controller: c, group, groupField, readOnly, reorder, drag } = props,
     element = useRef<HTMLElement>(null),
     [visible, setVisible] = useState(
       // 首列在初始视口内，已有预取数据时无需等待首次交叉观察通知。
@@ -304,49 +316,55 @@ function Column(props: ColumnProps & { leading: boolean }) {
   const [collapsed, setCollapsed] = useState(false);
   const groupMenu = useRef<HTMLButtonElement>(null);
   const count = c.stats.data ? c.stats.data.groups.find(g => g.value === group.id)?.count ?? 0 : "…";
+  const assignable = !readOnly && !KINDS[groupField.kind].system && !group.missing;
+  const disabled = c.busy || c.hasPending;
   function add() {
     void c.change([{
-      id: newUUID(), version: 0, values: { [view.group_field_id]: group.id || null },
+      id: newUUID(), version: 0, values: { [groupField.id]: groupValue(groupField, group.id) },
     }]).catch(reportError);
   }
+  const label = group.id && ["person", "created_by", "updated_by"].includes(groupField.kind)
+    ? <PersonChip {...group} avatar_asset_id={visible ? group.avatar_asset_id : undefined} /> : <OptionBadge {...group} />;
   return (
     <section
       ref={element}
       className="sheet-board-column rounded-lg forced-colors:border"
       style={{ "--lane": `var(--sheet-${group.color}, var(--sheet-gray))` } as CSSProperties}
       aria-label={group.label}
-      onDragOver={(e) => {
-        if (!readOnly) e.preventDefault();
+      data-reorder-id={group.id}
+      data-drop={reorder.target?.id === group.id ? (reorder.target.after ? "after" : "before") : undefined}
+      onDragOver={event => {
+        if (assignable && !disabled && drag.current) event.preventDefault();
       }}
-      onDrop={(e) => {
-        e.preventDefault();
-        if (readOnly || c.busy || c.hasPending) return;
-        const raw = e.dataTransfer.getData("application/orbis-sheet-record");
-        if (raw.length > 512) return;
-        try {
-          const value = JSON.parse(raw) as {
-            sheet: string;
-            id: string;
-            version: number;
-          };
-          if (value.sheet !== id) return;
-          void c
-            .change([
-              {
-                id: value.id,
-                version: value.version,
-                values: { [view.group_field_id]: group.id || null },
-              },
-            ])
-            .catch(reportError);
-        } catch {
-          /* Unrelated drag sources do not carry a record command. */
-        }
+      onDrop={event => {
+        event.preventDefault();
+        const source = drag.current;
+        drag.current = null;
+        if (!assignable || disabled || !source || source.group === group.id || source.field !== groupField.id ||
+            event.dataTransfer.getData(RECORD_TRANSFER) !== dragPayload(c.meta.data!.id, source.row)) return;
+        const { row } = source;
+        const value = groupValue(groupField, group.id, row.values[groupField.id], source.group);
+        void c.change([{ id: row.id, version: row.version, values: { [groupField.id]: value } }]).catch(reportError);
       }}
     >
-      <header className="flex h-9 shrink-0 items-center gap-2 ps-3 pe-2">
-        <OptionBadge {...group} />
-        <span className="text-sm text-muted-foreground tabular-nums">{count}</span>
+      <header className="flex h-9 shrink-0 items-center gap-1 ps-2 pe-1">
+        {props.sortable ? (
+          <Button variant="ghost" size="sm"
+            className="group/handle min-w-0 flex-1 touch-none cursor-grab justify-start gap-1.5 px-1 active:cursor-grabbing"
+            aria-label={`拖动${group.label}列排序`} title="拖动调整列顺序，或使用左右方向键"
+            aria-disabled={disabled}
+            onPointerDown={event => { if (!disabled) reorder.start(event, group.id); }}
+            onKeyDown={event => {
+              if (disabled || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              props.moveBy(event.key === "ArrowLeft" ? -1 : 1);
+            }}>
+            <GripVertical className="size-3.5 shrink-0 text-muted-foreground opacity-60 group-hover/handle:opacity-100" />
+            {label}
+            <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
+          </Button>
+        ) : <>{label}<span className="text-sm text-muted-foreground tabular-nums">{count}</span></>}
         <ActiveViewOnly><DropdownMenu>
           <DropdownMenuTrigger render={<Button ref={groupMenu} variant="ghost" size="icon-sm" className="ms-auto text-muted-foreground" aria-label={group.label + "分组操作"}>
             <MoreHorizontal />
@@ -361,7 +379,7 @@ function Column(props: ColumnProps & { leading: boolean }) {
       </header>
       {!collapsed && <>
         {visible ? <ColumnRecords {...props} /> : <div className="sheet-board-cards" />}
-        {!readOnly && <Button variant="ghost" size="sm" className="mx-2 mb-1 h-8 text-muted-foreground hover:bg-card/70 pointer-coarse:h-10"
+        {assignable && <Button variant="ghost" size="sm" className="mx-2 mb-1 h-8 text-muted-foreground hover:bg-card/70 pointer-coarse:h-10"
           aria-label={`在${group.label}添加记录`} title={`在${group.label}添加记录`} disabled={c.busy || c.hasPending} onClick={add}>
           <Plus className="size-[18px]" />
         </Button>}
@@ -375,33 +393,56 @@ export function SheetBoard({
   readOnly,
   onRecord,
   onEditGroup,
+  onOrder,
 }: {
   controller: SheetController;
   fields: Field[];
   readOnly: boolean;
   onRecord: ColumnProps["onRecord"];
+  onOrder?: (order: string[]) => Promise<unknown>;
   onEditGroup?: (target: HTMLButtonElement) => void;
 }) {
-  const view = controller.view!,
-    field = fields.find((f) => f.id === view.group_field_id);
+  const view = controller.view!;
+  const field = fields.find(f => f.id === view.group_field_id);
+  const drag = useRef<{ row: Row; group: string; field: string } | null>(null);
+  const [preview, setPreview] = useState<{ field: string; ids: string[] } | null>(null);
+  const groups = field
+    ? boardGroups(preview?.field === field.id ? { ...view, group_order: preview.ids } : view, field, controller.stats.data?.groups)
+    : [];
+  const board = useRef<HTMLDivElement>(null);
+  useViewScroll(board);
+  function reorderColumn(id: string, target: string, after: boolean) {
+    if (!field || !onOrder || readOnly || controller.busy || controller.hasPending || preview) return;
+    const ids = moveGroup(groups, id, target, after);
+    if (!ids) return;
+    setPreview({ field: field.id, ids });
+    void onOrder(ids).catch(reportError).finally(() => setPreview(null));
+  }
+  const reorder = usePointerReorder(reorderColumn, true);
   if (!field)
-    return (
-      <div className="px-8 py-16 text-center text-(--muted-foreground)">
-        选择一个单选字段进行分组，即可开始使用看板。
-      </div>
-    );
-  const visibleFields = view.field_ids.flatMap(id => fields.find(candidate => candidate.id === id) ?? []);
-  const ungrouped = { id: "", label: "未分组", color: "gray" };
-  // 未分组为空时，将投放目标留在末尾，让第一屏先展示已有分组。
-  const hasUngrouped = controller.stats.data?.groups.some(group => !group.value && group.count > 0);
-  const groups = hasUngrouped ? [ungrouped, ...field.options] : [...field.options, ungrouped];
+    return <div className="px-8 py-16 text-center text-(--muted-foreground)">请选择一个分组字段</div>;
+  // The lane header already names the grouping value. Filter it out
+  // before applying the card limit. The detail drawer still gets all fields.
+  const visibleFields = view.field_ids
+    .filter(id => id !== view.group_field_id)
+    .flatMap(id => fields.find(candidate => candidate.id === id) ?? [])
+    .slice(0, CARD_FIELDS);
   return (
-    <div className="sheet-board @container/board flex min-h-0 flex-1 items-start gap-2 overflow-auto bg-card px-3 pt-1 pb-2 min-[769px]:px-5">
+    <div ref={board} data-reorder-scope="board-columns"
+      className="sheet-board @container/board flex min-h-0 flex-1 items-start gap-2 overflow-auto bg-card px-3 pt-1 pb-2 min-[769px]:px-5">
       {groups.map(
         (group, index) => (
           <Column
             leading={index === 0}
-            key={view.id + ":" + group.id}
+            key={view.id + ":" + field.id + ":" + group.id}
+            groupField={field}
+            drag={drag}
+            reorder={reorder}
+            sortable={!readOnly && !!onOrder && groups.length > 1}
+            moveBy={delta => {
+              const neighbor = groups[index + delta];
+              if (neighbor) reorderColumn(group.id, neighbor.id, delta > 0);
+            }}
             controller={controller}
             view={view}
             fields={visibleFields}

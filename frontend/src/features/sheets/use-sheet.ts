@@ -15,6 +15,7 @@ import { acknowledgeCellDraft, readCellDraft } from "./cell-draft";
 import type { Changes, Patch, Row, Sheet, View } from "./model";
 import { releaseFeatures } from "../../shared/release-features";
 import { applyReceipt, queryVersion, refreshData, refreshExpandedViews, shareColumn, shareGrid, type GridPages, type GridPage, type PageParam, type Scope } from "./sheet-cache";
+import { boardGroups } from "./grouping";
 import { pendingRows, sheetWriter, structural } from "./write-queue";
 
 // Changes in query identity, acknowledged writes and revision polls drive
@@ -147,7 +148,7 @@ export function useSheet(id: string, viewId: string, search: string) {
     const field = sheet.definition.fields.find(item => item.id === target.group_field_id);
     if (!field) return;
     // 只预取首屏附近的分组，列很多时仍由可见性观察器按需加载。
-    for (const group of [...field.options.slice(0, 2).map(option => option.id), ""]) {
+    for (const group of boardGroups(target, field).slice(0, 3).map(option => option.id)) {
       void client.prefetchQuery({
         ...boardColumnQuery(background, auth.workspaceId, sheet, target, search, group, ""),
         meta: silent,

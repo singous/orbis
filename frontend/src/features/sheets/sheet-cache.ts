@@ -1,5 +1,6 @@
 import { replaceEqualDeep, type InfiniteData, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import type { ChangeReceipt, OrderAnchor, RecordPage } from "./api";
+import { groupKeys } from "./grouping";
 import type { Changes, Row, Sheet, View } from "./model";
 
 export type PageParam = { cursor: string; offset: number; anchor?: OrderAnchor };
@@ -129,7 +130,7 @@ export function applyReceipt(client: QueryClient, scope: Scope, request: Changes
   const affected = new Map<string, Set<string>>();
   for (const view of sheet.definition.views) {
     if (view.kind !== "kanban" || !fields.has(view.group_field_id) || membership) continue;
-    const groups = new Set(receipt.records.map(row => String(row.values[view.group_field_id] ?? "")));
+    const groups = new Set(receipt.records.flatMap(row => groupKeys(row.values[view.group_field_id])));
     const found = new Set<string>();
     for (const { queryKey, state } of queries) {
       if (queryKey[3] !== "board" || queryKey[4] !== view.id) continue;
@@ -137,6 +138,7 @@ export function applyReceipt(client: QueryClient, scope: Scope, request: Changes
         if (saved.has(row.id)) {
           found.add(row.id);
           groups.add(String(queryKey[8]));
+          for (const key of groupKeys(row.values[view.group_field_id])) groups.add(key);
         }
       }
     }

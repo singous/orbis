@@ -276,7 +276,7 @@ export function CellEditor({
                   {options.map(option => (
                     <ComboboxItem key={option.id} value={option.id} className="min-h-7 rounded-md px-2 py-1 text-[13px] leading-[18px] pointer-coarse:min-h-9">
                       {field.kind === "person" ? (
-                        <PersonChip id={option.id} label={option.label} />
+                        <PersonChip {...option} />
                       ) : (
                         <OptionBadge {...option} />
                       )}

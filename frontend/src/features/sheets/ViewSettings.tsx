@@ -9,6 +9,7 @@ import { Plus, Trash2 } from "../../shared/ui/icons";
 import { Combobox } from "@orbis/ui/combobox";
 import { ValueEditor } from "./Cell";
 import { FieldManager } from "./FieldManager";
+import { canGroup, groupBy } from "./grouping";
 import { KINDS, type Field, type View } from "./model";
 import { Popover, type Anchor } from "./Popover";
 export type SettingsMode = "columns" | "filter" | "sort" | "group" | "height";
@@ -64,7 +65,7 @@ export function ViewSettings({
   if (mode === "columns") return <FieldManager fields={fields} view={view} anchor={anchor} onSave={onSave} onClose={onClose} onFieldAction={onFieldAction} />;
   const groupItems = [
               { value: "", label: "不分组" },
-              ...choices(fields.filter((f) => f.kind === "select")),
+              ...choices(fields.filter(f => canGroup(f.kind, view.kind))),
             ];
   const sortFieldItems = choices(sortable);
   const sortDirectionItems = [
@@ -92,7 +93,7 @@ export function ViewSettings({
           <label className="grid gap-2 text-sm font-medium"><span>{"按字段分组"}</span><Combobox
             value={draft.group_field_id}
             disabled={busy}
-            onValueChange={group_field_id => { if (group_field_id === null) return; setDraft({ ...draft, group_field_id }); }}
+            onValueChange={group_field_id => { if (group_field_id === null) return; setDraft(groupBy(draft, group_field_id)); }}
             items={groupItems} label="按字段分组" size="sm" /></label>
         )}
         {mode === "sort" && (

@@ -6,6 +6,7 @@ import { Fragment } from "react";
 import { releaseFeatures } from "../../shared/release-features";
 import { Button } from "@orbis/ui/button";
 import { Popover, type Anchor } from "./Popover";
+import { canGroup } from "./grouping";
 import { COLORS, KINDS, type Field, type View } from "./model";
 
 export type SheetMenu = { anchor: Anchor } & (
@@ -15,6 +16,7 @@ export type SheetMenu = { anchor: Anchor } & (
 );
 
 type Props = {
+  viewKind?: View["kind"];
   menu: SheetMenu;
   busy: boolean;
   fieldCount: number;
@@ -30,7 +32,7 @@ type Props = {
 };
 
 /** Present menu choices; the workspace owns mutations and navigation. */
-export function SheetWorkspaceMenu({ menu, busy, fieldCount, visibleFieldCount, viewCount,
+export function SheetWorkspaceMenu({ viewKind = "grid", menu, busy, fieldCount, visibleFieldCount, viewCount,
   onClose, onRename, onDuplicate, onDelete, onAdd, onColor, onFieldAction }: Props) {
   return (
     <Popover
@@ -138,7 +140,7 @@ export function SheetWorkspaceMenu({ menu, busy, fieldCount, visibleFieldCount, 
               key={item.id}
               disabled={
                 busy ||
-                (item.id === "group" && menu.field.kind !== "select") ||
+                (item.id === "group" && !canGroup(menu.field.kind, viewKind)) ||
                 (item.id === "filter" && (KINDS[menu.field.kind].system || KINDS[menu.field.kind].multiple)) ||
                 (["asc", "desc", "duplicates"].includes(item.id) &&
                   KINDS[menu.field.kind].multiple) ||

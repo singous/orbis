@@ -36,12 +36,14 @@ import {
   type CellDraft,
 } from "./cell-draft";
 import { copyRecordCells, pasteRecordCells, duplicateRecord } from "./record-actions";
+import { dragScroll } from "./drag-scroll";
+import { cellRange } from "./cell-range";
 import { gridRows } from "./grid-rows";
 import { NewGroup } from "./SheetGroup";
 import type { RecordTarget } from "./SheetRecordDrawer";
 import { SheetRecordMenu } from "./SheetRecordMenu";
 import { usePointerReorder } from "./use-pointer-reorder";
-import { FieldIcon } from "./FieldIcon";
+import { SolidIcon } from "./FieldIcon";
 import { moveGridSelection, type GridPoint as Point } from "./grid-navigation";
 import {
   KINDS,
@@ -106,6 +108,7 @@ export function SheetGrid({
   onPrevious,
   loadRecord,
   onError,
+  onPasteError = onError,
   manualOrder = true,
 }: {
   manualOrder?: boolean;
@@ -127,7 +130,7 @@ export function SheetGrid({
   onChange: (patches: Patch[]) => Promise<void>;
   onFieldMenu: (f: Field, anchor: Anchor) => void;
   onNewField: (anchor: Anchor) => void;
-  onWidth: (id: string, width: number) => void;
+  onWidth: (id: string, width: number) => void | Promise<unknown>;
   onCreateOption: (field: Field, label: string) => Promise<string>;
   onInspect: (target: RecordTarget) => void;
   onDraftChange: (dirty: boolean) => void;
@@ -138,6 +141,7 @@ export function SheetGrid({
   onPrevious?: () => Promise<unknown>;
   loadRecord?: (row: Row) => Promise<Row>;
   onError: (error: unknown) => void;
+  onPasteError?: (error: unknown) => void;
 }) {
   const gridId = useId();
   const actionWidth = readOnly ? 0 : COLUMN_ACTION_WIDTH;
@@ -173,6 +177,7 @@ export function SheetGrid({
   const { rows, items, slots } = layout;
   const [start, setStart] = useState<Point | null>(null),
     [end, setEnd] = useState<Point | null>(null),
+    [additional, setAdditional] = useState<Point[]>([]),
     [editing, setEditing] = useState<{
       owner: symbol;
       row: Row;
@@ -230,19 +235,88 @@ export function SheetGrid({
   }, [confirmedRows]);
   const [widths, setWidths] = useState(view.widths);
   const firstColumnEnd = rowHeaderWidth + (widths[fields[0]?.id] ?? 180);
-  useEffect(() => setWidths(view.widths), [view.widths]);
+  const resizeCleanup = useRef<(() => void) | null>(null);
   useEffect(() => {
-    const stop = () => { dragging.current = null; };
+    setWidths(view.widths);
+    return () => resizeCleanup.current?.();
+  }, [view.widths]);
+  function columnWidth(size: number) {
+    return Math.round(Math.max(MIN_COLUMN_WIDTH, Math.min(MAX_COLUMN_WIDTH, size)));
+  }
+  async function saveWidth(id: string, size: number) {
+    const width = columnWidth(size);
+    if (width === (view.widths[id] ?? 180)) return;
+    try {
+      await onWidth(id, width);
+    } catch (error) {
+      setWidths(view.widths);
+      onError(error);
+    }
+  }
+  function resizeColumn(e: React.PointerEvent<HTMLDivElement>, id: string, initial: number) {
+    if (readOnly || busy || e.button !== 0) return;
+    e.preventDefault();
+    resizeCleanup.current?.();
+    const target = e.currentTarget, pointer = e.pointerId, origin = e.clientX;
+    const widthAt = (event: PointerEvent) => columnWidth(initial + event.clientX - origin);
+    function move(event: PointerEvent) {
+      if (event.pointerId !== pointer) return;
+      setWidths(old => ({ ...old, [id]: widthAt(event) }));
+    }
+    function cleanup() {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", finish);
+      target.removeEventListener("pointercancel", cancel);
+      target.removeEventListener("lostpointercapture", cancel);
+      window.removeEventListener("blur", cancel);
+      resizeCleanup.current = null;
+    }
+    function cancel() {
+      cleanup();
+      setWidths(view.widths);
+    }
+    function finish(event: PointerEvent) {
+      if (event.pointerId !== pointer) return;
+      cleanup();
+      const width = widthAt(event);
+      setWidths(old => ({ ...old, [id]: width }));
+      void saveWidth(id, width);
+    }
+    target.setPointerCapture(pointer);
+    resizeCleanup.current = cancel;
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", finish);
+    target.addEventListener("pointercancel", cancel);
+    target.addEventListener("lostpointercapture", cancel);
+    window.addEventListener("blur", cancel);
+  }
+  useEffect(() => {
+    const node = scroller.current;
+    if (!node) return;
+    const scroll = dragScroll(node, (x, y) => {
+      if (dragging.current === null) return;
+      const cell = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-cell-row]");
+      if (!cell || !node.contains(cell)) return;
+      const row = Number(cell.dataset.cellRow), col = Number(cell.getAttribute("aria-colindex")) - 2;
+      setEnd(old => old?.row === row && old.col === col ? old : { row, col });
+    }, { top: 36, left: rowHeaderWidth, right: actionWidth });
+    const move = (event: PointerEvent) => {
+      if (event.pointerId === dragging.current && event.buttons === 1 && event.pointerType !== "touch")
+        scroll.move(event.clientX, event.clientY);
+    };
+    const stop = () => { dragging.current = null; scroll.cancel(); };
+    window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", stop, true);
     window.addEventListener("pointercancel", stop, true);
     window.addEventListener("blur", stop);
     return () => {
       stop();
+      window.removeEventListener("pointermove", move, true);
       window.removeEventListener("pointerup", stop, true);
       window.removeEventListener("pointercancel", stop, true);
       window.removeEventListener("blur", stop);
     };
-  }, []);
+  }, [rowHeaderWidth, actionWidth]);
   useEffect(() => {
     if (restored.current || readOnly || !fields.length) return;
     const saved = readCellDraft(cellDraftKey);
@@ -295,6 +369,7 @@ export function SheetGrid({
       const from = remap(start), to = remap(end);
       setStart(from && to ? from : null);
       setEnd(from && to ? to : null);
+      setAdditional(old => from && to ? old.map(remap).filter((p): p is Point => !!p) : []);
       setSelected(old => new Set([...old].filter(id => positions.has(id))));
       dragging.current = null;
     }
@@ -411,26 +486,32 @@ export function SheetGrid({
     }
     pagingAnchor.current = null;
   }, [items, loadedRows]);
-  const bounds =
-    start && end
-      ? {
-          top: Math.min(start.row, end.row),
-          bottom: Math.max(start.row, end.row),
-          left: Math.min(start.col, end.col),
-          right: Math.max(start.col, end.col),
-        }
-      : null;
+  const bounds = useMemo(() => cellRange(start, end, additional), [start, end, additional]);
   function selectRecords(next: Set<string>) {
     dragging.current = null;
     setStart(null);
     setEnd(null);
+    setAdditional([]);
     setSelected(next);
   }
-  function select(p: Point, shift: boolean) {
+  function select(p: Point, shift: boolean, additive = false) {
     setSelected(new Set());
+    scroller.current?.focus({ preventScroll: true });
+    if (additive && bounds && !shift) {
+      const points = bounds.points();
+      if (bounds.has(p.row, p.col)) {
+        const remaining = points.filter(cell => cell.row !== p.row || cell.col !== p.col);
+        const anchor = remaining.pop() ?? null;
+        setStart(anchor);
+        setEnd(anchor);
+        setAdditional(remaining);
+        dragging.current = null;
+        return;
+      }
+      setAdditional(points);
+    } else if (!shift) setAdditional([]);
     if (!shift || !start) setStart(p);
     setEnd(p);
-    scroller.current?.focus({ preventScroll: true });
   }
   function edit(p: Point, initial?: string) {
     if (orphanDraft) {
@@ -439,6 +520,7 @@ export function SheetGrid({
     }
     const row = rows[p.row], field = fields[p.col];
     if (!row || !field || readOnly || busy || KINDS[field.kind].system) return;
+    if (!end || end.row !== p.row || end.col !== p.col || selected.size) select(p, false);
     const existing = readCellDraft(cellDraftKey);
     if (
       existing &&
@@ -638,7 +720,7 @@ export function SheetGrid({
     if (index < 0) return;
     if (!selected.has(rowID)) {
       setSelected(new Set());
-      const inRange = col !== undefined && bounds && index >= bounds.top && index <= bounds.bottom && col >= bounds.left && col <= bounds.right;
+      const inRange = col !== undefined && bounds?.has(index, col);
       if (!inRange) select({ row: index, col: col ?? 0 }, false);
     }
     setContextMenu({ anchor, rowID, col });
@@ -648,21 +730,22 @@ export function SheetGrid({
     if (contextMenu?.col === undefined && contextMenu) {
       const row = currentRow(contextMenu.rowID); return row ? copyRecordCells([row], fields) : "";
     }
-    return bounds ? copyRecordCells(rows.slice(bounds.top, bounds.bottom + 1), fields.slice(bounds.left, bounds.right + 1)) : "";
+    return bounds ? copyRecordCells(rows, fields, bounds) : "";
   }
   function pasteText(text: string) {
-    if (readOnly || busy || hasPending) return;
-    const point = end ?? { row: 0, col: 0 };
+    if (readOnly || busy || hasPending || (!bounds && !selected.size)) return;
     try {
-      const targets = selected.size ? rows.filter(row => selected.has(row.id)) : rows.slice(point.row);
-      const patches = pasteRecordCells(text, targets, fields.slice(selected.size ? 0 : point.col));
+      const targets = selected.size ? rows.filter(row => selected.has(row.id)) : rows;
+      const patches = pasteRecordCells(text, targets, fields, selected.size ? undefined : bounds ?? undefined);
+      if (hasMore && patches.some(patch => !patch.version))
+        throw new Error("粘贴范围超出已加载记录，请先向下滚动加载");
       if (selected.size && patches.length > selected.size) throw new Error("粘贴行数超出已勾选的记录范围");
       if (editing) {
         clearCellDraft(cellDraftKey, editing.row.id, editing.field.id, editing.value);
         queuedCommit.current = null; latest.current.editing = null; setEditing(null);
       }
       void onChange(patches).catch(onError);
-    } catch (error) { onError(error); }
+    } catch (error) { onPasteError(error); }
   }
   function menuDelete() {
     if (!contextMenu) return;
@@ -682,6 +765,7 @@ export function SheetGrid({
     if ((e.ctrlKey || e.metaKey) && e.key === "a") {
       e.preventDefault();
       setSelected(new Set());
+      setAdditional([]);
       if (rows.length && fields.length) {
         setStart({ row: 0, col: 0 });
         setEnd({ row: rows.length - 1, col: fields.length - 1 });
@@ -733,12 +817,12 @@ export function SheetGrid({
       for (let i = bounds.top; i <= bounds.bottom; i++) {
         const values: Record<string, Value> = {};
         for (let j = bounds.left; j <= bounds.right; j++)
-          if (!KINDS[fields[j].kind].system) values[fields[j].id] = null;
-        patches.push({ id: rows[i].id, version: rows[i].version, values });
+          if (bounds.has(i, j) && !KINDS[fields[j].kind].system) values[fields[j].id] = null;
+        if (Object.keys(values).length) patches.push({ id: rows[i].id, version: rows[i].version, values });
       }
       if (patches.length > MAX_BATCH)
         onError("每次最多修改 200 条记录，请缩小选区");
-      else void onChange(patches).catch((e) => onError(e));
+      else if (patches.length) void onChange(patches).catch(onError);
     } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       edit(p, e.key);
@@ -799,6 +883,7 @@ export function SheetGrid({
         role="grid"
         aria-label="数据表"
         aria-readonly={readOnly}
+        aria-multiselectable="true"
         aria-activedescendant={activeCellId}
         aria-busy={loading || undefined}
         aria-rowcount={ariaRows}
@@ -818,6 +903,7 @@ export function SheetGrid({
           event.preventDefault(); event.clipboardData.setData("text/plain", text);
         }}
         onPaste={(event) => {
+          if (!Array.from(event.clipboardData.types ?? ["text/plain"]).includes("text/plain")) return;
           const target = event.target as HTMLElement;
           if (target !== event.currentTarget && !target.closest(".sheet-inline-input") &&
               !(selected.size && target.closest(".sheet-row-select"))) return;
@@ -849,7 +935,7 @@ export function SheetGrid({
                   aria-label={`${field.name}列菜单`}
                   onClick={(e) => onFieldMenu(field, anchorAt(e.currentTarget))} variant="ghost"
                 >
-                  <FieldIcon kind={field.kind} />
+                  <SolidIcon kind={field.kind} />
                   <span>{field.name}</span>
                   <ChevronDown size={12} />
                 </Button>
@@ -865,50 +951,13 @@ export function SheetGrid({
                   aria-disabled={readOnly || undefined}
                   className="sheet-resize"
                   onKeyDown={(e) => {
-                    if (readOnly) return;
+                    if (readOnly || busy) return;
                     if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
                       e.preventDefault();
-                      onWidth(
-                        field.id,
-                        Math.max(
-                          MIN_COLUMN_WIDTH,
-                          Math.min(
-                            MAX_COLUMN_WIDTH,
-                            col.size + (e.key === "ArrowLeft" ? -10 : 10),
-                          ),
-                        ),
-                      );
+                      void saveWidth(field.id, col.size + (e.key === "ArrowLeft" ? -10 : 10));
                     }
                   }}
-                  onPointerDown={(e) => {
-                    if (readOnly) return;
-                    e.preventDefault();
-                    const x = e.clientX,
-                      initial = col.size;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    const target = e.currentTarget;
-                    const move = (event: PointerEvent) =>
-                      setWidths((old) => ({
-                        ...old,
-                        [field.id]: Math.max(
-                          MIN_COLUMN_WIDTH,
-                          Math.min(MAX_COLUMN_WIDTH, initial + event.clientX - x),
-                        ),
-                      }));
-                    const up = (event: PointerEvent) => {
-                      target.removeEventListener("pointermove", move);
-                      target.removeEventListener("pointerup", up);
-                      onWidth(
-                        field.id,
-                        Math.max(
-                          MIN_COLUMN_WIDTH,
-                          Math.min(MAX_COLUMN_WIDTH, initial + event.clientX - x),
-                        ),
-                      );
-                    };
-                    target.addEventListener("pointermove", move);
-                    target.addEventListener("pointerup", up);
-                  }}
+                  onPointerDown={e => resizeColumn(e, field.id, col.size)}
                 />
               </div>
             );
@@ -1005,15 +1054,8 @@ export function SheetGrid({
                     isEditing =
                       editing?.row.id === row.id &&
                       editing.field.id === field.id;
-                  const inRange = Boolean(
-                      !selected.size && bounds &&
-                        item.index >= bounds.top &&
-                        item.index <= bounds.bottom &&
-                        col.index >= bounds.left &&
-                        col.index <= bounds.right,
-                    ),
-                    // The active cell keeps its content readable; only the
-                    // surrounding range carries the selection tint.
+                  const inRange = !selected.size && !!bounds?.has(item.index, col.index),
+                    multi = inRange && bounds && bounds.count > 1,
                     isActive =
                       !selected.size && end?.row === item.index && end.col === col.index;
                   return (
@@ -1022,6 +1064,13 @@ export function SheetGrid({
                       id={isActive ? activeCellId : undefined}
                       aria-colindex={col.index + 2}
                       data-first-column={col.index === 0 || undefined}
+                      data-cell-row={item.index}
+                      data-range={multi ? [
+                        !bounds.has(item.index - 1, col.index) && "top",
+                        !bounds.has(item.index + 1, col.index) && "bottom",
+                        !bounds.has(item.index, col.index - 1) && "left",
+                        !bounds.has(item.index, col.index + 1) && "right",
+                      ].filter(Boolean).join(" ") : undefined}
                       aria-selected={inRange || selected.has(row.id)}
                       key={field.id}
                       className={`sheet-cell${duplicates[field.id]?.includes(row.id) ? " duplicate" : ""}${inRange && !isActive ? " selected" : ""}${isActive ? " active" : ""}${isEditing ? " editing" : ""}`}
@@ -1040,36 +1089,25 @@ export function SheetGrid({
                           (e.target as HTMLElement).closest("a,button")
                         )
                           return;
-                        if (
-                          editing &&
-                          (editing.row.id !== row.id ||
-                            editing.field.id !== field.id)
-                        ) {
-                          e.preventDefault();
-                          void commit().then((ok) => {
-                            if (ok) {
-                              select(
-                                { row: item.index, col: col.index },
-                                false,
-                              );
-                            }
+                        const p = { row: item.index, col: col.index };
+                        const additive = e.metaKey || e.ctrlKey;
+                        if (e.pointerType !== "touch") e.preventDefault();
+                        dragging.current = e.pointerType === "touch" ? null : e.pointerId;
+                        if (editing) {
+                          void commit().then(ok => {
+                            if (ok) select(p, e.shiftKey, additive);
+                            else dragging.current = null;
                           });
-                          return;
-                        }
-                        select(
-                          { row: item.index, col: col.index },
-                          e.shiftKey,
-                        );
-                        dragging.current = e.pointerId;
+                        } else select(p, e.shiftKey, additive);
                       }}
                       onPointerEnter={event => {
-                        if (dragging.current !== null && dragging.current === event.pointerId)
+                        if (dragging.current !== null && dragging.current === event.pointerId && event.buttons === 1)
                           setEnd({ row: item.index, col: col.index });
                       }}
                       onDoubleClick={(event) => {
                         if (
                           isEditing ||
-                          event.shiftKey ||
+                          event.shiftKey || event.ctrlKey || event.metaKey ||
                           readOnly ||
                           busy ||
                           (event.target as HTMLElement).closest("a,button")
@@ -1181,7 +1219,7 @@ export function SheetGrid({
         onInspect={() => { const row = currentRow(contextMenu.rowID); if (row) onInspect({ row, trigger: scroller.current }); }} onDelete={menuDelete} />}
       <SheetSummary view={view} groupField={groupField} total={total} groups={groupCounts}
         selection={selected.size ? `已选择 ${selected.size} 条记录` : bounds
-          ? `已选择 ${(bounds.bottom - bounds.top + 1) * (bounds.right - bounds.left + 1)} 个单元格`
+          ? `已选择 ${bounds.count} 个单元格`
           : undefined} />
     </div>
   );

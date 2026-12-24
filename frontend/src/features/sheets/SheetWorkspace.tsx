@@ -34,6 +34,7 @@ import { preparePendingNavigation } from "../../shared/navigation/pending-naviga
 import { EmbeddedSurface } from "../../shared/ui/EmbeddedSurface";
 import { DocumentSaveStatus, type DocumentStatusState } from "../documents/editor/DocumentSaveStatus";
 import { SheetLoading } from "./SheetLoading";
+import { groupBy } from "./grouping";
 import { SheetSummary } from "./SheetSummary";
 import { SheetViewPanels } from "./SheetViewPanels";
 import { SheetViewTabs } from "./SheetViewTabs";
@@ -144,6 +145,8 @@ export function SheetWorkspace({
   const people = (members.data?.items ?? []).map((m) => ({
     id: m.user_id,
     label: m.display_name || m.email,
+    email: m.email,
+    avatar_asset_id: m.avatar_asset_id,
     color: "gray",
   }));
   useEffect(() => {
@@ -312,7 +315,7 @@ export function SheetWorkspace({
         sorts: [{ field_id: field.id, descending: action === "desc" }],
       }).catch(fail);
     if (action === "group")
-      void saveView({ ...view!, group_field_id: field.id }).catch(fail);
+      void saveView(groupBy(view!, field.id)).catch(fail);
     if (action === "filter") setSettings({ mode: "filter", anchor, fieldID: field.id });
   }
   // 仅未能确认的草稿需要恢复入口。正常写入过程中只显示固定宽度的保存图标。
@@ -504,12 +507,10 @@ export function SheetWorkspace({
                 onNewField={(anchor) =>
                   setFieldEdit({ field: newField(), anchor })
                 }
-                onWidth={(id, width) =>
-                  void saveView({
-                    ...view,
-                    widths: { ...view.widths, [id]: width },
-                  }).catch(fail)
-                }
+                onWidth={(id, width) => saveView({
+                  ...view,
+                  widths: { ...view.widths, [id]: width },
+                })}
                 onCreateOption={async (field, label) => {
                   const existing = field.options.find((o) => o.label === label);
                   if (existing) return existing.id;
@@ -529,6 +530,7 @@ export function SheetWorkspace({
                 onPrevious={c.pages.hasPreviousPage ? () => c.pages.fetchPreviousPage({ cancelRefetch: false }) : undefined}
                 loadRecord={c.loadRecord}
                 onError={fail}
+                onPasteError={reportError}
               />
             ) : (
               <SheetBoard
@@ -536,6 +538,7 @@ export function SheetWorkspace({
                 fields={fields}
                 readOnly={!canEdit}
                 onRecord={setRecord}
+                onOrder={group_order => saveView({ ...view, group_order })}
                 onEditGroup={target => {
                   const field = fields.find(candidate => candidate.id === view.group_field_id);
                   if (field) setFieldEdit({ field, anchor: anchorAt(target) });
@@ -549,7 +552,7 @@ export function SheetWorkspace({
           </SheetViewPanels>
         </>
       )}
-      {menu && <SheetWorkspaceMenu menu={menu} busy={c.busy} fieldCount={fields.length}
+      {menu && <SheetWorkspaceMenu viewKind={view.kind} menu={menu} busy={c.busy} fieldCount={fields.length}
         visibleFieldCount={view.field_ids.length} viewCount={sheet.definition.views.length}
         onClose={() => setMenu(null)} onRename={setRename} onAdd={kind => void addView(kind)}
         onColor={(fieldID, color) => { void saveView({ ...view, text_colors: { ...view.text_colors, [fieldID]: color } }).catch(fail); }}

@@ -2,7 +2,9 @@ import { Checkbox } from "@orbis/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@orbis/ui/radio-group";
 import { Progress, ProgressValue } from "@orbis/ui/progress";
 import { Spinner } from "@orbis/ui/spinner";
-import { Avatar, AvatarFallback } from "@orbis/ui/avatar";
+import { useQuery } from "@tanstack/react-query";
+import { imageDataURL } from "../../shared/api/blob";
+import { Avatar, AvatarFallback, AvatarImage } from "@orbis/ui/avatar";
 import { Badge } from "@orbis/ui/badge";
 import { cn } from "@orbis/ui/cn";
 import { sheetActionClassName, sheetMutedClassName } from "./sheet-chrome";
@@ -44,11 +46,32 @@ function personColor(id: string) {
     hash = (hash * 31 + id.charCodeAt(i)) | 0;
   return PERSON_COLORS[Math.abs(hash) % PERSON_COLORS.length];
 }
-export function PersonChip({ id, label }: { id: string; label: string }) {
+function MemberPhoto({ id, asset }: { id: string; asset: string }) {
+  const auth = useOptionalAuthRequest();
+  const photo = useQuery({
+    queryKey: ["sheet-member-avatar", auth?.workspaceId, id, asset],
+    enabled: Boolean(auth?.workspaceId),
+    staleTime: 5 * 60_000,
+    retry: false,
+    meta: { silent: true },
+    queryFn: async ({ signal }) => {
+      await Promise.resolve();
+      signal.throwIfAborted();
+      const data = await apiBlobRequest(workspacePath(auth!, `/members/${encodeURIComponent(id)}/avatar`),
+        { ...authRequestOptions(auth!), signal, feedback: { error: false } });
+      return imageDataURL(data);
+    },
+  });
+  return photo.data ? <AvatarImage src={photo.data} alt="" draggable={false} /> : null;
+}
+export function PersonChip({ id, label, avatar_asset_id }: {
+  id: string; label: string; avatar_asset_id?: string | null;
+}) {
   const color = personColor(id);
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <Avatar size="sm" aria-hidden="true">
+        {avatar_asset_id && <MemberPhoto id={id} asset={avatar_asset_id} />}
         <AvatarFallback style={{ backgroundColor: `var(--sheet-ink-${color})`, color: "var(--card)" }}>
           {[...label][0]?.toUpperCase()}
         </AvatarFallback>
@@ -223,13 +246,10 @@ export const CellValue = memo(function CellValue({
     const ids = Array.isArray(value) ? value : [String(value)];
     return (
       <span className={cn("inline-flex min-w-0 items-center gap-1.5", expanded && "flex-wrap")}>
-        {ids.map((id) => (
-          <PersonChip
-            id={id}
-            key={id}
-            label={field.options.find((o) => o.id === id)?.label ?? "成员"}
-          />
-        ))}
+        {ids.map(id => {
+          const member = field.options.find(o => o.id === id);
+          return <PersonChip key={id} id={id} label={member?.label ?? "成员"} avatar_asset_id={member?.avatar_asset_id} />;
+        })}
       </span>
     );
   }
@@ -315,7 +335,7 @@ export function ValueEditor({
                 onChange([...next]);
               }}
             />
-            {o.label}
+            {field.kind === "person" ? <PersonChip {...o} /> : o.label}
           </label>
         ))}
         {!field.options.length && <span>暂无可选人员</span>}

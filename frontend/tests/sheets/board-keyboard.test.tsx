@@ -111,3 +111,30 @@ it("steps a decimal number without committing on pointer down and skips unchange
   expect(change).toHaveBeenCalledTimes(1);
   expect(onRecord).not.toHaveBeenCalled();
 });
+
+it("omits the lane field before the card limit, restores it after regrouping and keeps it in details", async () => {
+  const user = userEvent.setup();
+  const onRecord = vi.fn();
+  const fields = [group, name, flag, progress, rating, hours];
+  const card = { ...row, values: { ...row.values, group: null } };
+  query.rows = [card];
+  const renderBoard = (key: string) => {
+    const controller = { overlay: (r: Row) => r, auth: { workspaceId: "workspace" }, busy: false, search: "",
+      view: { ...view, field_ids: fields.map(f => f.id), group_field_id: key }, api: { records: vi.fn() },
+      meta: { data: { id: "sheet", version: 1 } }, stats: { data: { groups: [] } }, change: vi.fn(),
+    } as unknown as SheetController;
+    return <SheetBoard controller={controller} fields={fields} readOnly onRecord={onRecord} />;
+  };
+  const board = render(renderBoard("group"));
+  const article = screen.getByRole("article");
+  expect(article.querySelectorAll(".sheet-card-field")).toHaveLength(5);
+  expect(article).not.toHaveTextContent("状态：");
+  expect(article).toHaveTextContent("工时：");
+  expect(article.querySelector(".sheet-card-title")).toHaveTextContent("记录正文");
+  await user.click(screen.getByRole("button", { name: "查看记录详情" }));
+  expect(onRecord).toHaveBeenCalledWith(expect.objectContaining({ row: card }));
+  board.rerender(renderBoard("flag"));
+  expect(document.querySelector(".sheet-board-card")).not.toHaveTextContent("已完成：");
+  expect(document.querySelector(".sheet-board-card")).toHaveTextContent("名称：");
+  expect(screen.queryByRole("button", { name: /列排序/ })).toBeNull();
+});

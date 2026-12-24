@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from "@orbis/ui/tabs";
 import type { Form, View } from "./model";
 import { anchorAt } from "./Popover";
 import type { SheetMenu } from "./SheetWorkspaceMenu";
+import { SolidIcon } from "./FieldIcon";
 import { sheetViewBarClassName } from "./sheet-chrome";
 
 type Props = {
@@ -71,13 +72,13 @@ export function SheetViewTabs({ views, forms = [], activeId, editable, status, r
                 }}
                 onPointerLeave={cancelIntent} onPointerDown={cancelIntent}
                 onClick={selected ? () => onSelect(id) : undefined}
-                style={{ order }} className={cn("max-w-[min(15rem,100%)] @max-[22rem]/views:gap-1 @max-[22rem]/views:ps-2 @max-[22rem]/views:text-[13px]",
+                style={{ order }} className={cn("data-active:text-(--ob-icon-blue) data-active:hover:text-(--ob-icon-blue) max-w-[min(15rem,100%)] @max-[22rem]/views:gap-1 @max-[22rem]/views:ps-2 @max-[22rem]/views:text-[13px]",
                   editable && view && "pe-8 pointer-coarse:pe-10",
                   "@max-[22rem]/views:pe-2 @max-[22rem]/views:pointer-coarse:pe-2",
                   "@max-[16.5rem]/views:px-1 @max-[16.5rem]/views:pointer-coarse:pe-1",
                   "@max-[15.5rem]/views:px-[3px] @max-[15.5rem]/views:pointer-coarse:pe-[3px] @max-[15.5rem]/views:text-xs @max-[15.5rem]/views:[&_svg]:hidden",
                   rename?.id === id && "hidden")}>
-                <Icon aria-hidden="true" className={selected ? (kind === "kanban" ? "text-(--sheet-ink-green)" : "text-(--ob-icon-blue)") : undefined} />
+                {selected ? <SolidIcon kind={kind} /> : <Icon aria-hidden="true" />}
                 <span className="truncate">{name}</span>
               </TabsTrigger>
             );

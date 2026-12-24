@@ -210,3 +210,59 @@ it("ignores delayed status callbacks once a different row owns the editor", asyn
     [[{ id: "next", version: 1, values: { status: second.id } }]],
   ]);
 });
+
+it("adds and toggles cells with Command or Ctrl without editing gaps on paste or Delete", async () => {
+  const second = { ...field, id: "other", name: "其他" };
+  const { onChange } = mount(false, [field, second], [row, { ...row, id: "next" }]);
+  const grid = screen.getByRole("grid");
+  const cells = grid.querySelectorAll(".sheet-cell");
+  fireEvent.pointerDown(cells[0], { button: 0, pointerId: 1 });
+  fireEvent.pointerDown(cells[3], { button: 0, pointerId: 1, metaKey: true });
+  expect(grid.querySelectorAll('[role=gridcell][aria-selected="true"]')).toHaveLength(2);
+  fireEvent.paste(grid, { clipboardData: { getData: () => "填充" } });
+  expect(onChange).toHaveBeenLastCalledWith([
+    { id: "row", version: 1, values: { field: "填充" } },
+    { id: "next", version: 1, values: { other: "填充" } },
+  ]);
+  fireEvent.keyDown(grid, { key: "Delete" });
+  expect(onChange).toHaveBeenLastCalledWith([
+    { id: "row", version: 1, values: { field: null } },
+    { id: "next", version: 1, values: { other: null } },
+  ]);
+  fireEvent.pointerDown(cells[0], { button: 0, ctrlKey: true });
+  expect(cells[0]).toHaveAttribute("aria-selected", "false");
+  expect(cells[3]).toHaveClass("active");
+});
+
+it("uses a visible rectangle for drag, Shift+click and Shift+arrow across rows and columns", () => {
+  mount(false, [field, { ...field, id: "other", name: "其他" }], [row, { ...row, id: "next" }]);
+  const grid = screen.getByRole("grid");
+  const cells = grid.querySelectorAll(".sheet-cell");
+  fireEvent.pointerDown(cells[0], { pointerId: 1, button: 0 });
+  fireEvent.pointerOver(cells[3], { pointerId: 1, buttons: 1 });
+  fireEvent.pointerUp(cells[3], { pointerId: 1 });
+  expect(grid.querySelectorAll("[data-range]")).toHaveLength(4);
+  expect(cells[0].getAttribute("data-range")).toContain("top");
+  expect(cells[3].getAttribute("data-range")).toContain("bottom");
+  fireEvent.keyDown(grid, { key: "ArrowLeft", shiftKey: true });
+  expect(grid.querySelectorAll("[data-range]")).toHaveLength(2);
+  fireEvent.pointerDown(cells[3], { shiftKey: true, button: 0 });
+  expect(grid.querySelectorAll("[data-range]")).toHaveLength(4);
+});
+
+it("rounds fractional resize endpoints and never commits cancelled or no-op gestures", () => {
+  const { onWidth } = mount();
+  const handle = screen.getByRole("separator", { name: "调整内容列宽" });
+  Object.defineProperty(handle, "setPointerCapture", { value: vi.fn() });
+  const down = () => fireEvent.pointerDown(handle, { button: 0, clientX: 500.25, pointerId: 2 });
+  down();
+  fireEvent.pointerMove(handle, { clientX: 534.5, pointerId: 2 });
+  fireEvent.pointerCancel(handle, { pointerId: 2 });
+  fireEvent.pointerUp(handle, { clientX: 534.5, pointerId: 2 });
+  down();
+  fireEvent.pointerUp(handle, { clientX: 500.5, pointerId: 2 });
+  expect(onWidth).not.toHaveBeenCalled();
+  down();
+  fireEvent.pointerUp(handle, { clientX: 529.875, pointerId: 2 });
+  expect(onWidth).toHaveBeenCalledExactlyOnceWith("field", 210);
+});

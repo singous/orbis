@@ -42,17 +42,15 @@
   border-radius: 0;
   color: var(--foreground);
   font-size: var(--text-sm);
-  font-weight: var(--font-weight-normal);
+  font-weight: var(--font-weight-medium);
 }
 :where(.sheet-workspace) .sheet-grid-heading > button > svg:first-child {
-  color: var(--muted-foreground);
+  color: var(--primary);
   width: 16px;
   height: 16px;
 }
-:where(.sheet-workspace) .sheet-grid-heading[aria-colindex="2"],
-:where(.sheet-workspace) .sheet-cell[data-first-column],
 :where(.sheet-workspace) .sheet-group-controls {
-  border-inline-end: 1px solid color-mix(in oklab, var(--muted-foreground) 28%, var(--border));
+  border-inline-end: 1px solid var(--border);
 }
 :where(.sheet-workspace) .sheet-grid-heading > button > span {
   flex: 1;
@@ -75,6 +73,7 @@
   width: 7px;
   height: 100%;
   cursor: col-resize;
+  touch-action: none;
   outline: none;
   z-index: 2;
 }
@@ -232,6 +231,8 @@
   flex-shrink: 0;
   background: color-mix(in oklab, var(--lane) 55%, var(--card));
 }
+:where(.sheet-workspace) .sheet-board-column[data-drop="before"] { box-shadow: -3px 0 var(--sheet-active-border); }
+:where(.sheet-workspace) .sheet-board-column[data-drop="after"] { box-shadow: 3px 0 var(--sheet-active-border); }
 :where(.sheet-workspace) .sheet-board-cards {
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -248,9 +249,21 @@
 :where(.sheet-workspace) .sheet-cell.active {
   box-shadow: inset 0 0 0 2px var(--sheet-active-border);
 }
-:where(.sheet-workspace) .sheet-cell.selected {
-  background: color-mix(in oklab, var(--primary) 8%, var(--card));
+:where(.sheet-workspace) .sheet-cell[data-range] {
+  background: color-mix(in oklab, var(--sheet-active-border) 15%, var(--card));
+  box-shadow: none;
 }
+:where(.sheet-workspace) .sheet-cell[data-range]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border: 0 solid var(--sheet-active-border);
+}
+:where(.sheet-workspace) .sheet-cell[data-range~="top"]::after { border-top-width: 2px; }
+:where(.sheet-workspace) .sheet-cell[data-range~="bottom"]::after { border-bottom-width: 2px; }
+:where(.sheet-workspace) .sheet-cell[data-range~="left"]::after { border-left-width: 2px; }
+:where(.sheet-workspace) .sheet-cell[data-range~="right"]::after { border-right-width: 2px; }
 :where(.sheet-workspace) .sheet-inline-editor {
   position: absolute;
   inset: 2px;
@@ -290,7 +303,7 @@
   opacity: 0;
 }
 :where(.sheet-workspace) .sheet-cell:hover > .sheet-cell-picker,
-:where(.sheet-workspace) .sheet-cell.selected > .sheet-cell-picker,
+:where(.sheet-workspace) .sheet-cell.active:not([data-range]) > .sheet-cell-picker,
 :where(.sheet-workspace) .sheet-inline-editor > .sheet-cell-picker,
 :where(.sheet-workspace) .sheet-cell-picker:focus-visible {
   opacity: 1;
@@ -317,7 +330,7 @@
 :where(.sheet-workspace) .sheet-row-inspect:focus-visible {
   opacity: 1;
 }
-:where(.sheet-workspace) .sheet-grid-row:has(.sheet-cell:is(.selected, .active)) {
+:where(.sheet-workspace) .sheet-grid-row:has(.sheet-cell.active:not([data-range])) {
   background: color-mix(in oklab, var(--primary) 5%, var(--card));
 }
 :where(.sheet-workspace) .sheet-cell {
@@ -386,6 +399,7 @@
 }
 :where(.sheet-workspace) .sheet-grid-header, :where(.sheet-workspace) .sheet-grid-body, :where(.sheet-workspace) .sheet-grid-row, :where(.sheet-workspace) .sheet-grid-tail { min-width: 100%; }
 @media (forced-colors: active) {
+  :where(.sheet-workspace) .sheet-cell[data-range]::after { border-color: Highlight; }
   :where(.sheet-workspace) .sheet-grid-scroll:focus-visible:not([aria-activedescendant]) .sheet-grid-header .sheet-row-label,
   :where(.sheet-workspace) .sheet-cell:is(.active,.editing),
   :where(.sheet-workspace) .sheet-resize:focus-visible {

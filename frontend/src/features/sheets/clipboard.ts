@@ -2,7 +2,7 @@ const MAX_CLIPBOARD_BYTES = 1 << 20;
 export function encodeCells(rows: string[][]): string {
   return rows
     .map((row) =>
-      row
+      row.length === 1 && row[0] === "" ? '""' : row
         .map((value) =>
           /[\t\r\n"]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value,
         )
@@ -11,7 +11,7 @@ export function encodeCells(rows: string[][]): string {
     .join("\n");
 }
 export function decodeCells(text: string): string[][] {
-  if (text.length > MAX_CLIPBOARD_BYTES)
+  if (text.length > MAX_CLIPBOARD_BYTES || new TextEncoder().encode(text).length > MAX_CLIPBOARD_BYTES)
     throw new Error("粘贴内容超过 1 MiB，请分批粘贴");
   const rows: string[][] = [];
   let row: string[] = [],
@@ -36,7 +36,7 @@ export function decodeCells(text: string): string[][] {
     } else value += ch;
   }
   if (quoted) throw new Error("粘贴内容的引号未闭合");
-  if (value || row.length || !rows.length) {
+  if (value || row.length || !rows.length || text.endsWith('""')) {
     row.push(value);
     rows.push(row);
   }
