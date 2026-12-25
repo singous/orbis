@@ -1,7 +1,7 @@
 .orbis-tiptap { --reading-text: var(--foreground); --reading-muted: var(--muted-foreground); --reading-accent: var(--primary); --reading-border: var(--ob-editor-border); --reading-muted-bg: var(--accent); --reading-bg: var(--card); min-width: 0; }
 .orbis-tiptap .ProseMirror { min-height: 50vh; padding: 4px 0 60px; outline: none; color: var(--reading-text); font-size: var(--ob-prose-body-size); line-height: var(--ob-prose-body-leading); overflow-wrap: anywhere; }
 .orbis-tiptap .ProseMirror:focus-visible { outline: none; }
-.orbis-tiptap .ProseMirror h1, .orbis-tiptap .ProseMirror h2, .orbis-tiptap .ProseMirror h3 { font-weight: 680; letter-spacing: -.026em; }
+.orbis-tiptap .ProseMirror h1, .orbis-tiptap .ProseMirror h2, .orbis-tiptap .ProseMirror h3 { font-weight: 600; letter-spacing: normal; }
 .orbis-tiptap .ProseMirror h2 { margin: 43px 0 15px; }
 .orbis-tiptap .ProseMirror h3 { margin: 34px 0 12px; }
 .orbis-tiptap .ProseMirror p { margin: 15px 0; }

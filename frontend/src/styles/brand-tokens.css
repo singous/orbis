@@ -256,17 +256,17 @@
 }
 
 :root {
-  --ob-prose-body-size: 14px;
-  --ob-prose-body-leading: 1.9;
-  --ob-prose-h1-size: 26px;
-  --ob-prose-h2-size: 23px;
-  --ob-prose-h3-size: 20px;
-  --ob-prose-h4-size: 18px;
-  --ob-prose-h5-size: 16px;
-  --ob-prose-h6-size: 15px;
+  --ob-prose-body-size: 15px;
+  --ob-prose-body-leading: 1.8;
+  --ob-prose-h1-size: 24px;
+  --ob-prose-h2-size: 21px;
+  --ob-prose-h3-size: 18px;
+  --ob-prose-h4-size: 16px;
+  --ob-prose-h5-size: 15px;
+  --ob-prose-h6-size: 14px;
   --ob-prose-table-size: var(--text-sm);
   --ob-prose-caption-size: var(--text-xs);
-  --ob-prose-title-size: 28px;
+  --ob-prose-title-size: 30px;
 }
 
 :root, [data-theme="light"] {

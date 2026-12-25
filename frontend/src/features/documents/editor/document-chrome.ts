@@ -8,7 +8,7 @@ export const editorCanvasClassName = [
   "editor-canvas w-full max-w-(--editor-canvas-max-width) justify-self-center bg-transparent pt-2 min-[1025px]:pt-10",
   "[--editor-body-width:1120px] [--editor-canvas-max-width:calc(var(--editor-body-width)+2*var(--editor-content-gutter))]",
   "min-[1025px]:in-[.editor-layout]:[--editor-canvas-start:max(0px,calc((100cqi-var(--editor-canvas-max-width))/2))] min-[1025px]:in-[.editor-layout]:ms-(--editor-canvas-start) min-[1025px]:in-[.editor-layout]:justify-self-start min-[1025px]:in-[.editor-layout]:max-w-[min(var(--editor-canvas-max-width),calc(100%-var(--editor-canvas-start)))]",
-  "[--ob-prose-body-size:15px] [--ob-prose-h2-size:24px] [--editor-content-gutter:calc(2*var(--ob-control-height-sm)+.75rem)] min-[1025px]:[--editor-content-gutter:48px] pointer-coarse:[--editor-content-gutter:calc(2*var(--ob-control-height-touch)+.75rem)]",
+  "[--editor-content-gutter:calc(2*var(--ob-control-height-sm)+.75rem)] min-[1025px]:[--editor-content-gutter:48px] pointer-coarse:[--editor-content-gutter:calc(2*var(--ob-control-height-touch)+.75rem)]",
   "[&>:not(.editor-title)]:mx-(--editor-content-gutter) max-[1024px]:pt-6 max-[1024px]:pb-16 max-[641px]:pb-[52px] max-[641px]:[&>:not(.editor-title)]:mx-5 [@media(max-width:640px)]:[&:has(.orbis-tiptap)>:not(.editor-title)]:ml-(--editor-content-gutter) [@media(max-width:640px)]:[&:has(.orbis-tiptap)>.editor-title]:pl-(--editor-content-gutter)",
 ].join(" ");
-export const editorTitleClassName = "orbis-embedded-input editor-title h-12 w-full rounded-none bg-transparent font-semibold text-(--ob-document-heading-ink) tracking-tight text-[32px] md:text-[32px] px-(--editor-content-gutter) max-[641px]:px-5";
+export const editorTitleClassName = "orbis-embedded-input editor-title h-[42px] py-0 w-full rounded-none bg-transparent font-semibold text-(--ob-document-heading-ink) tracking-normal text-[30px] md:text-[30px] leading-[42px] px-(--editor-content-gutter) max-[641px]:px-5";

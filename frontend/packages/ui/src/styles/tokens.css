@@ -2,6 +2,24 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
+/* 只接管拉丁字符、数字和半角标点，中文标点沿用系统中文字形。 */
+@font-face {
+  font-family: 'JetBrains Mono Variable';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153;
+}
+@font-face {
+  font-family: 'JetBrains Mono Variable';
+  font-style: italic;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-italic.woff2') format('woff2');
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153;
+}
+
 @custom-variant dark {
   @scope ([data-theme="dark"], .dark:not([data-theme])) to ([data-theme="light"], .light:where(:not([data-theme]))) {
     @slot;

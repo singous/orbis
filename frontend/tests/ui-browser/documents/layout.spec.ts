@@ -559,7 +559,7 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
       await expect(cover).toHaveCSS("background-color", "rgb(255, 255, 255)");
     }
     expect(parseFloat(notebook.radius)).toBeGreaterThan(0);
-    expect(notebook.titleSize).toBe(width === 390 ? "24px" : "28px");
+    expect(notebook.titleSize).toBe(width === 390 ? "24px" : "26px");
     expect(notebook.headerMargin).toBe("28px");
     expect(notebook.introMargin).toBe("28px");
     expect(notebook.rowHeight).toBeGreaterThanOrEqual(24);

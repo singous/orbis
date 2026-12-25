@@ -106,8 +106,13 @@ for (const theme of ["light", "dark"]) test(`the notebook editor renders the des
   await expect(quote).toHaveCSS("padding", "8px 18px");
   await expect(quote).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(quote).toHaveCSS("border-left-width", "3px");
+  await expect(page.locator(".editor-title")).toHaveCSS("font-family", /Geist Variable/);
+  await expect(editor.locator("h2").first()).toHaveCSS("font-family", /JetBrains Mono Variable/);
+  await expect(editor.locator("th").first()).toHaveCSS("font-family", /JetBrains Mono Variable/);
+  await expect(editor.locator("code").first()).toHaveCSS("font-family", /JetBrains Mono Variable/);
+  await expect(editor.locator(".orbis-code-toolbar button").first()).toHaveCSS("font-family", /Geist Variable/);
   await expect(editor.locator("h2").first()).toHaveCSS("font-weight", "600");
-  await expect(editor.locator("h2").first()).toHaveCSS("font-size", "24px");
+  await expect(editor.locator("h2").first()).toHaveCSS("font-size", "21px");
   await expect(editor.getByRole("checkbox").first()).toHaveCSS("border-radius", "5px");
   await expect(editor.locator(".content-table-scroll")).toHaveCSS("border-radius", "18px");
   await expect(editor.locator("th").first()).toHaveCSS("height", "40px");

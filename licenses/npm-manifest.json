@@ -1,6 +1,6 @@
 {
   "schemaVersion": 3,
-  "lockfileSha256": "ad30a12ab40155cd6a401a5474275ac484b4e1163faf54e94da6431160392557",
+  "lockfileSha256": "e381680a5a238510812095b35f2e6ee5c35438b0b10538bf97592fc9addd8f6a",
   "classification": "Declared dependency closure: runtime dependencies except explicit Vite/Tailwind/shadcn build roots; fonts, icons, tw-animate-css and shadcn CSS are assets. Peers and optional binaries retain every applicable owner. This is a conservative declared-dependency inventory, not a measurement of tree-shaken emitted code. Build/test sources are not part of the frontend static distribution.",
   "packages": [
     {
@@ -1933,6 +1933,26 @@
           "file": "licenses/texts/npm/3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345.txt",
           "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345",
           "source": "node_modules/@fontsource-variable/inter/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "@fontsource-variable/jetbrains-mono",
+      "version": "5.3.1",
+      "location": "node_modules/@fontsource-variable/jetbrains-mono",
+      "license": "OFL-1.1",
+      "policy": "permissive",
+      "artifact": "https://registry.npmjs.org/@fontsource-variable/jetbrains-mono/-/jetbrains-mono-5.3.1.tgz",
+      "integrity": "sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==",
+      "usage": [
+        "asset"
+      ],
+      "distribution": "static-assets",
+      "texts": [
+        {
+          "file": "licenses/texts/npm/403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b.txt",
+          "sha256": "403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b",
+          "source": "node_modules/@fontsource-variable/jetbrains-mono/LICENSE"
         }
       ]
     },

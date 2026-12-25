@@ -8,7 +8,7 @@ export function NotebookCoverIdentity({ icon, title, metadata }: { icon: ReactNo
     <div className="notebook-identity flex min-w-0 max-w-full flex-[1_1_260px] items-center gap-4 max-[600px]:basis-full max-[600px]:gap-3.5">
       {icon}
       <div className="notebook-identity-copy grid min-w-0 gap-1.5">
-        <h1 className="page-title m-0 truncate text-[28px] font-semibold leading-10 tracking-[-.02em] wrap-anywhere text-foreground max-[600px]:text-[24px] max-[600px]:leading-8" title={title}>{title}</h1>
+        <h1 className="page-title m-0 truncate text-[26px] font-semibold leading-9 wrap-anywhere text-foreground max-[600px]:text-[24px] max-[600px]:leading-8" title={title}>{title}</h1>
         <p className="page-description notebook-home-stats m-0 flex max-w-[46rem] flex-wrap items-baseline gap-x-1.5 text-xs leading-5 text-muted-foreground" role="status" aria-label="文档统计">{metadata}</p>
       </div>
     </div>
