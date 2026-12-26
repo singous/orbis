@@ -16,7 +16,7 @@ const CollaboratorManagement = lazy(() => import("./CollaboratorManagement").the
 
 type ShareOptions = ShareTarget & { collaborators?: boolean; publicSharing?: boolean };
 
-export function ShareButton(target: ShareOptions) {
+export function ShareButton({ compactOnMobile, ...target }: ShareOptions & { compactOnMobile?: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -25,9 +25,12 @@ export function ShareButton(target: ShareOptions) {
         ref={trigger}
         size="sm"
         variant="outline"
+        className={compactOnMobile ? "max-[768px]:w-8 max-[768px]:px-0" : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         onClick={() => setOpen(true)}
       ><Share2 size={15} aria-hidden="true" />
-        分享
+        <span className={compactOnMobile ? "max-[768px]:sr-only" : undefined}>分享</span>
       </Button>
       <ShareDialog {...target} finalFocus={trigger} open={open} onClose={() => setOpen(false)} />
     </>

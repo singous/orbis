@@ -1,3 +1,4 @@
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import {nativeEditorServer} from "./editor.test-utils";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -36,6 +37,27 @@ function deferred() {
   return { promise, resolve };
 }
 function server(options:{status?:number;firstSave?:Promise<void>}={}){return nativeEditorServer({saveStatus:options.status,saveGate:options.firstSave});}
+
+it("allows reloading a checkpointed private draft and warns again on subsequent edits", async () => {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  const { stored } = server();
+  Object.assign(stored.note, { private_commits: true });
+  showEditor();
+  const body = await screen.findByLabelText("编辑正文");
+  const warns = () => !fireEvent(window, new Event("beforeunload", { cancelable: true }));
+  expect(warns()).toBe(false);
+  fireEvent.change(body, { target: { value: "未提交正文" } });
+  expect(warns()).toBe(true);
+  await act(async () => { await preparePendingNavigation(); });
+  expect(warns()).toBe(false);
+  fireEvent.change(screen.getByRole("textbox", { name: "文档标题" }), { target: { value: "未提交标题" } });
+  expect(warns()).toBe(true);
+  await act(async () => { await preparePendingNavigation(); });
+  expect(warns()).toBe(false);
+  expect(stored.note.title).toBe("产品计划");
+  expect(stored.content.plain_text).toBe("当前正文");
+});
 
 it("flushes title and body on selected navigation without unmounting or changing the draft", async () => {
   const { stored, requests } = server(); showEditor();

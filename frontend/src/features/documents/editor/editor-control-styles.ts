@@ -4,7 +4,7 @@ export const editorToolbarControlClassName = "shrink-0";
 export const editorMenuItemClassName = "justify-start";
 export const blockMenuItemClassName = "w-full justify-start";
 
-// Measure the space left after navigation and the outline toggle, including in portals.
+// Measure the space left after navigation, including in portals.
 export const editorToolbarClassName = [
   "orbis-tiptap-toolbar @container/format sticky top-0 z-4 mb-[21px] flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground [box-shadow:var(--ob-editor-toolbar-shadow)] [scrollbar-width:thin]",
   "max-[700px]:static max-[700px]:flex-wrap max-[700px]:gap-px",
@@ -24,7 +24,7 @@ export const editorNodeSettingsClassName = "doc-editor-settings absolute top-1 r
 export const editorNodeControlsClassName = "doc-editor-controls my-[9px] flex flex-wrap items-end gap-2.5 border-t border-(--reading-border) py-[9px] [font-family:inherit] [&_label]:m-0 [&_label]:grid [&_label]:min-w-[125px] [&_label]:flex-1 [&_label]:gap-[3px]";
 export const editorNodeFieldClassName = "m-0 grid min-w-[125px] flex-1 gap-[3px]";
 export const editorPaneButtonClassName = "flex-none cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-px pt-2.5 pb-[11px] [font:400_var(--ob-prose-body-size)/var(--ob-prose-body-leading)_var(--font-sans)] text-(--reading-muted) aria-selected:border-(--reading-accent) aria-selected:text-(--reading-accent)";
-export const editorOutlineLinkClassName = "editor-outline-link h-auto min-h-8 w-full justify-start overflow-hidden rounded-md text-start text-[13px] font-normal text-ellipsis whitespace-nowrap text-muted-foreground hover:text-foreground";
+export const editorOutlineLinkClassName = "editor-outline-link transition-colors motion-reduce:transition-none h-auto min-h-8 w-full justify-start overflow-hidden rounded-md text-start text-[13px] font-normal text-ellipsis whitespace-nowrap text-muted-foreground hover:text-foreground";
 export const editorLoadMoreClassName = "document-load-more py-6 text-sm leading-5 text-(--muted-foreground)";
 export const editorContentLoaderClassName = "editor-content-loader flex items-center gap-3 py-2.5 select-none";
 export const editorContentLoaderButtonClassName = buttonVariants({ variant: "outline", size: "sm", className: "editor-content-loader-button" });

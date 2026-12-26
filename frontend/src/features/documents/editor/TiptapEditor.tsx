@@ -136,7 +136,7 @@ export function TiptapEditor({ blocks, onChange, onError, readOnly = false, note
   onLoadBlock?: (id: string) => Promise<void>;
   collaborationDoc?: Y.Doc;
   presenceMembers?: DocumentPresence[];
-  discussion?: { canComment: boolean; panelOpen: boolean; onDiscuss: (target: DiscussionTarget) => void };
+  discussion?: { canComment: boolean; panelOpen: boolean; active?: DiscussionTarget; onDiscuss: (target: DiscussionTarget) => void };
   onEditingPosition?: (blockIds: Iterable<string>, cursor?: Y.RelativePosition) => void;
 }) {
   const presenceRef = useRef(presenceMembers); presenceRef.current = presenceMembers;

@@ -1,4 +1,6 @@
 import { useContext, useState, type FormEvent, type Ref, type RefObject } from "react";
+import { Avatar, AvatarFallback } from "@orbis/ui/avatar";
+import { identityColor } from "../../shared/ui/UserAvatar";
 import { Badge } from "@orbis/ui/badge";
 import { Button } from "@orbis/ui/button";
 import { Spinner } from "@orbis/ui/spinner";
@@ -25,7 +27,7 @@ export type DocumentCommentsProps = {
 const MAX_COMMENT_LENGTH = 10_000;
 const timestamp = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Shanghai" });
 
-function CommentQuote({ anchor }: { anchor: CommentAnchor }) {
+export function CommentQuote({ anchor }: { anchor: CommentAnchor }) {
   return <blockquote className="my-2 max-h-32 overflow-auto border-s-2 border-primary ps-3 text-sm whitespace-pre-wrap wrap-anywhere text-muted-foreground">
     {anchor.parts.map(part => part.quote).join("\n")}
   </blockquote>;
@@ -40,7 +42,7 @@ type FormProps = {
   inputRef?: Ref<HTMLTextAreaElement>;
 };
 
-function CommentForm({ label, submitLabel, initialBody = "", onSubmit, onCancel, inputRef }: FormProps) {
+export function CommentForm({ label, submitLabel, initialBody = "", onSubmit, onCancel, inputRef }: FormProps) {
   const [body, setBody] = useState(initialBody);
   const [pending, setPending] = useState(false);
 
@@ -77,11 +79,12 @@ type ItemProps = Pick<DocumentCommentsProps, "currentUserId" | "canManage" | "on
   parent?: DocumentComment;
   canComment: boolean;
   focused: boolean;
+  inRail?: boolean;
   focusTarget?: RefObject<HTMLElement | null>;
   onChanged: (comment: DocumentComment) => void;
 };
 
-function CommentItem({ comment, parent, currentUserId, canManage, canComment, focused, focusTarget, onChanged, onLocate }: ItemProps) {
+export function CommentItem({ comment, parent, currentUserId, canManage, canComment, focused, focusTarget, onChanged, onLocate, inRail }: ItemProps) {
   const [editingVersion, setEditingVersion] = useState<number | null>(null);
   const [replying, setReplying] = useState(false);
   const [missingQuote, setMissingQuote] = useState(false);
@@ -107,7 +110,13 @@ function CommentItem({ comment, parent, currentUserId, canManage, canComment, fo
     {comment.parent_id && <div className="mb-2.5 wrap-anywhere text-xs text-muted-foreground">
       回复 {parent?.author_name ?? "讨论"}{parent ? `：${parent.body.slice(0, 60)}` : "（原评论尚未加载）"}
     </div>}
-    <header className="flex flex-wrap items-baseline gap-2 text-xs">
+    {inRail && comment.anchor && <CommentQuote anchor={comment.anchor} />}
+    <header className="flex flex-wrap items-center gap-2 text-xs">
+      {inRail && <Avatar size="sm" aria-hidden="true">
+        <AvatarFallback style={identityColor(comment.author_id)} className="bg-[color-mix(in_oklab,var(--identity-color)_14%,var(--card))] text-[color:var(--identity-color)]">
+          {Array.from(comment.author_name)[0]}
+        </AvatarFallback>
+      </Avatar>}
       <strong>{comment.author_name}</strong>
       <time className="text-muted-foreground" dateTime={new Date(comment.created_at_ms).toISOString()} title="UTC+8">
         {timestamp.format(comment.created_at_ms)}
@@ -115,8 +124,8 @@ function CommentItem({ comment, parent, currentUserId, canManage, canComment, fo
       {comment.is_resolved && <Badge variant="secondary">已解决</Badge>}
     </header>
     {comment.anchor && <>
-      <CommentQuote anchor={comment.anchor} />
-      {onLocate && <Button type="button" variant="link" size="sm" onClick={locate}>定位原文</Button>}
+      {!inRail && <CommentQuote anchor={comment.anchor} />}
+      {!inRail && onLocate && <Button type="button" variant="link" size="sm" onClick={locate}>定位原文</Button>}
       {missingQuote && <p role="status" className="text-xs text-muted-foreground">当前正文已无法定位这段引文。</p>}
     </>}
     {editingVersion !== null
@@ -126,6 +135,7 @@ function CommentItem({ comment, parent, currentUserId, canManage, canComment, fo
             setEditingVersion(null);
           }} />
       : <p className="mt-3 mb-1.75 whitespace-pre-wrap wrap-anywhere text-sm">{comment.body}</p>}
+    {inRail && comment.anchor && onLocate && <Button type="button" size="xs" variant="link" onClick={locate}>定位原文</Button>}
     {canComment && <div className={collaborationActionsClassName}>
       <Button size="sm" type="button" aria-label="回复评论" variant="link" disabled={busy}
         onClick={() => { setEditingVersion(null); setReplying(!replying); }}>回复</Button>

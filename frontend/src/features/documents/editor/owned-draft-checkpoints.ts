@@ -32,6 +32,9 @@ export function createOwnedDraftCheckpoints(options: {
     async read() {
       const owned = await initialize();
       const current = await owned.read();
+      if (current && !disposed && current.sequence === owned.sequence) {
+        options.onStatus({ status: "saved", sequence: current.sequence });
+      }
       if (!current && !disposed) {
         const candidates = await readDraftCandidates(options.scopeKey).catch(() => []);
         if (!disposed) options.onCandidates(candidates);

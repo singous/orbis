@@ -14,15 +14,18 @@ test("resizing the notebook directory preserves editing space and keyboard acces
   const outline = page.getByRole("button", { name: "文档大纲", exact: true });
   const directory = page.getByRole("separator", { name: "调整笔记本目录宽度" });
   await expect(insert).toBeEnabled();
-  await outline.click();
+  await outline.press("Enter");
   await expect(page.getByRole("complementary", { name: "文档大纲" })).toBeVisible();
   await directory.press("End");
-  const panel = page.getByRole("dialog", { name: "文档大纲" });
+  await outline.press("Enter");
+  const panel = page.getByRole("complementary", { name: "文档大纲" });
   await expect(panel).toBeVisible();
-  await expect(directory).toBeFocused();
-  await expect.poll(() => page.locator(".editor-canvas .ProseMirror").evaluate(e => e.clientWidth)).toBeGreaterThanOrEqual(600);
+  const text = page.locator(".editor-canvas .ProseMirror");
+  const withOutline = (await text.boundingBox())!;
+  expect(withOutline.x).toBeGreaterThanOrEqual((await panel.boundingBox())!.x + (await panel.boundingBox())!.width);
   await page.getByRole("textbox", { name: "文档标题" }).click();
   await expect(panel).toBeHidden();
+  expect((await text.boundingBox())!.width).toBe(withOutline.width);
   await outline.press("Enter");
   await expect(panel).toBeVisible();
   await page.keyboard.press("Escape");
@@ -81,17 +84,15 @@ test("slow document content leaves metadata, formatting tools and outline visibl
     await expect(title).toHaveValue("界面平台化设计");
     await expect(title).not.toBeEditable();
     await expect(insert).toBeDisabled();
-    const toggle = page.getByRole("button", { name: "文档大纲", exact: true });
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("button", { name: "文档大纲", exact: true })).toHaveCount(0);
     await expect(outline).toBeHidden();
-    await toggle.click();
-    await expect(outline).toBeVisible();
     await expect(page.getByRole("status", { name: "正在打开文档…" })).toBeVisible();
   } finally {
     releaseContent();
   }
   await expect(title).toBeEditable();
   await expect(insert).toBeEnabled();
+  await page.getByRole("button", { name: "文档大纲", exact: true }).press("Enter");
   await expect(outline.getByRole("button", { name: "协作与知识组织", exact: true })).toBeVisible();
 });
 
@@ -159,53 +160,41 @@ test("document header shows the real offline state and toggles the outline", asy
   await expect(body.getByRole("heading", { name: "协作与知识组织", exact: true })).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(outline).toBeHidden();
-  await toggle.click();
-  await expect(outline.getByRole("button", { name: "协作与知识组织", exact: true })).toBeVisible();
-  await expect(body).toBeVisible();
-  await expect(layout).toHaveCSS("grid-template-columns", / 224px$/);
-  const expanded = (await body.boundingBox())!;
-  const openPosition = await panel.evaluate(element => element.getBoundingClientRect().left);
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(outline).toBeHidden();
-  await expect(panel).toHaveAttribute("inert", "");
-  await expect(panel).toHaveCSS("visibility", "hidden");
   const collapsed = (await body.boundingBox())!;
-  expect(collapsed.x).toBeCloseTo(expanded.x, 1);
-  expect(collapsed.width).toBeGreaterThan(expanded.width);
-
-  const intermediate = await layout.evaluate(element => {
-    const sidebar = element.querySelector(".editor-outline")!;
-    const trigger = document.querySelector<HTMLButtonElement>(`[aria-controls="${sidebar.id}"]`)!;
-    return new Promise<{ panelLeft: number; bodyLeft: number; bodyWidth: number } | null>(resolve => {
-      const timeout = window.setTimeout(() => resolve(null), 1000);
-      element.addEventListener("transitionstart", event => {
-        if (event.target !== element || event.propertyName !== "grid-template-columns") return;
-        window.clearTimeout(timeout);
-        const transition = element.getAnimations().find(animation => animation instanceof CSSTransition && animation.transitionProperty === "grid-template-columns")!;
-        transition.pause();
-        transition.currentTime = Number(transition.effect!.getComputedTiming().duration) / 2;
-        const body = element.querySelector(".ProseMirror")!.getBoundingClientRect();
-        resolve({ panelLeft: sidebar.getBoundingClientRect().left, bodyLeft: body.left, bodyWidth: body.width });
-        transition.play();
-      });
-      trigger.click();
-    });
-  });
-  expect(intermediate).not.toBeNull();
-  expect(intermediate!.panelLeft).toBeGreaterThan(openPosition);
-  expect(intermediate!.bodyLeft).toBeCloseTo(expanded.x, 1);
-  expect(intermediate!.bodyWidth).toBeGreaterThan(expanded.width);
-  expect(intermediate!.bodyWidth).toBeLessThan(collapsed.width);
-  await expect.poll(async () => (await body.boundingBox())?.width).toBeCloseTo(expanded.width, 1);
+  const rail = layout.locator(".editor-outline-rail");
+  expect((await rail.boundingBox())!.width).toBe(0);
+  await toggle.hover();
+  await expect(outline.getByRole("button", { name: "协作与知识组织", exact: true })).toBeVisible();
+  await expect(panel).toHaveCSS("position", "absolute");
+  await expect(panel).not.toHaveCSS("box-shadow", "none");
+  await expect.poll(() => panel.evaluate(element => {
+    const viewport = element.closest(".document-scroll-region")!.getBoundingClientRect();
+    const card = element.getBoundingClientRect();
+    return Math.max(Math.abs(card.top - viewport.top), Math.abs(card.bottom - viewport.bottom));
+  })).toBeLessThanOrEqual(1);
+  expect((await body.boundingBox())!.x).toBe(collapsed.x);
+  expect((await body.boundingBox())!.width).toBe(collapsed.width);
+  await page.mouse.move(collapsed.x + 300, collapsed.y + 10);
+  await expect(outline).toBeHidden();
+  await toggle.hover();
+  await outline.getByRole("button", { name: "固定大纲" }).click();
+  await page.mouse.move(collapsed.x + 300, collapsed.y + 10);
   await expect(outline).toBeVisible();
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(panel).toHaveCSS("position", "static");
+  await expect.poll(async () => (await rail.boundingBox())!.width).toBeGreaterThanOrEqual(168);
+  const pinned = (await body.boundingBox())!;
+  expect(pinned.x).toBeGreaterThan(collapsed.x);
+  expect(pinned.width).toBeLessThanOrEqual(collapsed.width);
+  await outline.getByRole("button", { name: "收起大纲" }).click();
+  await expect(outline).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+  await expect.poll(async () => (await rail.boundingBox())!.width).toBe(0);
+  await expect.poll(async () => (await body.boundingBox())?.width).toBeCloseTo(collapsed.width, 1);
   await toggle.press("Space");
-  await expect(panel).toHaveCSS("visibility", "hidden");
-  await toggle.press("Space");
-  await expect(layout).toHaveCSS("transition-property", "none");
   await expect(outline).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(outline).toBeHidden();
 
   const save = page.locator(".document-save-state");
   await expect(save).toHaveText("已保存");
@@ -229,21 +218,25 @@ for (const touch of [false, true]) test.describe(touch ? "touch document canvas"
       const source = await (await fetch("/src/main.tsx")).text();
       const reactURL = source.match(/from\s*["']([^"']*\/react\.js[^"']*)["']/)![1];
       const domURL = source.match(/from\s*["']([^"']*react-dom_client\.js[^"']*)["']/)![1];
-      const inputURL = "/packages/ui/src/input/index.tsx";
+      const headingURL = "/src/features/documents/editor/DocumentEditorHeading.tsx";
       const chromeURL = "/src/features/documents/editor/document-chrome.ts";
-      const [{ default: React }, { default: ReactDOM }, { Input }, chrome] = await Promise.all([import(reactURL), import(domURL), import(inputURL), import(chromeURL)]);
+      const [{ default: React }, { default: ReactDOM }, { DocumentEditorHeading }, chrome] = await Promise.all([import(reactURL), import(domURL), import(headingURL), import(chromeURL)]);
       const host = document.createElement("div");
       host.dataset.testid = "document-canvas-preview";
       host.className = "grid w-full justify-items-center";
       document.body.append(host);
+      function Heading() {
+        const [title, onTitleChange] = React.useState("文档标题");
+        return React.createElement(DocumentEditorHeading, { title, onTitleChange });
+      }
       ReactDOM.createRoot(host).render(React.createElement("article", { className: chrome.editorCanvasClassName },
         React.createElement("button", { type: "button" }, "标题前的操作"),
-        React.createElement(Input, { "aria-label": "布局文档标题", placeholder: "无标题", defaultValue: "文档标题", className: chrome.editorTitleClassName }),
+        React.createElement(Heading),
         React.createElement("div", { "data-testid": "document-body-preview" }, "正文起点"),
       ));
     });
     const host = page.getByTestId("document-canvas-preview");
-    const title = host.getByRole("textbox", { name: "布局文档标题", exact: true });
+    const title = host.getByRole("textbox", { name: "文档标题", exact: true });
     await expect(title).toBeVisible();
     for (const width of [1280, 900, 640, 390]) {
       await page.setViewportSize({ width, height: 900 });
@@ -255,10 +248,18 @@ for (const touch of [false, true]) test.describe(touch ? "touch document canvas"
       await expect(host.locator("article")).toHaveCSS("padding-bottom", width <= 640 ? "52px" : width <= 1023 ? "64px" : "0px");
       expect(await host.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     }
+    const assertEmbeddedFocus = async () => {
+      await expect(title).toBeFocused();
+      await expect(title).toHaveCSS("border-width", "0px");
+      await expect(title).toHaveCSS("box-shadow", "none");
+      await expect(title).toHaveCSS("outline-style", "none");
+      await expect.poll(() => title.evaluate(el => getComputedStyle(el).caretColor !== getComputedStyle(el).color)).toBe(true);
+    };
+    await title.click();
+    await assertEmbeddedFocus();
     await host.getByRole("button", { name: "标题前的操作", exact: true }).focus();
     await page.keyboard.press("Tab");
-    await expect(title).toBeFocused();
-    expect(await title.evaluate(element => getComputedStyle(element).boxShadow !== "none" || getComputedStyle(element).outlineStyle !== "none")).toBe(true);
+    await assertEmbeddedFocus();
     await host.getByTestId("document-body-preview").evaluate(element => element.classList.add("orbis-tiptap"));
     const contentCSS = "/src/features/documents/editor/blocks/block-selection.css";
     await page.evaluate(url => import(url), contentCSS);

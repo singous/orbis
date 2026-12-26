@@ -76,6 +76,10 @@ export default defineConfig({
     },
   },
   server: {
+    // 测试和生成的许可清单不参与页面热更新，避免打断正在编辑的文档。
+    watch: process.env.VITEST ? undefined : {
+      ignored: ["**/tests/**", "**/*.{test,spec}.{ts,tsx,js,mjs}", "**/public/licenses/**"],
+    },
     host: "127.0.0.1",
     port: 9200,
     strictPort: true,

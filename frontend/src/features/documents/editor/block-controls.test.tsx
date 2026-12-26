@@ -191,6 +191,22 @@ it.each(['menu','keyboard'])('ignores a delayed clipboard read failure after lea
  expect(notify).not.toHaveBeenCalled();
 });
 
+it("coalesces pointer hit testing and skips offscreen text measurements", async () => {
+ const { container } = render(<TiptapEditor blocks={blocks} onChange={() => {}} />);
+ const dom = container.querySelector(".ProseMirror") as HTMLElement & { editor: import("@tiptap/core").Editor };
+ const paragraph = await screen.findByText("First");
+ const hit = vi.spyOn(dom.editor.view, "posAtCoords").mockReturnValue({ pos: 1, inside: 0 });
+ for (let x = 0; x < 20; x++) fireEvent.pointerMove(dom, { clientX: 50 + x, clientY: 120 });
+ await screen.findByRole("button", { name: "块操作：段落" });
+ expect(hit).toHaveBeenCalledOnce();
+ vi.spyOn(paragraph, "getBoundingClientRect").mockReturnValue(new DOMRect(100, -500, 600, 24));
+ const lines = vi.spyOn(Range.prototype, "getClientRects");
+ fireEvent.scroll(document);
+ await act(async () => { await new Promise(requestAnimationFrame); });
+ expect(lines).not.toHaveBeenCalled();
+ expect(screen.queryByRole("button", { name: "块操作：段落" })).toBeNull();
+});
+
 it.each(['editor whitespace', 'page gutter', 'release position', 'invalid position'])('moves a block when dropped through %s', async area => {
  const {container}=render(<div className="document-scroll-region"><TiptapEditor blocks={blocks} onChange={()=>{}}/></div>);
  await screen.findByText('First');
@@ -209,11 +225,13 @@ it.each(['editor whitespace', 'page gutter', 'release position', 'invalid positi
  expect(dataTransfer.setDragImage).toHaveBeenCalledWith(document.querySelector('.orbis-block-drag-preview'),16,16);
  expect(document.querySelector('.block-drag-preview-text')).toHaveTextContent('First');
  const target=area==='editor whitespace'?dom:container.querySelector('.document-scroll-region')!;
- for(const type of ['dragover','drop']) {
+ const indexed = vi.spyOn(tree, 'indexBlocks');
+ for(const type of ['dragover','dragover','dragover','drop']) {
   const y=area==='invalid position'&&type==='drop'?400:area==='release position'&&type==='dragover'?201:239;
   const event=new MouseEvent(type,{bubbles:true,cancelable:true,clientX:80,clientY:y});
   Object.defineProperty(event,'dataTransfer',{value:dataTransfer});
   fireEvent(target,event);
+  if (type === 'dragover') expect(indexed).toHaveBeenCalledOnce();
  }
  expect([...dom.querySelectorAll(':scope > p')].map(node=>node.textContent)).toEqual(area==='invalid position'?['First','Second']:['Second','First']);
  expect(document.querySelector('.orbis-block-drop')).toBeNull();
@@ -223,6 +241,110 @@ it.each(['editor whitespace', 'page gutter', 'release position', 'invalid positi
   fireEvent.click(screen.getByRole('button',{name:'撤销'}));
   expect([...dom.querySelectorAll(':scope > p')].map(node=>node.textContent)).toEqual(['First','Second']);
  }
+});
+
+it("keeps a single quoted paragraph and its rule on the same quote handle", async () => {
+ const quote: NoteBlocksV2 = { ...blocks, blocks: [
+  { id: "quote", type: "quote", props: {}, content: [], children: [blocks.blocks[0]] },
+  blocks.blocks[1],
+ ] };
+ render(<TiptapEditor blocks={quote} onChange={() => {}} />);
+ const text = await screen.findByText("First");
+ const rule = text.closest("blockquote")!;
+ vi.spyOn(rule, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 500, 70));
+ vi.spyOn(text, "getBoundingClientRect").mockReturnValue(new DOMRect(121, 108, 460, 54));
+ fireEvent.pointerMove(text, { clientX: 160, clientY: 146 });
+ const handle = await screen.findByRole("button", { name: "块操作：引用" });
+ const controls = handle.parentElement!;
+ vi.spyOn(controls, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 15, 15));
+ for (const [target, clientX] of [[rule, 101], [text, 170]] as const) {
+  fireEvent.pointerMove(target, { clientX, clientY: 120 });
+  await act(async () => { await new Promise(requestAnimationFrame); });
+  expect(controls.style.left).toBe("69px");
+  expect(handle).toHaveAccessibleName("块操作：引用");
+ }
+ fireEvent.click(handle);
+ expect(rule).toHaveAttribute("data-orbis-selected", "true");
+ expect(text).not.toHaveAttribute("data-orbis-selected");
+});
+
+it("keeps the second paragraph targeted across the quote gutter", async () => {
+ const quote: NoteBlocksV2 = { ...blocks, blocks: [
+  { id: "quote", type: "quote", props: {}, content: [], children: blocks.blocks },
+ ] };
+ render(<TiptapEditor blocks={quote} onChange={() => {}} />);
+ const text = await screen.findByText("Second");
+ const rule = text.closest("blockquote")!;
+ vi.spyOn(rule, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 500, 70));
+ vi.spyOn(text, "getBoundingClientRect").mockReturnValue(new DOMRect(121, 135, 460, 27));
+ fireEvent.pointerMove(text, { clientX: 190, clientY: 143 });
+ const handle = await screen.findByRole("button", { name: "块操作：段落" });
+ const controls = handle.parentElement!;
+ vi.spyOn(controls, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 15, 15));
+ fireEvent.pointerMove(rule, { clientX: 102, clientY: 143 });
+ await act(async () => { await new Promise(requestAnimationFrame); });
+ expect(controls.style.left).toBe("69px");
+ expect(handle).toHaveAccessibleName("块操作：段落");
+ fireEvent.click(handle);
+ expect(text).toHaveAttribute("data-orbis-selected", "true");
+ expect(rule).not.toHaveAttribute("data-orbis-selected");
+});
+
+it.each(["bulletListItem", "numberedListItem", "checkListItem"] as const)("aligns %s with the list edge and preserves the item across its marker", async type => {
+ const list: NoteBlocksV2 = { ...blocks, blocks: blocks.blocks.map(block => ({ ...block, type })) };
+ render(<TiptapEditor blocks={list} onChange={() => {}} />);
+ const text = await screen.findByText("Second");
+ const item = text.closest("li")!;
+ const wrapper = item.parentElement!;
+ vi.spyOn(wrapper, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 80, 500, 90));
+ vi.spyOn(item, "getBoundingClientRect").mockReturnValue(new DOMRect(125, 120, 475, 50));
+ fireEvent.pointerMove(text, { clientX: 180, clientY: 132 });
+ const handle = await screen.findByRole("button", { name: /块操作：/ });
+ const controls = handle.parentElement!;
+ vi.spyOn(controls, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 15, 15));
+ fireEvent.pointerMove(wrapper, { clientX: 105, clientY: 132 });
+ await waitFor(() => expect(controls.style.left).toBe("69px"));
+ fireEvent.click(handle);
+ expect(item).toHaveAttribute("data-orbis-selected", "true");
+});
+
+it("keeps a nested list item targeted while crossing the parent marker", async () => {
+ const list: NoteBlocksV2 = { ...blocks, blocks: [
+  { ...blocks.blocks[0], type: "bulletListItem", children: [{ ...blocks.blocks[1], type: "numberedListItem" }] },
+ ] };
+ render(<TiptapEditor blocks={list} onChange={() => {}} />);
+ const text = await screen.findByText("Second");
+ const item = text.closest("li")!;
+ const parent = item.parentElement!.closest("li")!;
+ vi.spyOn(item, "getBoundingClientRect").mockReturnValue(new DOMRect(150, 120, 450, 40));
+ fireEvent.pointerMove(text, { clientX: 180, clientY: 132 });
+ const handle = await screen.findByRole("button", { name: "块操作：有序列表" });
+ fireEvent.pointerMove(parent, { clientX: 110, clientY: 132 });
+ await act(async () => { await new Promise(requestAnimationFrame); });
+ expect(handle).toHaveAccessibleName("块操作：有序列表");
+ fireEvent.click(handle);
+ expect(item).toHaveAttribute("data-orbis-selected", "true");
+ expect(parent).not.toHaveAttribute("data-orbis-selected");
+});
+
+it("separates the grip from outline stripes only when the gutter is tight", async () => {
+ const { container } = render(<div className="editor-layout">
+  <div className="editor-outline-rail"><button className="editor-outline-toggle" /></div>
+  <div className="editor-canvas"><TiptapEditor blocks={blocks} onChange={() => {}} /></div>
+ </div>);
+ const text = await screen.findByText("First");
+ const toggle = container.querySelector(".editor-outline-toggle")!;
+ vi.spyOn(toggle, "getBoundingClientRect").mockReturnValue(new DOMRect(52, 80, 20, 400));
+ const rect = vi.spyOn(text, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 500, 27));
+ fireEvent.pointerMove(text, { clientX: 180, clientY: 110 });
+ const handle = await screen.findByRole("button", { name: "块操作：段落" });
+ const controls = handle.parentElement!;
+ vi.spyOn(controls, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 15, 15));
+ fireEvent.pointerMove(text, { clientX: 170, clientY: 110 });
+ await waitFor(() => expect(controls.style.left).toBe("78px"));
+ rect.mockReturnValue(new DOMRect(200, 100, 500, 27));
+ fireEvent.pointerMove(text, { clientX: 210, clientY: 110 });
+ await waitFor(() => expect(controls.style.left).toBe("169px"));
 });
 
 it.each([20,36])('centers the handle on the first text line at %ipx, independent of block height',async textHeight=>{
@@ -255,7 +377,9 @@ it('navigates from the outline to the heading and repeats navigation without cha
  fireEvent.click(link);
  await waitFor(()=>expect(scroll).toHaveBeenCalledTimes(1));
  expect(node).toHaveAttribute('data-orbis-target','true');
- fireEvent.click(link);
+ expect(link).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'文档大纲'}));
+ fireEvent.click(screen.getByRole('button',{name:'First'}));
  await waitFor(()=>expect(scroll).toHaveBeenCalledTimes(2));
  expect(editor.state.doc).toBe(before);
  expect(load).not.toHaveBeenCalled();
@@ -288,6 +412,7 @@ it('loads a heading payload even when its empty placeholder is already in the ed
  expect(load).toHaveBeenCalledTimes(1);
  expect(node).toHaveTextContent('Loaded heading');
  expect(node).toHaveAttribute('data-orbis-target','true');
+ fireEvent.click(screen.getByRole('button',{name:'文档大纲'}));
  fireEvent.click(screen.getByRole('button',{name:'Loaded heading'}));
  await waitFor(()=>expect(scroll).toHaveBeenCalledTimes(2));
  expect(load).toHaveBeenCalledTimes(1);

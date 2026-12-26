@@ -213,7 +213,51 @@
 }
 
 .orbis-tiptap .orbis-comment-highlight {
-  background-color: color-mix(in srgb, var(--primary) 13%, transparent);
-  border-bottom: 2px solid var(--primary);
+  box-shadow: inset 0 -2px var(--status-warning);
   cursor: pointer;
+}
+
+.orbis-tiptap .orbis-comment-active {
+  background-color: color-mix(in srgb, var(--status-warning) 23%, transparent);
+  box-shadow: inset 0 -2px var(--status-warning);
+}
+
+/* 原生文档表格仅在表头显示调宽热区。无表头的表格使用首行。 */
+.orbis-tiptap .ProseMirror[contenteditable="true"] .content-table-scroll > table > tbody > :is(tr:first-child, tr:not(:has(> td))) > :is(th, td) {
+  position: relative;
+}
+.orbis-tiptap .ProseMirror[contenteditable="true"] .content-table-scroll > table > tbody > :is(tr:first-child, tr:not(:has(> td))) > :is(th, td)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-end: -6px;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  background: linear-gradient(var(--ob-icon-blue), var(--ob-icon-blue)) center / 2px 60% no-repeat;
+  opacity: 0;
+}
+.orbis-tiptap .ProseMirror[contenteditable="true"] .content-table-scroll > table > tbody > tr > :is(th, td):last-child::after {
+  inset-inline-end: 0;
+  width: 6px;
+  background-position: right 1px center;
+}
+.orbis-tiptap .ProseMirror .content-table-scroll > table:not([data-resizing]) > tbody > tr > :is(th, td):hover::after {
+  opacity: 1;
+}
+.orbis-tiptap .ProseMirror .content-table-scroll { position: relative; }
+.orbis-tiptap .ProseMirror .document-column-guide {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: var(--ob-icon-blue);
+  pointer-events: none;
+  z-index: 2;
+}
+.orbis-tiptap .ProseMirror .content-table-scroll > table[data-resizing],
+.orbis-tiptap .ProseMirror .content-table-scroll > table[data-resizing] * {
+  cursor: col-resize;
+  user-select: none;
 }

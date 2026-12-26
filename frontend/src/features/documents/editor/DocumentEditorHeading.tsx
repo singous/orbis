@@ -37,8 +37,8 @@ export function DocumentEditorHeading({ title, updatedAt, description, readOnly,
   return (
     <>
       <h1 className="sr-only">{title || "无标题"}</h1>
-      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><FileText aria-hidden="true" size={14} />块文档</p>
-      <Input aria-label="文档标题" className={editorTitleClassName} placeholder="无标题" value={title} readOnly={readOnly || !onTitleChange}
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground has-[+input:focus-visible]:text-info-foreground"><FileText aria-hidden="true" size={14} />块文档</p>
+      <Input variant="embedded" aria-label="文档标题" className={editorTitleClassName} placeholder="无标题" value={title} readOnly={readOnly || !onTitleChange}
         onChange={event => onTitleChange?.(event.target.value)} />
       <div className="mt-2 mb-7 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-transparent pb-5 text-xs leading-5 text-muted-foreground">
         {updatedAt !== undefined ? <time dateTime={new Date(updatedAt).toISOString()}>{formatNotebookUpdateTime(updatedAt)} 更新</time> : null}

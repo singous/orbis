@@ -2,7 +2,8 @@ import type { Editor, EditorEvents } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@orbis/ui/button";
 import { Popover, PopoverContent } from "@orbis/ui/popover";
-import { MessageSquare } from "../../../shared/ui/icons";
+import { Copy, MessageSquare } from "@orbis/ui/icons";
+import { showToast } from "../../../shared/ui/Toast";
 import { reportError } from "../../../shared/api/request-feedback";
 import { useOpenAnchoredComments } from "../../collaboration/queries";
 import type { DiscussionTarget, DocumentComment } from "../../collaboration/schemas";
@@ -16,6 +17,7 @@ type Props = {
   noteId: string;
   canComment: boolean;
   panelOpen: boolean;
+  active?: DiscussionTarget;
   onDiscuss: (target: DiscussionTarget) => void;
 };
 
@@ -34,7 +36,7 @@ function discussRange(editor: Editor, range: Range, open: Props["onDiscuss"]) {
   } catch (error) { reportError(error); }
 }
 
-export function SelectionComments({ editor, noteId, canComment, panelOpen, onDiscuss }: Props) {
+export function SelectionComments({ editor, noteId, canComment, panelOpen, active, onDiscuss }: Props) {
   const { data: comments = emptyComments } = useOpenAnchoredComments(noteId);
   const [selection, setSelection] = useState<Range | null>(null);
   const latest = useRef({ comments, onDiscuss });
@@ -49,10 +51,12 @@ export function SelectionComments({ editor, noteId, canComment, panelOpen, onDis
     return () => { if (!editor.isDestroyed) editor.unregisterPlugin(plugin.spec.key!); };
   }, [editor]);
 
+  // 工具栏仅浏览评论列表时没有活动引文，不要为开关侧栏派发编辑器事务。
+  const highlight = active && "comments" in active && !active.comments.length ? undefined : active;
   useEffect(() => {
-    const refresh = () => refreshCommentHighlights(editor, comments);
+    const refresh = () => refreshCommentHighlights(editor, comments, highlight);
     refresh();
-    if (!comments.length) return;
+    if (!comments.length && !highlight) return;
     // Map marks immediately while typing and recheck their quotes after a pause.
     let timer: ReturnType<typeof setTimeout>;
     const edited = ({ transaction }: EditorEvents["transaction"]) => {
@@ -62,17 +66,19 @@ export function SelectionComments({ editor, noteId, canComment, panelOpen, onDis
     };
     editor.on("transaction", edited);
     return () => { clearTimeout(timer); editor.off("transaction", edited); };
-  }, [editor, comments]);
+  }, [editor, comments, highlight]);
 
   useEffect(() => {
-    if (panelOpen || !canComment) { setSelection(null); return; }
+    if (panelOpen && !active) { setSelection(null); return; }
+    setSelection(null);
     const root = editor.view.dom;
     // A read-only editor also exposes native selections, without moving its PM caret.
     function readSelection() {
-      setSelection(selectedRange(root)?.cloneRange() ?? null);
+      const range = selectedRange(root);
+      setSelection(range?.toString().trim() ? range.cloneRange() : null);
     }
     function keyboardShortcut(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.code !== "KeyM" || event.isComposing) return;
+      if (!canComment || !(event.metaKey || event.ctrlKey) || !event.altKey || event.code !== "KeyM" || event.isComposing) return;
       const range = selectedRange(root);
       if (!range) return;
       event.preventDefault();
@@ -84,16 +90,28 @@ export function SelectionComments({ editor, noteId, canComment, panelOpen, onDis
       root.ownerDocument.removeEventListener("selectionchange", readSelection);
       root.removeEventListener("keydown", keyboardShortcut);
     };
-  }, [editor, canComment, panelOpen]);
+  }, [editor, canComment, panelOpen, active]);
 
-  if (!canComment || panelOpen || !selection) return null;
+  async function copySelection(range: Range) {
+    try {
+      const text = editor.view.dom.ownerDocument.getSelection()?.toString() || range.toString();
+      await navigator.clipboard.writeText(text);
+      setSelection(null);
+      showToast({ title: "已复制" });
+    } catch (error) { reportError(error); }
+  }
+
+  if ((panelOpen && !active) || !selection) return null;
   return <Popover open onOpenChange={open => { if (!open) setSelection(null); }}>
-    <PopoverContent anchor={selection} side="top" size="xs" className="w-auto p-0.5"
-      initialFocus={false} finalFocus={false} aria-label="选区操作">
-      <Button type="button" size="sm" variant="ghost" onMouseDown={event => event.preventDefault()} aria-keyshortcuts="Control+Alt+M Meta+Alt+M"
-        onClick={() => discussRange(editor, selection, onDiscuss)}>
-        <MessageSquare size={15} aria-hidden="true" />划词评论
+    <PopoverContent anchor={selection} side="top" sideOffset={8} size="xs" className="w-auto flex-row gap-0.5 rounded-xl p-1"
+      initialFocus={false} finalFocus={false} aria-label="选区操作" onMouseDown={event => event.preventDefault()}>
+      <Button type="button" size="icon" variant="ghost" title="复制" aria-label="复制" onClick={() => void copySelection(selection)}>
+        <Copy aria-hidden="true" />
       </Button>
+      {canComment && <Button type="button" size="icon" variant="ghost" title="评论" aria-label="划词评论"
+        aria-keyshortcuts="Control+Alt+M Meta+Alt+M" onClick={() => discussRange(editor, selection, onDiscuss)}>
+        <MessageSquare aria-hidden="true" />
+      </Button>}
     </PopoverContent>
   </Popover>;
 }

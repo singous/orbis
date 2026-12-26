@@ -8,6 +8,7 @@ import CodeBlock from "@tiptap/extension-code-block";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import Table from "@tiptap/extension-table";
+import { DocumentTableView } from "./table-column-resize";
 import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
 import TableRow from "@tiptap/extension-table-row";
@@ -305,6 +306,9 @@ const EditableCodeBlock = CodeBlock.extend({
 });
 
 const ScrollableTable = Table.extend({
+  addNodeView() {
+    return props => new DocumentTableView(props, this.options.cellMinWidth);
+  },
   renderHTML(props) { return ["div", { class: "content-table-scroll" }, this.parent!(props)]; },
 });
 
@@ -313,6 +317,6 @@ export const tiptapExtensions = [
   Link.configure({ openOnClick: false, autolink: true }),
   Placeholder.configure({ placeholder: "输入文字，或按「/」插入块…" }),
   TaskList, TaskItem.configure({ nested: true }),
-  ScrollableTable.configure({ resizable: false }), TableRow, TableHeader, TableCell,
+  ScrollableTable, TableRow, TableHeader, TableCell,
   OrbisMetadata, OrbisStyle, OrbisComponent, OrbisMedia, RetiredDrawing, OrbisBoard, OrbisToggle, OrbisToggleSummary, OrbisContainer, OrbisBlockIds, OrbisGroupEditing, OrbisCodeHighlight, OrbisMarkdownPaste,
 ];
