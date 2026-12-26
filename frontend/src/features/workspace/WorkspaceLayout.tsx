@@ -21,7 +21,7 @@ import { resolveWorkspaceArea, usesDocumentPageLayout } from "./workspace-areas"
 import { useWorkspaceDrawers } from "./use-workspace-drawers";
 import { useWorkspaceSearch } from "./use-workspace-search";
 
-export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, contentLayout = "page", contextPanel, contextOpen = true, onOpenContext }: WorkspaceShellProps) {
+export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, toolbarLayout, contentLayout = "page", contextPanel, contextOpen = true, onOpenContext }: WorkspaceShellProps) {
   const [surface] = useState(getAppSurface);
   const { pathname } = useLocation();
   const area = resolveWorkspaceArea(pathname);
@@ -48,6 +48,7 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
     "--sidebar-transition-duration": `${SIDEBAR_MOTION_DURATION_MS}ms`,
     "--sidebar-transition-easing": SIDEBAR_MOTION_EASING,
   };
+  const tabBar = toolbarLayout === "tabs" && Boolean(toolbar);
   const showToolbar = compact || Boolean(sectionTitle) || Boolean(toolbar) || Boolean(contextPanel && onOpenContext);
   const desktopMenuCollapsed = showFunctionSidebar && sidebarHidden;
   const documentSurface = usesDocumentPageLayout(pathname)
@@ -80,10 +81,12 @@ export function WorkspaceLayout({ children, sectionTitle, sidebar, toolbar, cont
         <section className={workspaceMainAreaClassName(pathname, Boolean(contextPanel && contextOpen))} aria-label="主工作区">
           <section ref={contentScrollRef} className={workspaceContentClassName(pathname, contentLayout === "document")} inert={drawerOpen ? true : undefined}>
             {showToolbar ? (
-              <header className={workspaceToolbarClassName} data-menu-collapsed={desktopMenuCollapsed || undefined} data-document-editor={documentSurface && contentLayout === "document" || undefined}>
+              <header className={tabBar
+                ? "workspace-view-bar flex h-11 shrink-0 items-center gap-1 bg-accent pe-2 max-[768px]:ps-1 min-[768px]:data-[menu-collapsed=true]:ps-10"
+                : workspaceToolbarClassName} data-menu-collapsed={desktopMenuCollapsed || undefined} data-document-editor={documentSurface && contentLayout === "document" || undefined}>
                 <Button type="button" aria-label="打开主导航" aria-expanded={mainNavigationOpen} size="icon" className={mobileDrawerControlClassName} onClick={() => { setMainNavigationOpen(true); setDocumentContextOpen(false); }} variant="ghost"><Menu aria-hidden="true" size={18} /></Button>
-                {sectionTitle ? <span className="workspace-toolbar-title flex-1 text-xs text-(--muted-foreground) in-[.workspace-document-content]:min-w-0">{sectionTitle}</span> : <span className="workspace-toolbar-spacer flex-1" />}
-                <div className="workspace-toolbar-actions flex min-w-0 flex-wrap items-center gap-2 max-[768px]:gap-[5px] in-[.workspace-document-content]:flex-none in-[.workspace-document-content]:flex-nowrap">{toolbar}</div>
+                {tabBar ? null : sectionTitle ? <span className="workspace-toolbar-title flex-1 text-xs text-(--muted-foreground) in-[.workspace-document-content]:min-w-0">{sectionTitle}</span> : <span className="workspace-toolbar-spacer flex-1" />}
+                {tabBar ? toolbar : <div className="workspace-toolbar-actions flex min-w-0 flex-wrap items-center gap-2 max-[768px]:gap-[5px] in-[.workspace-document-content]:flex-none in-[.workspace-document-content]:flex-nowrap">{toolbar}</div>}
                 {contextPanel ? <Button type="button" aria-label="打开文档目录" aria-expanded={documentContextExpanded} size="icon" className={mobileDrawerControlClassName} onClick={() => { onOpenContext?.(); setDocumentContextOpen(true); setMainNavigationOpen(false); }} variant="ghost"><PanelRightOpen aria-hidden="true" size={18} /></Button> : null}
                 {contextPanel && onOpenContext ? <Button type="button" aria-label="打开上下文面板" size="icon" className="workspace-context-open-control max-[768px]:hidden" onClick={onOpenContext} variant="ghost"><PanelRightOpen aria-hidden="true" size={16} /></Button> : null}
               </header>

@@ -61,3 +61,20 @@ it('maps block decorations through typing, splitting, grouping and undo without 
  editor.commands.setContent({type:'doc',content:[{type:'paragraph',attrs:{orbisId:'fresh'},content:[{type:'text',text:'Fresh'}]}]},false);verify();
  expect(editor.view.dom.querySelector('[data-orbis-selected="true"]')).toBeNull();
 });
+
+it('keeps the temporary heading cue separate from persistent block selection', () => {
+  setup();
+  editor.commands.setTextSelection(1);
+  editor.commands.setHeading({ level: 2 });
+  const doc = editor.state.doc;
+  const heading = () => editor.view.dom.querySelector('h2')!;
+  setBlockTarget(editor, 'a');
+  expect(heading()).toHaveClass('orbis-block-target', 'motion-safe:before:animate-ob-heading-locate');
+  selectBlock(editor, 'a');
+  expect(heading()).toHaveClass('orbis-block-selected');
+  expect(heading()).not.toHaveClass('orbis-block-target');
+  expect(heading()).not.toHaveClass('motion-safe:before:animate-ob-heading-locate');
+  setBlockTarget(editor, null);
+  expect(heading()).toHaveClass('orbis-block-selected');
+  expect(editor.state.doc).toBe(doc);
+});

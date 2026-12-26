@@ -669,7 +669,8 @@ test("table pages live in the document tree and edit cells with anchored pickers
       .locator(".workspace-main-navigation")
       .getByRole("link", { name: "未命名数据表", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "未命名数据表", exact: true }).click();
+  await page.getByRole("button", { name: "更多文档操作" }).click();
+  await page.getByRole("menuitem", { name: "重命名数据表" }).click();
   await page
     .getByRole("textbox", { name: "数据表名称", exact: true })
     .fill("项目数据");
@@ -738,11 +739,13 @@ test("table pages live in the document tree and edit cells with anchored pickers
   await expect(gutter.getByRole("checkbox")).toBeVisible();
   expect((await gutter.getByRole("checkbox").boundingBox())!.width).toBe(14);
   await page.getByRole("button", { name: "查看记录 1", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "记录详情", exact: true }),
-  ).toBeVisible();
-  await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "收起", exact: true }).click();
+  const details = page.getByRole("dialog", { name: "记录详情", exact: true });
+  await expect(details).toBeVisible();
+  await expect(details).toHaveAttribute("data-side", "right");
+  await expect(details).toContainText("原位编辑");
+  await expect(details).toContainText("待复核");
+  await details.getByRole("button", { name: "关闭记录详情", exact: true }).click();
+  await expect(details).toHaveCount(0);
   await page.reload();
   await expect(cells.first()).toContainText("原位编辑");
   await expect(cells.nth(1)).toContainText("待复核");

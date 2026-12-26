@@ -8,7 +8,8 @@ const fields = [
   { id: "number", name: "数量", kind: "number", options: [], default: null },
 ];
 const view = { id: "board-view", name: "看板视图", kind: "kanban", field_ids: fields.map(field => field.id), widths: {}, filters: [], sorts: [], group_field_id: "status", row_height: 40, text_colors: {}, highlight_duplicates: [] };
-const initialSheet = { id: "board-sheet", document_id: id(3), workspace_id: workspace.id, collection_id: id(4), title: "看板计划", version: 4, schema_version: 2, data_revision: 1, definition: { fields, views: [view] }, created_at_ms: 1, updated_at_ms: 1 };
+const grid = { ...view, id: "grid-view", name: "表格视图", kind: "grid", group_field_id: "" };
+const initialSheet = { id: "board-sheet", document_id: id(3), workspace_id: workspace.id, collection_id: id(4), title: "看板计划", version: 4, schema_version: 2, data_revision: 1, definition: { fields, views: [view, grid] }, created_at_ms: 1, updated_at_ms: 1 };
 const notebook = { id: id(4), group_id: id(5), workspace_id: workspace.id, title: "产品笔记本", sort_order: 0, icon: null, metadata_version: 1, directory_version: 1, is_archived: false, archived_at_ms: null, created_at_ms: 1, updated_at_ms: 1 };
 const initialRow = { id: "board-row", version: 3, position: 1, values: { name: "看板记录", status: "todo", number: 1 }, created_at_ms: 1, updated_at_ms: 1, created_by: null, updated_by: null };
 
@@ -28,7 +29,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
         const body = request.postDataJSON();
         writes.push(body);
         row = { ...row, version: row.version + 1, values: { ...row.values, ...body.records[0].values } };
-        data = { records: [row], deleted: [] };
+        data = { records: [row], deleted: [], data_revision: writes.length + 1, order_revision: 0 };
       } else if (url.pathname.endsWith("/sheets/board-sheet") && request.method() === "PUT") {
         const body = request.postDataJSON();
         definitions.push(body);
@@ -39,7 +40,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
         reads.push(url);
         const group = url.searchParams.get("group"), next = url.searchParams.get("cursor") === "next";
         const items = group === null ? [row] : group === row.values.status ? next ? [{ ...row, id: "next-row", values: { ...row.values, name: "下一页记录" } }] : [row] : [];
-        data = { items, next_cursor: group === "todo" && row.values.status === "todo" && !next ? "next" : "", schema_version: 2, duplicate_ids: {} };
+        data = { items, previous_cursor: "", next_cursor: group === "todo" && row.values.status === "todo" && !next ? "next" : "", schema_version: 2, duplicate_ids: {} };
       } else if (url.pathname.endsWith("/sheets/board-sheet/stats")) data = { total: 1, groups: [{ value: row.values.status, count: 1 }] };
       else if (url.pathname.endsWith(`/collections/${notebook.id}`)) data = notebook;
       await route.fulfill({ json: { code: "OK", message: "", request_id: "sheet-board-ui", data } });
@@ -53,6 +54,22 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
     await todo.getByRole("button", { name: "下一页", exact: true }).click();
     await expect(todo.locator(".sheet-board-card")).toContainText("下一页记录");
     expect(reads.some(url => url.searchParams.get("cursor") === "next" && url.searchParams.get("group") === "todo" && url.searchParams.get("view") === "board-view")).toBe(true);
+    const openDetails = todo.getByRole("button", { name: "查看记录详情", exact: true });
+    await openDetails.click();
+    const details = page.getByRole("dialog", { name: "记录详情", exact: true });
+    await expect(details).toContainText("下一页记录");
+    await expect(details).toHaveAttribute("data-side", "right");
+    await page.keyboard.press("Escape");
+    await expect(details).toHaveCount(0);
+    await expect(openDetails).toBeFocused();
+    await expect(surface.getByRole("button", { name: "返回文档", exact: true })).toBeVisible();
+    expect(reads.some(url => !url.searchParams.has("group"))).toBe(false);
+    const nextPageReads = reads.filter(url => url.searchParams.get("cursor") === "next").length;
+    await page.getByRole("tab", { name: grid.name }).click();
+    await expect(page.getByRole("grid")).toContainText("看板记录");
+    await page.getByRole("tab", { name: view.name }).click();
+    await expect(todo.locator(".sheet-board-card")).toContainText("下一页记录");
+    expect(reads.filter(url => url.searchParams.get("cursor") === "next")).toHaveLength(nextPageReads);
     await todo.getByRole("button", { name: "上一页", exact: true }).click();
     await expect(todo.locator(".sheet-board-card")).toContainText("看板记录");
     const transfer = await page.evaluateHandle(() => new DataTransfer());
@@ -87,8 +104,8 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
     await page.getByRole("option", { name: "不分组", exact: true }).click();
     await group.getByRole("button", { name: "应用", exact: true }).click();
     await expect(group).toHaveCount(0);
-    expect(definitions[0]).toMatchObject({ version: 4, definition: { views: [{ group_field_id: "" }] } });
-    const empty = page.getByText("选择一个单选字段进行分组，即可开始使用看板。", { exact: true });
+    expect(definitions[0]).toMatchObject({ version: 4, definition: { views: [{ ...view, group_field_id: "" }, grid] } });
+    const empty = page.getByText("请选择一个分组字段", { exact: true });
     await expect(empty).toBeVisible();
     await expect(empty).toHaveCSS("padding", "64px 32px");
     await expect(empty).toHaveCSS("text-align", "center");

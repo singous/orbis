@@ -1,5 +1,4 @@
 
-import { cn } from "@orbis/ui/cn";
 import { pageActionsClassName } from "@/shared/ui/PageContainer";
 import { releaseFeatures } from "../../shared/release-features";
 import { reportError } from "../../shared/api/request-feedback";
@@ -11,7 +10,7 @@ import { newUUID } from "../../shared/ids";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@orbis/ui/dropdown-menu";
 import { Button } from "@orbis/ui/button";
 import { Pin } from "@orbis/ui/icons";
-import { NotebookHomeLayout, NotebookHomeViews } from "./NotebookHomeLayout";
+import { NotebookHomeLayout } from "./NotebookHomeLayout";
 import { Download, Globe2, Import, MoreHorizontal, Settings2 } from "../../shared/ui/icons";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -133,11 +132,13 @@ function NotebookPageContent({ collectionId }: { collectionId: string }) {
       <NotebookHomeLayout
         groupName={groupName}
         identity={<NotebookIdentity notebook={notebook} variant="cover" metadata={treeSummary.state === "loading" ? "正在读取目录…" : treeSummary.state === "error" ? "目录暂不可用" : <>
-              <span>{treeSummary.noteCount} 项内容</span><span aria-hidden="true">·</span>
-              <span>{treeSummary.kinds.document} 篇文档、{treeSummary.kinds.sheet} 个数据表、{treeSummary.kinds.board} 块画板</span>
+              <span className="whitespace-nowrap border-e border-muted-foreground/25 pe-3 @max-[340px]/notebook:sr-only">{treeSummary.noteCount} 项内容</span>
+              <span>{treeSummary.kinds.document} 篇文档</span>
+              <span>{treeSummary.kinds.sheet} 个数据表</span>
+              <span>{treeSummary.kinds.board} 块画板</span>
             </>} />}
         actions={
-            <div className={cn(pageActionsClassName, "gap-2 pt-1")}>
+            <div className={pageActionsClassName}>
               {canEdit && notebook && releaseFeatures.notebookSharing ? <ShareButton notebookId={collectionId} title={notebook.title} /> : null}
               {canEdit ? <NotebookCreateAction creation={creation} placement="header" /> : null}
               <input ref={fileInputRef} hidden type="file" accept=".md,text/markdown,text/plain" onChange={handleImport} />
@@ -154,12 +155,9 @@ function NotebookPageContent({ collectionId }: { collectionId: string }) {
             </div>
         }
         notice={pendingImportTitle?<DraftActions label="导入操作"><Button disabled={importBusy} onClick={()=>void retryImport()}>重试导入</Button></DraftActions>:null}
-      >
-        <NotebookHomeViews
-          directory={<DocumentContextPanel notebookId={collectionId} variant="main" />}
-          mindMap={<NotebookMindMap notebookId={collectionId} title={notebook?.title ?? "笔记本"} />}
-        />
-      </NotebookHomeLayout>
+        directory={<DocumentContextPanel notebookId={collectionId} variant="main" />}
+        mindMap={<NotebookMindMap notebookId={collectionId} title={notebook?.title ?? "笔记本"} />}
+      />
       {editing ? <EditNotebookDialog notebook={editing} finalFocus={actionsTriggerRef} onClose={closeNotebookEditor} /> : null}
     </DocumentShell>
   );

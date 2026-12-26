@@ -9,6 +9,7 @@ import type { ToastInput } from "../../shared/ui/Toast";
 export type MemberAuth = AuthRequestOptions;
 
 const memberSchema = z.object({
+  avatar_asset_id: z.string().uuid().nullish(),
   workspace_id: z.string().uuid(), version: z.number().int().positive(), user_id: z.string().uuid(), email: z.string().email(), display_name: z.string(),
   role: z.enum(["owner", "admin", "editor", "viewer"]), created_at_ms: z.number(), updated_at_ms: z.number(),
 });

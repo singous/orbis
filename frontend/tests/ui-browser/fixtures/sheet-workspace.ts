@@ -41,7 +41,7 @@ export async function mountWorkspace(page: Page) {
 
 export function sheetReadData(path: string, sheet = initialSheet): unknown {
   if (path.endsWith("/sheets/sheet-1")) return sheet;
-  if (path.endsWith("/sheets/sheet-1/records")) return { items: records, next_cursor: "", schema_version: sheet.schema_version, duplicate_ids: {} };
+  if (path.endsWith("/sheets/sheet-1/records")) return { items: records, previous_cursor: "", next_cursor: "", schema_version: sheet.schema_version, duplicate_ids: {} };
   if (path.endsWith("/sheets/sheet-1/stats")) return { total: 2, groups: [] };
   if (path.endsWith(`/collections/${notebook.id}`)) return notebook;
   return { items: [], pagination: { page: 1, page_size: 20, total: 0 } };

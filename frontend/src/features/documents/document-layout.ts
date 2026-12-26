@@ -31,13 +31,16 @@ export const documentTreeStyles = {
   empty: "document-tree-empty grid justify-items-start gap-3 px-3 py-4",
 };
 
+const notebookColumns = "flex min-w-0 items-center gap-4 pe-4 ps-7 @max-[480px]/directory:gap-2 @max-[480px]/directory:pe-1";
+
 export const notebookDirectoryStyles = {
-  list: "document-main-list grid grid-cols-[minmax(0,1fr)] gap-0",
+  list: "document-main-list @container/directory grid grid-cols-[minmax(0,1fr)]",
+  head: cn(notebookColumns, "h-9 text-xs text-muted-foreground"),
   item: "document-main-item min-w-0",
-  row: "document-main-row [--ob-tree-control-color:var(--muted-foreground)] hover:[--ob-tree-control-color:var(--accent-foreground)] flex min-h-10 min-w-0 items-center gap-0 rounded-md px-1 transition-colors duration-(--ob-motion-feedback) hover:bg-(--accent) motion-reduce:transition-none",
-  link: "document-main-link flex min-w-0 flex-1 items-center gap-3.5 px-0 py-1 text-foreground focus-visible:rounded-xl focus-ring focus-visible:outline-offset-2 max-[600px]:flex-wrap max-[600px]:gap-2",
-  title: "document-main-title min-w-0 truncate text-sm font-normal leading-5 max-[600px]:flex-[1_1_100%]",
-  leader: "document-main-leader h-px min-w-4 flex-1 bg-transparent max-[600px]:hidden",
-  time: "min-w-[100px] shrink-0 whitespace-nowrap text-end text-xs leading-5 tracking-[-.02em] text-(--muted-foreground) max-[600px]:block max-[600px]:min-w-0 max-[600px]:text-start max-[600px]:text-xs max-[600px]:leading-[18px]",
-  children: "document-main-children min-w-0 ps-7 max-[600px]:ps-4",
+  row: "document-main-row relative flex min-w-0 items-center border-b border-border/60 hover:bg-muted/70",
+  link: cn(notebookColumns, "document-main-link focus-ring min-h-14 flex-1 rounded-lg @max-[480px]/directory:min-h-12 text-foreground hover:text-(--ob-icon-blue)"),
+  title: "document-main-title min-w-0 truncate text-sm font-medium leading-5",
+  kind: "w-[20cqi] shrink-0 text-xs text-muted-foreground @max-[480px]/directory:hidden",
+  time: "w-28 shrink-0 whitespace-nowrap text-end text-xs tabular-nums text-muted-foreground @max-[480px]/directory:w-20",
+  children: "document-main-children min-w-0 ps-7 @max-[480px]/directory:ps-3",
 };

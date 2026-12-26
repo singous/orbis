@@ -23,10 +23,24 @@ func sheetQuery(c *gin.Context) (sheet.Query, error) {
 			return q, sheet.Invalid("查询参数不能重复")
 		}
 		switch key {
-		case "view", "cursor", "search", "group", "limit":
+		case "view", "cursor", "search", "group", "limit", "anchor_id", "anchor_side", "order_revision":
+		case "projection":
+			q.Projection = values[0]
+		case "record_id":
+			q.RecordID = values[0]
+			if !sheet.ValidID(q.RecordID) {
+				return q, sheet.Invalid("记录标识无效")
+			}
 		default:
 			return q, sheet.Invalid("不支持的查询参数")
 		}
+	}
+	if c.Request.URL.Query().Has("anchor_id") || c.Request.URL.Query().Has("anchor_side") || c.Request.URL.Query().Has("order_revision") {
+		revision, err := integerQuery(c, "order_revision", 0)
+		if err != nil {
+			return q, err
+		}
+		q.Anchor = &sheet.OrderAnchor{ID: c.Query("anchor_id"), Side: c.Query("anchor_side"), Revision: revision}
 	}
 	if values, ok := c.Request.URL.Query()["group"]; ok {
 		q.Group = &values[0]

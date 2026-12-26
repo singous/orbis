@@ -94,7 +94,7 @@ export function QuickNoteComposer({ userId, workspaceId, note, tags, onSaved, on
       expanded && "is-expanded",
       appearance !== "home" && (expanded ? editorHeight.expanded : [editorHeight.base, editorHeight[appearance]]),
       appearance === "home" && homeCardClassName,
-      appearance === "home" && "home-note-composer relative top-auto flex flex-col focus-within:border-ring/50",
+      appearance === "home" && "home-note-composer relative top-auto flex flex-col",
       appearance === "default" && cardVariants({ className: "rounded-xl border border-transparent focus-within:border-ring/55 @ob-notes/document-area:sticky @ob-notes/document-area:top-4 @ob-notes/document-area:max-h-full @ob-notes/document-area:overflow-y-auto" }),
       appearance === "dialog" && "static rounded-xl border-0 bg-card shadow-none",
     )}

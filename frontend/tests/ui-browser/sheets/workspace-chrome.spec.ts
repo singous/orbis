@@ -28,13 +28,19 @@ test("sheet header reports loading while metadata and records arrive independent
   try {
     await page.goto(`/documents/${sheet.document_id}`);
     await metadataRequest;
-    await expect(page.getByRole("navigation", { name: "文档位置" })).toContainText(sheet.title);
+    await expect(page.getByRole("heading", { name: sheet.title, level: 1 })).toBeAttached();
+    await expect(page.locator(".workspace-toolbar")).toHaveCount(0);
+    const strip = page.locator(".workspace-view-bar");
+    await expect(strip).toHaveCSS("height", "44px");
+    const loadingTop = (await page.locator(".sheet-tools").boundingBox())!.y;
     await expect(chip).toHaveText("加载中…");
     await expect(page.getByRole("button", { name: "筛选", exact: true })).toBeDisabled();
     releaseMetadata();
     await recordRequest;
     await expect(page.getByRole("tab", { name: initialView.name, exact: true })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "名称" })).toBeVisible();
+    await expect(strip.getByRole("tab", { name: initialView.name })).toBeVisible();
+    expect((await page.locator(".sheet-tools").boundingBox())!.y).toBe(loadingTop);
     await expect(chip).toHaveText("加载中…");
     await expect(page.getByText("示例记录 1", { exact: true })).toHaveCount(0);
   } finally {
@@ -64,7 +70,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
           await route.fulfill({ status: 503, json: { code: "UNAVAILABLE", message: "请重试原记录操作", request_id: "sheet-chrome", data: null } });
           return;
         }
-        data = { records: body.records.map((record: { id: string; values: Record<string, unknown> }) => ({ ...records[0], id: record.id, version: 1, values: record.values })), deleted: [] };
+        data = { records: body.records.map((record: { id: string; values: Record<string, unknown> }) => ({ ...records[0], id: record.id, version: 1, values: record.values })), deleted: [], data_revision: changes.length + 1, order_revision: 0 };
       } else if (url.pathname.endsWith("/sheets/sheet-1") && request.method() === "PUT") {
         const body = request.postDataJSON();
         updates.push(body);
@@ -153,17 +159,21 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
     await expect(root.getByRole("tab", { name: "全部记录 副本", exact: true })).toHaveAttribute("aria-selected", "true");
     expect(updates[3]).toMatchObject({ version: 7 });
     expect(updates[3].definition.views).toHaveLength(2);
-    const divider = await root.locator(".sheet-tab").nth(1).evaluate(element => {
-      const css = getComputedStyle(element, "::before");
-      const reference = document.createElement("span");
-      reference.style.color = "var(--border)";
-      element.append(reference);
-      const expected = getComputedStyle(reference).color;
-      reference.remove();
-      return { width: css.width, height: css.height, color: css.backgroundColor, expected };
-    });
-    expect(divider).toMatchObject({ width: "1px", height: "18px" });
-    expect(divider.color).toBe(divider.expected);
+    const tabs = root.getByRole("tablist", { name: "数据表视图" });
+    await expect(tabs.getByRole("tab")).toHaveCount(2);
+    await expect(tabs.getByRole("button")).toHaveCount(0);
+    const copyTab = tabs.getByRole("tab", { name: "全部记录 副本" });
+    await expect(copyTab).toHaveAttribute("data-slot", "tabs-trigger");
+    const viewActions = root.getByRole("button", { name: "全部记录 副本操作" });
+    await expect(viewActions).toBeVisible();
+    await viewActions.click();
+    await page.getByRole("menuitem", { name: "重命名视图" }).click();
+    const rename = root.getByRole("textbox", { name: "视图名称" });
+    await expect(rename).toBeFocused();
+    await rename.fill("取消的名称");
+    await rename.press("Escape");
+    await expect(copyTab).toHaveAttribute("aria-selected", "true");
+    expect(updates).toHaveLength(4);
     await root.getByRole("button", { name: "添加记录", exact: true }).first().click();
     await expect.poll(() => changes.length).toBe(1);
     await expect(page.getByRole("button", { name: "本机修改", exact: true })).toBeVisible();
@@ -180,7 +190,8 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
     expect(await input.evaluate((element, original) => element === original, original)).toBe(true);
     await expect(input).toHaveValue("仍在当前输入框");
     await expect(page.getByRole("navigation", { name: "视图", exact: true })).toHaveCSS("padding-right", "10px");
-    await expect(root.locator(".sheet-grid-header")).toHaveCSS("border-bottom-color", expectedBorders.body);
+    await expect(root.getByRole("grid")).toHaveCount(1);
+    await expect(root.getByRole("grid").locator(".sheet-grid-header")).toHaveCSS("border-bottom-color", expectedBorders.body);
     await region.getByRole("button", { name: "返回文档", exact: true }).click();
     expect(await input.evaluate((element, original) => element === original, original)).toBe(true);
     await expect(input).toHaveValue("仍在当前输入框");

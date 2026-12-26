@@ -37,3 +37,31 @@ describe("attachment upload lifecycle", () => {
     expect(onChange).toHaveBeenLastCalledWith(["uploaded-file"]);
   });
 });
+
+describe("field-specific controls", () => {
+  it("distinguishes cleared progress from zero and supports keyboard changes", () => {
+    const field = { ...newField("progress"), name: "任务进度" };
+    const onChange = vi.fn();
+    const { rerender } = render(<ValueEditor field={field} value={null} onChange={onChange} />);
+    const slider = screen.getByRole("slider", { name: "任务进度" });
+    expect(slider).toHaveAttribute("aria-valuetext", "未设置");
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(onChange).toHaveBeenLastCalledWith(0);
+    rerender(<ValueEditor field={field} value={0} onChange={onChange} />);
+    expect(slider).toHaveAttribute("aria-valuetext", "0%");
+    fireEvent.keyDown(slider, { key: "End" });
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    rerender(<ValueEditor field={field} value={100} onChange={onChange} />);
+    fireEvent.keyDown(slider, { key: "Delete" });
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it("keeps creation and modification metadata display-only", () => {
+    for (const kind of ["created_at", "created_by", "updated_at", "updated_by"] as const) {
+      const { container, unmount } = render(<ValueEditor field={newField(kind)} value={null} onChange={vi.fn()} />);
+      expect(container.querySelector("input, button, textarea, select")).toBeNull();
+      unmount();
+    }
+  });
+});

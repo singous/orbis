@@ -126,7 +126,7 @@ function nativeTable(content: ContentNode): ReactNode {
       return <Tag key={cellIndex} scope={Tag === "th" ? rowIndex < headerRows ? "col" : "row" : undefined} colSpan={Number(props.colspan) || undefined} rowSpan={Number(props.rowspan) || undefined} style={contentCellStyle(props)}>{inline(value)}</Tag>;
     })}</tr>
   ));
-  return <div className="content-table-scroll"><table style={fixedWidth ? { width: fixedWidth } : undefined}>{widths.length ? <colgroup>{widths.map((width, index) => <col key={index} style={width ? { width } : undefined} />)}</colgroup> : null}<tbody>{rows}</tbody></table></div>;
+  return <div className="content-table-scroll"><table style={fixedWidth ? { width: fixedWidth, tableLayout: "fixed" } : undefined}>{widths.length ? <colgroup>{widths.map((width, index) => <col key={index} style={width ? { width } : undefined} />)}</colgroup> : null}<tbody>{rows}</tbody></table></div>;
 }
 
 function renderBlock(value: unknown, path: number[], legacy: boolean, pageTitle?: string): ReactNode {

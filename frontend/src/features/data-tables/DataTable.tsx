@@ -224,7 +224,7 @@ function DataTableEditor({
           !(event.target instanceof HTMLElement && event.target.closest("input,textarea"))) expand(false);
       }}
     >
-      <header className={tableHeadingClassName}>{(table.error || actionError) || (table.candidates.length) || (table.dirty && !table.saving) ? <DraftActions label="表格本机修改">{table.error || actionError ? <section><h3 className="mb-2 text-sm font-semibold">保存修改</h3><Button size="sm" onClick={save}>
+      <header className={tableHeadingClassName + " dt-heading-bar"}>{(table.error || actionError) || (table.candidates.length) || (table.dirty && !table.saving) ? <DraftActions label="表格本机修改">{table.error || actionError ? <section><h3 className="mb-2 text-sm font-semibold">保存修改</h3><Button size="sm" onClick={save}>
             重试保存
           </Button>
 <Button
@@ -292,7 +292,7 @@ function DataTableEditor({
           </span>
         </div>
       </header>
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2 [@media(max-width:720px)]:p-2">
+      <div className="dt-view-bar flex flex-wrap items-center gap-1.5 border-b border-border/70 bg-muted/20 px-3 py-2 [@media(max-width:720px)]:p-2">
         <Tabs className="max-w-[60%] min-w-0 overflow-x-auto [@media(max-width:720px)]:max-w-full [@media(max-width:720px)]:flex-1" value={view.id} onValueChange={value => { if (typeof value === "string") table.setViewId(value); }}>
           <TabsList aria-label="表格视图">
             {definition.views.map(item => <TabsTrigger value={item.id} key={item.id}>
@@ -323,7 +323,7 @@ function DataTableEditor({
             <Plus size={15} />
           </Button>
         ) : null}
-        <div className="ml-auto flex items-center gap-0.5 [@media(max-width:720px)]:w-full [@media(max-width:720px)]:justify-end">
+        <div className="dt-actions ml-auto flex items-center gap-0.5 [@media(max-width:720px)]:w-full [@media(max-width:720px)]:justify-end">
           {!host.readOnly ? (
             <>
               <Button

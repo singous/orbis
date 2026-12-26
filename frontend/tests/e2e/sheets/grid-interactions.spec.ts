@@ -1,3 +1,4 @@
+import { expectTokenStyles } from "../helpers/theme-probes";
 import { expect, test, type Page, type APIRequestContext } from "@playwright/test";
 import { ownerSession, createCollection, openWithSession, responseData, workspacePath, sessionHeaders } from "../helpers/api-fixtures";
 
@@ -82,9 +83,11 @@ test("field manager reorders, hides and restores columns; header menu works thro
   const { grid, sheet } = await seed(page, request);
   const fieldHeaders = grid.locator(".sheet-grid-heading[role=columnheader]");
   const names = sheet.definition.fields.map((field: { name: string }) => field.name);
-  await expect(page.locator(".sheet-toolbar")).toHaveCSS("background-color", "rgb(244, 244, 244)");
-  const activeTab = page.locator(".sheet-tab.active");
-  await expect(activeTab).toHaveCSS("background-color", "rgb(244, 244, 244)");
+  await expectTokenStyles(page.locator(".sheet-tools"), { "background-color": "--card" });
+  const activeTab = page.getByRole("tab", { selected: true });
+  const selectedSurface = activeTab.locator('[data-slot="tabs-surface"]');
+  await expect(selectedSurface).toBeVisible();
+  await expectTokenStyles(selectedSurface, { "background-color": "--card" });
   const tabBox = (await activeTab.boundingBox())!;
   const toolbarBox = (await page.locator(".sheet-toolbar").boundingBox())!;
   expect(Math.abs(tabBox.y + tabBox.height - toolbarBox.y)).toBeLessThanOrEqual(1);
@@ -163,8 +166,10 @@ test("row gutter, drag ordering and single or multi-record context actions persi
   await expect.poll(async () => (await records()).length).toBe(5);
   await row("Gamma").getByRole("gridcell").first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "展开行", exact: false }).click();
-  await expect(page.getByRole("region", { name: "记录详情", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "收起", exact: true }).click();
+  const details = page.getByRole("dialog", { name: "记录详情", exact: true });
+  await expect(details).toContainText("Gamma");
+  await details.getByRole("button", { name: "关闭记录详情", exact: true }).click();
+  await expect(grid).toBeFocused();
   await row("Alpha").getByRole("gridcell").first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "复制行", exact: true }).click();
   await expect.poll(async () => (await records()).filter((value: { values: Record<string, string> }) => value.values[text.id] === "Alpha").length).toBe(2);
@@ -175,7 +180,7 @@ test("row gutter, drag ordering and single or multi-record context actions persi
   await expect(page.getByRole("button", { name: "删除记录", exact: true })).toHaveCount(0);
   expect((await grid.boundingBox())!.y).toBe(beforeSelection!.y);
   await row("Beta edited").getByRole("checkbox").check();
-  await expect(row("Gamma")).toHaveCSS("background-color", "rgb(222, 243, 243)");
+  await expectTokenStyles(row("Gamma"), { "background-color": "--ob-sheet-record-selected" });
   await expect(grid.locator(".sheet-cell.active")).toHaveCount(0);
   await row("Gamma").getByRole("gridcell").first().click({ button: "right" });
   const menu = page.getByRole("menu", { name: "多选记录操作" });
@@ -186,4 +191,71 @@ test("row gutter, drag ordering and single or multi-record context actions persi
   await page.reload();
   await expect(grid.locator(".sheet-grid-row")).toHaveCount(4);
   await expect(grid.getByRole("gridcell").filter({ hasText: "Alpha" })).toHaveCount(2);
+});
+
+test("group collapse, adding a group and inserting a record retain the field option after reload", async ({ page, request }) => {
+  const { grid, sheet, records, session } = await seed(page, request);
+  const status = sheet.definition.fields[1];
+  await page.getByRole("button", { name: "状态列菜单" }).click();
+  await page.getByRole("menuitem", { name: "按本列分组" }).click();
+  const ungrouped = grid.getByRole("button", { name: /收起分组 未分组，3 条记录/ });
+  await ungrouped.click();
+  await expect(grid.locator(".sheet-grid-row")).toHaveCount(0);
+  await grid.getByRole("button", { name: "新建分组" }).click();
+  const dialog = page.getByRole("dialog", { name: "新建分组" });
+  await dialog.getByRole("textbox").fill("待评审");
+  await dialog.getByRole("button", { name: "创建" }).click();
+  await grid.getByRole("button", { name: "在待评审添加记录" }).click();
+  await expect(grid.getByRole("button", { name: /收起分组 待评审，1 条记录/ })).toBeVisible();
+  const stored = await responseData(await request.get(workspacePath(session, `/sheets/${sheet.id}`), { headers: sessionHeaders(session) }));
+  const option = stored.definition.fields[1].options.find((item: { label: string }) => item.label === "待评审");
+  expect(option.id).toBeTruthy();
+  expect((await records()).filter((row: {values: Record<string,string>}) => row.values[status.id] === option.id)).toHaveLength(1);
+  await page.reload();
+  await expect(grid.getByRole("button", { name: /收起分组 待评审，1 条记录/ })).toBeVisible();
+  await expect(grid.locator(".sheet-grid-row")).toHaveCount(4);
+});
+
+test("a view switch waits for one cell save and refreshes the retained board", async ({ page, request }) => {
+  const { grid, text, sheet, records } = await seed(page, request);
+  await page.getByRole("button", { name: "添加视图", exact: true }).click();
+  await page.getByRole("menuitem", { name: "看板视图", exact: true }).click();
+  const boardTab = page.getByRole("tab", { name: "看板视图", exact: true });
+  const gridTab = page.getByRole("tab", { name: "表格视图", exact: true });
+  const cards = page.getByRole("article");
+  await expect(cards.filter({ hasText: "Alpha" })).toBeVisible();
+  const board = await page.locator(".sheet-board").elementHandle();
+  await gridTab.click();
+  await expect(grid).toBeVisible();
+  const history = await page.evaluate(() => window.history.length);
+  const bar = page.locator(".sheet-view-tabs");
+  const bounds = await bar.boundingBox();
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const writes: string[] = [];
+  await page.route("**/sheets/" + sheet.id + "/changes", async route => {
+    writes.push(route.request().postDataJSON().operation_id);
+    await pending;
+    await route.continue();
+  });
+  const nameCell = grid.getByRole("gridcell").first();
+  await nameCell.dblclick();
+  await grid.getByRole("textbox", { name: text.name, exact: true }).fill("Updated from the table");
+  try {
+    await boardTab.click();
+    await expect.poll(() => writes.length).toBe(1);
+    await expect(gridTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".document-save-state")).toHaveText("保存中…");
+    expect(await bar.boundingBox()).toEqual(bounds);
+  } finally {
+    release();
+  }
+  await expect(boardTab).toHaveAttribute("aria-selected", "true");
+  await expect(cards.filter({ hasText: "Updated from the table" })).toBeVisible();
+  expect(await page.locator(".sheet-board").evaluate((node, old) => node === old, board)).toBe(true);
+  expect((await records())[0].values[text.id]).toBe("Updated from the table");
+  expect(await page.evaluate(() => window.history.length)).toBe(history + 1);
+  await page.goBack();
+  await expect(nameCell).toHaveText("Updated from the table");
+  expect(writes).toHaveLength(1);
 });

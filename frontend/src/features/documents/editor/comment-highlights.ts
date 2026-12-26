@@ -2,17 +2,26 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import type { CommentAnchor, DocumentComment } from "../../collaboration/schemas";
+import type { CommentAnchor, DiscussionTarget, DocumentComment } from "../../collaboration/schemas";
 import { locateCommentAnchor } from "./comment-anchors";
 
 const highlights = new PluginKey<DecorationSet>("orbis-comment-highlights");
 
-function decorations(doc: PMNode, comments: DocumentComment[]) {
+type HighlightState = { comments: DocumentComment[]; active?: DiscussionTarget };
+
+function decorations(doc: PMNode, { comments, active }: HighlightState) {
   const marks: Decoration[] = [];
+  const selected = new Set(active && "comments" in active ? active.comments.map(item => item.id) : []);
   for (const comment of comments) {
     if (!comment.anchor || comment.is_resolved) continue;
+    const className = selected.has(comment.id) ? "orbis-comment-highlight orbis-comment-active" : "orbis-comment-highlight";
     for (const range of locateCommentAnchor(doc, comment.anchor) ?? []) {
-      marks.push(Decoration.inline(range.from, range.to, { class: "orbis-comment-highlight" }, { id: comment.id }));
+      marks.push(Decoration.inline(range.from, range.to, { class: className, "data-comment-id": comment.id }, { id: comment.id }));
+    }
+  }
+  if (active && "anchor" in active) {
+    for (const range of locateCommentAnchor(doc, active.anchor) ?? []) {
+      marks.push(Decoration.inline(range.from, range.to, { class: "orbis-comment-active" }));
     }
   }
   return DecorationSet.create(doc, marks);
@@ -25,14 +34,17 @@ export function commentHighlightPlugin(open: (ids: Set<string>) => void) {
     state: {
       init: () => DecorationSet.empty,
       apply(tr, previous) {
-        const comments = tr.getMeta(highlights) as DocumentComment[] | undefined;
+        const comments = tr.getMeta(highlights) as HighlightState | undefined;
         return comments ? decorations(tr.doc, comments) : previous.map(tr.mapping, tr.doc);
       },
     },
     props: {
       decorations: state => highlights.getState(state),
       handleClick(view, pos, event) {
-        if (event.button !== 0 || !view.state.selection.empty || !(event.target instanceof Element)) return false;
+        // 从评论输入框返回时，编辑器可能仍保留旧选区，以本次手势的浏览器选区为准。
+        if (event.button !== 0 || event.shiftKey || !(event.target instanceof Element)) return false;
+        const selection = view.dom.ownerDocument.getSelection();
+        if (selection && !selection.isCollapsed && view.dom.contains(selection.anchorNode)) return false;
         const mark = event.target.closest(".orbis-comment-highlight");
         if (!mark) return false;
         // ProseMirror merges overlapping inline decorations into one span.
@@ -41,7 +53,7 @@ export function commentHighlightPlugin(open: (ids: Set<string>) => void) {
         const end = view.posAtDOM(mark, mark.childNodes.length);
         const at = Math.max(start, Math.min(pos, end - 1));
         const hits = highlights.getState(view.state)?.find(at, at + 1) ?? [];
-        const ids = new Set<string>(hits.filter(hit => hit.from <= at && at < hit.to).map(hit => hit.spec.id));
+        const ids = new Set<string>(hits.filter(hit => hit.spec.id && hit.from <= at && at < hit.to).map(hit => hit.spec.id));
         if (!ids.size) return false;
         open(ids);
         return true;
@@ -50,8 +62,8 @@ export function commentHighlightPlugin(open: (ids: Set<string>) => void) {
   });
 }
 
-export function refreshCommentHighlights(editor: Editor, comments: DocumentComment[]) {
-  editor.view.dispatch(editor.state.tr.setMeta(highlights, comments).setMeta("addToHistory", false));
+export function refreshCommentHighlights(editor: Editor, comments: DocumentComment[], active?: DiscussionTarget) {
+  editor.view.dispatch(editor.state.tr.setMeta(highlights, { comments, active }).setMeta("addToHistory", false));
 }
 
 export function revealCommentQuote(editor: Editor, anchor: CommentAnchor) {

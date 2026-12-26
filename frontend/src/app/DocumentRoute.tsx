@@ -1,6 +1,7 @@
 import { lazy, Suspense, useContext, useMemo } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { useStore } from "zustand";
+import { ButtonGroup } from "@orbis/ui/button-group";
 import { Button } from "@orbis/ui/button";
 import { MessageSquare, MoreHorizontal } from "@orbis/ui/icons";
 import { BoardLoading } from "../features/boards/BoardLoading";
@@ -11,6 +12,7 @@ import { DocumentSaveStatus } from "../features/documents/editor/DocumentSaveSta
 import { EditorLayout, EditorOutlineStore } from "../features/documents/editor/EditorLayout";
 import { documentHeaderActionsClassName, editorCanvasClassName } from "../features/documents/editor/document-chrome";
 import { LoadingState } from "../shared/ui/LoadingState";
+import { WorkspaceLoadingPage } from "../features/workspace/WorkspaceLoadingPage";
 import { DocumentShell } from "../features/documents/DocumentShell";
 import { DocumentPendingContent, documentPendingChrome } from "../features/documents/DocumentPending";
 import { isUnavailableResourceError } from "../features/documents/resource-errors";
@@ -31,14 +33,19 @@ function DocumentLoading({ note, noteId, canEdit }: { note?: Note; noteId: strin
   const invited = useContext(DocumentAccessContext);
   const notebook = useNotebook(invited ? undefined : note?.notebook_id);
   const title = note?.title || "文档";
+  if (!note && !invited) return <WorkspaceLoadingPage loadingKind="document" />;
   if (!note) return <DocumentShell editorLayout breadcrumb={documentPendingChrome.sectionTitle} toolbar={documentPendingChrome.toolbar}>
     <DocumentPendingContent />
   </DocumentShell>;
   const toolbar = (
     <div className={documentHeaderActionsClassName}>
       <DocumentSaveStatus state="loading" />
-      {releaseFeatures.documentCollaboration ? <Button disabled size="icon" variant="secondary" aria-label="评论与历史"><MessageSquare size={16} /></Button> : null}
-      {canEdit ? <Button disabled size="icon" variant="secondary" aria-label="更多文档操作"><MoreHorizontal size={18} /></Button> : null}
+      {(releaseFeatures.documentCollaboration || canEdit) && (
+        <ButtonGroup variant="joined" aria-label="文档操作">
+          {releaseFeatures.documentCollaboration && <Button disabled size="icon" variant="ghost" aria-label="评论与历史"><MessageSquare /></Button>}
+          {canEdit && <Button disabled size="icon" variant="ghost" aria-label="更多文档操作"><MoreHorizontal /></Button>}
+        </ButtonGroup>
+      )}
     </div>
   );
   return (

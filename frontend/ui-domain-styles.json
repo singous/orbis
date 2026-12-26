@@ -29,13 +29,6 @@
       "reason": "Inline editor/cell coupling and visibility geometry; picker, date and option controls belong to their owners."
     },
     {
-      "file": "src/features/sheets/Cell.tsx",
-      "detail": "./values.css",
-      "maxOccurrences": 1,
-      "scope": ".sheet-data-theme",
-      "reason": "Readonly authored field-value typography, tag/progress/person data rendering under its actual palette boundary."
-    },
-    {
       "file": "src/features/sheets/sheet-chrome.ts",
       "detail": "./palette.css",
       "maxOccurrences": 1,

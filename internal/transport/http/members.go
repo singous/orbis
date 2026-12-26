@@ -9,19 +9,20 @@ import (
 )
 
 type memberDTO struct {
-	WorkspaceID string `json:"workspace_id"`
-	UserID      string `json:"user_id"`
-	Email       string `json:"email"`
-	DisplayName string `json:"display_name"`
-	Role        string `json:"role"`
-	Version     int64  `json:"version"`
-	CreatedAtMS int64  `json:"created_at_ms"`
-	UpdatedAtMS int64  `json:"updated_at_ms"`
+	AvatarAssetID *string `json:"avatar_asset_id,omitempty"`
+	WorkspaceID   string  `json:"workspace_id"`
+	UserID        string  `json:"user_id"`
+	Email         string  `json:"email"`
+	DisplayName   string  `json:"display_name"`
+	Role          string  `json:"role"`
+	Version       int64   `json:"version"`
+	CreatedAtMS   int64   `json:"created_at_ms"`
+	UpdatedAtMS   int64   `json:"updated_at_ms"`
 }
 
 func memberResponse(m workspace.Member) memberDTO {
 	return memberDTO{
-		WorkspaceID: m.WorkspaceID, UserID: m.UserID, Email: m.Email, DisplayName: m.DisplayName,
+		AvatarAssetID: m.AvatarAssetID, WorkspaceID: m.WorkspaceID, UserID: m.UserID, Email: m.Email, DisplayName: m.DisplayName,
 		Role: m.Role, Version: m.Version, CreatedAtMS: m.CreatedAtMS, UpdatedAtMS: m.UpdatedAtMS,
 	}
 }

@@ -162,6 +162,7 @@ function syncAssetNotices() {
   const assets = [
     ["@fontsource-variable/inter", "inter-OFL-1.1.txt", "Inter Variable font files, unchanged"],
     ["@fontsource-variable/geist", "geist-OFL-1.1.txt", "Native shadcn application font, unchanged"],
+    ["@fontsource-variable/jetbrains-mono", "jetbrains-mono-OFL-1.1.txt", "JetBrains Mono variable font files, unchanged"],
     ["tw-animate-css", "tw-animate-MIT.txt", "Native shadcn CSS animations"],
     ["shadcn", "shadcn-styles-MIT.txt", "Native shadcn tailwind.css helpers; CLI dependencies remain build-only"],
     ["lucide-react", "lucide-ISC.txt", "Lucide UI icon paths"],

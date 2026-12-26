@@ -12,7 +12,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "zustand";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@orbis/ui/dropdown-menu";
 import { Button } from "@orbis/ui/button";
 import { DocumentBreadcrumb, DocumentEditorHeading } from "./DocumentEditorHeading";
 import { DocumentFormatToolbar } from "./DocumentFormatToolbar";
@@ -21,14 +20,14 @@ import { DocumentFormatToolbar } from "./DocumentFormatToolbar";
 
 import { LoadingState } from "../../../shared/ui/LoadingState";
 
-import { Archive, Download, MessageSquare, MoreHorizontal, RefreshCw } from "../../../shared/ui/icons";
+import { Download, RefreshCw } from "../../../shared/ui/icons";
 import { ApiError } from "../../../shared/api/api-client";
 import { authStore } from "../../../shared/auth/auth-store";
 import { DocumentAccessContext, useOptionalAuthRequest } from "../../../shared/auth/use-auth-request";
 import { registerPendingNavigation } from "../../../shared/navigation/pending-navigation";
 import type { NoteChildrenPage } from "../../../shared/api/schemas";
 import { resolveDocumentEditingAccess } from "../document-editing-access";
-import { ShareButton } from "../../sharing/ShareButton";
+import { DocumentTools } from "./DocumentTools";
 import { TableHostContext, type PendingTableWriter, type TableHost } from "../../data-tables/context";
 import type { RestoreSavedRevision } from "../../collaboration/DocumentCollaborationPanel";
 import { v2ToMarkdown, type NoteBlocksV2 } from "../../content/blocks";
@@ -367,14 +366,20 @@ export default function CollaborativeDocumentEditorPage() {
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       const current = providerRef.current;
-      if (busyRef.current || (current && !current.getSnapshot().isSaved) || normalizedTitle(titleRef.current) !== normalizedTitle(savedTitle.current)) {
+      // isSaved 表示已提交给协作者。能否安全刷新取决于最新草稿是否已写入本机。
+      const snapshot = current?.getSnapshot();
+      const trackedTitle = current?.getTitleChange()?.title ?? normalizedTitle(savedTitle.current);
+      const draftAtRisk = snapshot && snapshot.pendingCount > 0 &&
+        (!snapshot.draftSaved || snapshot.status === "error" || snapshot.status === "recovery");
+      if (busyRef.current || editorError || snapshot?.submitting || draftAtRisk ||
+          normalizedTitle(titleRef.current) !== trackedTitle || [...tableWriters.values()].some(writer => writer.hasPending())) {
         event.preventDefault();
         if (current) void current.saveDraft().catch(() => {});
       }
     };
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [draftKey, metadataDrafts.controller]);
+  }, [draftKey, editorError, tableWriters]);
 
   async function performBusy(perform: () => Promise<void>) {
     if (busyRef.current) return;
@@ -620,36 +625,17 @@ export default function CollaborativeDocumentEditorPage() {
       <DocumentSaveStatus state={provider && editor ? saveState : openingStatus} label={saveLabel} />
       {provider ? <CollaborationMembers members={state.members ?? []} userId={userId} /> : null}
       {canEdit ? (
-        <Button size="sm" disabled={submitDisabled} onClick={() => void performBusy(async () => { await commitDraft(); }).catch(() => {})}>
+        <Button size="sm" className="h-8" disabled={submitDisabled} onClick={() => void performBusy(async () => { await commitDraft(); }).catch(() => {})}>
           {submitting ? "正在提交…" : "提交更改"}
         </Button>
       ) : null}
-      {releaseFeatures.documentSharing && note && (canUseWorkspaceActions || note.collaborator_access?.view) ? (
-        <ShareButton collaborators={note.collaborator_access?.view} publicSharing={canUseWorkspaceActions} notebookId={note.notebook_id!} noteId={noteId} title={title || note.title} />
-      ) : null}
-      {releaseFeatures.documentCollaboration && (
-        <Button ref={discussion.triggerRef} type="button" size="icon" variant="secondary"
-          title="评论与历史" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={discussion.isOpen}
-          disabled={documentActionsDisabled} onClick={() => discussion.open()}>
-          <MessageSquare aria-hidden="true" size={16} />
-        </Button>
-      )}
-      {canUseWorkspaceActions ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger disabled={documentActionsDisabled} render={
-            <Button type="button" aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>
-          } />
-          <DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作">
-            <DropdownMenuItem label="归档文档" disabled={documentActionsDisabled} onClick={() => { void archive().catch(() => {}); }}>
-              <Archive aria-hidden="true" size={16} /><span>归档文档</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+      <DocumentTools note={note} title={title} discussion={discussion}
+        discussionDisabled={documentActionsDisabled} archiveDisabled={documentActionsDisabled}
+        canUseWorkspaceActions={canUseWorkspaceActions} onArchive={() => { void archive().catch(() => {}); }} />
     </div>
   );
   return <DocumentShell editorLayout pendingFormat={canEdit && !error ? <DocumentFormatToolbar /> : undefined} breadcrumb={breadcrumb} toolbar={toolbar} notebookId={noteQuery.data?.notebook_id} activeNoteId={noteId}>
-    <EditorLayout outlineStore={outlineStore} pending={(!provider || !editor) && !error}>
+    <EditorLayout commentToggle={discussion.commentToggle} comments={discussion.rail && { ...discussion.rail, currentUserId: userId, canManage: canEdit && !state.readOnly }} outlineStore={outlineStore} pending={(!provider || !editor) && !error}>
       <article ref={bodyRef} className={editorCanvasClassName}>
         <DocumentEditorHeading title={displayTitle} updatedAt={noteQuery.data?.updated_at_ms}
           description={canEdit ? "草稿自动保存到本机，提交后协作者可见" : "只读访问"}

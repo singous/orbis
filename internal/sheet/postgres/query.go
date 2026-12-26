@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
 
@@ -21,12 +23,15 @@ type ordering struct {
 	desc        bool
 }
 type plan struct {
+	backward       bool
 	joins, where   string
 	joinArgs, args []any
 	order          []ordering
 	view           sheet.View
 }
 type cursor struct {
+	KeyDigest     string `json:"d,omitempty"`
+	Backward      bool   `json:"b,omitempty"`
 	OrderRevision int64  `json:"o,omitempty"`
 	Query         string `json:"q"`
 	Version       int64  `json:"v"`
@@ -50,14 +55,28 @@ func queryPlan(t sheet.Sheet, q sheet.Query) (plan, error) {
 	p := plan{where: "r.sheet_id=?", args: []any{t.ID}, view: v}
 	fields := sheet.Fields(t.Definition)
 	filters := append([]sheet.Filter{}, v.Filters...)
-	if q.Group != nil && v.GroupFieldID != "" {
-		op := "eq"
-		var value any = *q.Group
-		if *q.Group == "" {
-			op = "empty"
-			value = nil
+	if q.Group != nil {
+		if v.GroupFieldID == "" {
+			return plan{}, sheet.Invalid("当前视图没有分组字段")
 		}
-		filters = append(filters, sheet.Filter{FieldID: v.GroupFieldID, Operator: op, Value: value})
+		f := fields[v.GroupFieldID]
+		if !sheet.ValidGroup(f, *q.Group) {
+			return plan{}, sheet.Invalid("分组值无效")
+		}
+		if column := actorColumn(f.Kind); column != "" {
+			if *q.Group == "" {
+				p.where += " AND " + column + " IS NULL"
+			} else {
+				p.where += " AND " + column + "=?"
+				p.args = append(p.args, *q.Group)
+			}
+		} else {
+			op := "eq"
+			if *q.Group == "" {
+				op = "empty"
+			}
+			filters = append(filters, sheet.Filter{FieldID: f.ID, Operator: op, Value: *q.Group})
+		}
 	}
 	for _, f := range filters {
 		field := fields[f.FieldID]
@@ -111,11 +130,14 @@ func queryPlan(t sheet.Sheet, q sheet.Query) (plan, error) {
 		p.args = append(p.args, a...)
 	}
 	if q.Search != "" {
-		p.where += " AND EXISTS(SELECT 1 FROM sheet_cells c WHERE c.sheet_id=r.sheet_id AND c.record_id=r.id AND strpos(lower(c.text_value),lower(?))>0)"
-		p.args = append(p.args, q.Search)
+		// Keep literal substring semantics, including wildcards and backslashes.
+		// The lower(text_value) trigram index can serve selective longer terms.
+		term := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(q.Search)
+		p.where += " AND EXISTS(SELECT 1 FROM sheet_cells c WHERE c.sheet_id=r.sheet_id AND c.record_id=r.id AND c.text_value IS NOT NULL AND lower(c.text_value) LIKE lower(?) ESCAPE '!')"
+		p.args = append(p.args, "%"+term+"%")
 	}
 	sorts := []sheet.Sort{}
-	if v.GroupFieldID != "" {
+	if v.GroupFieldID != "" && !sheet.Kinds[fields[v.GroupFieldID].Kind].Multiple {
 		sorts = append(sorts, sheet.Sort{FieldID: v.GroupFieldID})
 	}
 	sorts = append(sorts, v.Sorts...)
@@ -153,11 +175,14 @@ func queryPlan(t sheet.Sheet, q sheet.Query) (plan, error) {
 	p.order = append(p.order, ordering{expr: "r.id"})
 	return p, nil
 }
-func fingerprint(t sheet.Sheet, q sheet.Query) string {
-	b, _ := json.Marshal([]any{t.WorkspaceID, t.ID, q.ViewID, q.Search, q.Group})
+
+// Layout changes neither membership nor order. Bind to the resolved view
+// even when the caller chose the default view by omitting its id.
+func fingerprint(t sheet.Sheet, v sheet.View, q sheet.Query) string {
+	b, _ := json.Marshal([]any{t.WorkspaceID, t.ID, v.ID, v.Filters, v.Sorts, v.GroupFieldID, q.Search, q.Group, q.Projection})
 	return security.Digest(string(b))
 }
-func applyCursor(p *plan, t sheet.Sheet, q sheet.Query) error {
+func applyCursor(tx *gorm.DB, p *plan, t sheet.Sheet, q sheet.Query) error {
 	if q.Cursor == "" {
 		return nil
 	}
@@ -166,9 +191,26 @@ func applyCursor(p *plan, t sheet.Sheet, q sheet.Query) error {
 		return sheet.Invalid("分页游标无效")
 	}
 	var c cursor
-	if err = json.Unmarshal(raw, &c); err != nil || c.Query != fingerprint(t, q) || c.Version != t.Version || c.OrderRevision != t.OrderRevision || !sheet.ValidID(c.ID) || len(c.Keys) != len(p.order) {
+	if err = json.Unmarshal(raw, &c); err != nil || c.Query != fingerprint(t, p.view, q) || c.Version != t.SchemaVersion || c.OrderRevision != t.OrderRevision || !sheet.ValidID(c.ID) {
 		return sheet.Invalid("分页已过期，请刷新列表")
 	}
+	if c.KeyDigest != "" {
+		// Resolve hidden or large keys within this read snapshot. A row
+		// edited outside the sort fields is still a valid page boundary.
+		var row recordRow
+		result := tx.Where("sheet_id=? AND id=?", t.ID, c.ID).Find(&row)
+		if result.Error != nil {
+			return result.Error
+		}
+		keys, _ := json.Marshal(p.pageKeys(t, row))
+		if result.RowsAffected == 0 || c.KeyDigest != security.Digest(string(keys)) || json.Unmarshal(keys, &c.Keys) != nil {
+			return sheet.Invalid("分页边界已变化，请刷新列表")
+		}
+	}
+	if len(c.Keys) != len(p.order) {
+		return sheet.Invalid("分页游标无效")
+	}
+	p.backward = c.Backward
 	for i, key := range c.Keys {
 		if key != nil {
 			numeric := p.order[i].expr == "r.position" || strings.HasSuffix(p.order[i].expr, "_at_ms") || strings.HasSuffix(p.order[i].expr, ".number_value")
@@ -184,7 +226,7 @@ func applyCursor(p *plan, t sheet.Sheet, q sheet.Query) error {
 		switch value := key.(type) {
 		case nil:
 		case string:
-			if len(value) > sheet.MaxText {
+			if utf8.RuneCountInString(value) > sheet.MaxText {
 				return sheet.Invalid("分页游标无效")
 			}
 		case float64:
@@ -196,7 +238,14 @@ func applyCursor(p *plan, t sheet.Sheet, q sheet.Query) error {
 		}
 	}
 	if len(p.order) == 2 && p.order[0].expr == "r.position" {
-		p.where += " AND (r.position,r.id)>(?,?)"
+		if c.Keys[0] == nil {
+			return sheet.Invalid("分页游标无效")
+		}
+		if p.backward {
+			p.where += " AND (r.position,r.id)<(?,?)"
+		} else {
+			p.where += " AND (r.position,r.id)>(?,?)"
+		}
 		p.args = append(p.args, c.Keys[0], c.ID)
 		return nil
 	}
@@ -213,15 +262,25 @@ func applyCursor(p *plan, t sheet.Sheet, q sheet.Query) error {
 				a = append(a, c.Keys[j])
 			}
 		}
+		// Normal order is NULLS LAST. In reverse an empty key is
+		// preceded by every non-null value, and by earlier ties only.
 		if c.Keys[i] == nil {
-			continue
+			if !p.backward {
+				continue
+			}
+			prefix = append(prefix, o.expr+" IS NOT NULL")
+		} else {
+			op := ">"
+			if o.desc != p.backward {
+				op = "<"
+			}
+			condition := o.expr + op + "?"
+			if !p.backward {
+				condition = "(" + condition + " OR " + o.expr + " IS NULL)"
+			}
+			prefix = append(prefix, condition)
+			a = append(a, c.Keys[i])
 		}
-		op := ">"
-		if o.desc {
-			op = "<"
-		}
-		prefix = append(prefix, "("+o.expr+op+"? OR "+o.expr+" IS NULL)")
-		a = append(a, c.Keys[i])
 		branches = append(branches, "("+strings.Join(prefix, " AND ")+")")
 		args = append(args, a...)
 	}
@@ -232,8 +291,9 @@ func applyCursor(p *plan, t sheet.Sheet, q sheet.Query) error {
 	p.args = append(p.args, args...)
 	return nil
 }
-func nextCursor(p plan, t sheet.Sheet, q sheet.Query, row recordRow) string {
+func (p plan) pageKeys(t sheet.Sheet, row recordRow) []any {
 	record := row.domain(t.Definition)
+	fields := sheet.Fields(t.Definition)
 	keys := []any{}
 	for _, o := range p.order {
 		var value any
@@ -244,13 +304,27 @@ func nextCursor(p plan, t sheet.Sheet, q sheet.Query, row recordRow) string {
 			value = row.Position
 		default:
 			value = record.Values[o.field]
-			if f := sheet.Fields(t.Definition)[o.field]; f.Kind == "checkbox" && value != nil {
+			if f := fields[o.field]; f.Kind == "checkbox" && value != nil {
 				value = fmt.Sprint(value)
 			}
 		}
 		keys = append(keys, value)
 	}
-	raw, _ := json.Marshal(cursor{OrderRevision: t.OrderRevision, Query: fingerprint(t, q), Version: t.Version, Keys: keys, ID: row.ID})
+	return keys
+}
+
+func pageCursor(p plan, t sheet.Sheet, q sheet.Query, row recordRow, backward bool) string {
+	c := cursor{Backward: backward, OrderRevision: t.OrderRevision, Query: fingerprint(t, p.view, q), Version: t.SchemaVersion, ID: row.ID, Keys: p.pageKeys(t, row)}
+	raw, _ := json.Marshal(c)
+	hidden := q.Projection == "view" && slices.ContainsFunc(p.order, func(key ordering) bool {
+		return key.field != "" && !slices.Contains(p.view.FieldIDs, key.field)
+	})
+	if hidden || base64.RawURLEncoding.EncodedLen(len(raw)) > sheet.MaxCursorBytes {
+		keys, _ := json.Marshal(c.Keys)
+		c.KeyDigest = security.Digest(string(keys))
+		c.Keys = nil
+		raw, _ = json.Marshal(c)
+	}
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
 func (r *Repository) Records(ctx context.Context, sc sheet.Scope, q sheet.Query) (sheet.Page, error) {
@@ -263,26 +337,48 @@ func (r *Repository) Records(ctx context.Context, sc sheet.Scope, q sheet.Query)
 		if err != nil {
 			return err
 		}
+		result.SchemaVersion = t.SchemaVersion
+		if q.RecordID != "" {
+			var row recordRow
+			if err := tx.Where("sheet_id=? AND id=?", t.ID, q.RecordID).Take(&row).Error; err != nil {
+				return missing(err)
+			}
+			result.Items = append(result.Items, row.domain(t.Definition))
+			return nil
+		}
 		p, err := queryPlan(t, q)
 		if err != nil {
 			return err
 		}
-		if err := applyCursor(&p, t, q); err != nil {
+		if err := applyCursor(tx, &p, t, q); err != nil {
 			return err
 		}
-		order := []string{}
-		for _, o := range p.order {
-			direction := " ASC"
-			if o.desc {
-				direction = " DESC"
+		anchored := false
+		if q.Anchor != nil {
+			anchored, err = p.applyAnchor(tx, t, *q.Anchor)
+			if err != nil {
+				return err
 			}
-			order = append(order, o.expr+direction+" NULLS LAST")
 		}
-		args := append(append([]any{}, p.joinArgs...), p.args...)
-		args = append(args, q.Limit+1)
+		statement, args, projection := p.pageSQL(t, q)
 		var rows []recordRow
-		if err := tx.Raw("SELECT r.* FROM sheet_records r"+p.joins+" WHERE "+p.where+" ORDER BY "+strings.Join(order, ",")+" LIMIT ?", args...).Scan(&rows).Error; err != nil {
+		if err := tx.Raw(statement, args...).Scan(&rows).Error; err != nil {
 			return err
+		}
+		more := len(rows) > q.Limit
+		if more {
+			rows = rows[:q.Limit]
+		}
+		if p.backward {
+			slices.Reverse(rows)
+		}
+		if len(rows) > 0 {
+			if (!p.backward && more) || p.backward {
+				result.NextCursor = pageCursor(p, t, q, rows[len(rows)-1], false)
+			}
+			if (p.backward && more) || (!p.backward && (q.Cursor != "" || anchored)) {
+				result.PreviousCursor = pageCursor(p, t, q, rows[0], true)
+			}
 		}
 		if len(p.view.HighlightDuplicates) > 0 && len(rows) > 0 {
 			ids := []string{}
@@ -310,13 +406,8 @@ func (r *Repository) Records(ctx context.Context, sc sheet.Scope, q sheet.Query)
 				result.DuplicateIDs[id] = repeated
 			}
 		}
-		result.SchemaVersion = t.SchemaVersion
-		if len(rows) > q.Limit {
-			rows = rows[:q.Limit]
-			result.NextCursor = nextCursor(p, t, q, rows[len(rows)-1])
-		}
 		for _, row := range rows {
-			result.Items = append(result.Items, row.domain(t.Definition))
+			result.Items = append(result.Items, row.domain(projection))
 		}
 		return nil
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
@@ -344,8 +435,13 @@ func (r *Repository) Stats(ctx context.Context, sc sheet.Scope, q sheet.Query) (
 			return err
 		}
 		if p.view.GroupFieldID != "" {
-			args := append([]any{p.view.GroupFieldID}, p.args...)
-			return tx.Raw("SELECT coalesce(c.text_value,'') AS value,count(*) AS count FROM sheet_records r LEFT JOIN sheet_cells c ON c.sheet_id=r.sheet_id AND c.record_id=r.id AND c.field_id=? AND c.ordinal=0 WHERE "+p.where+" GROUP BY c.text_value", args...).Scan(&result.Groups).Error
+			if q.Group != nil {
+				if result.Total > 0 {
+					result.Groups = append(result.Groups, sheet.Group{Value: *q.Group, Count: result.Total})
+				}
+				return nil
+			}
+			return p.countGroups(tx, sheet.Fields(t.Definition)[p.view.GroupFieldID], &result.Groups)
 		}
 		return nil
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})

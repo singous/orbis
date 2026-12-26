@@ -94,11 +94,8 @@ func ValidateDefinition(d Definition) error {
 				return Invalid("列宽无效")
 			}
 		}
-		if v.GroupFieldID != "" {
-			f, ok := fields[v.GroupFieldID]
-			if !ok || f.Kind != "select" {
-				return Invalid("分组需选择单选字段")
-			}
+		if err := validateGrouping(v, fields); err != nil {
+			return err
 		}
 		for id, color := range v.TextColors {
 			if _, ok := fields[id]; !ok {

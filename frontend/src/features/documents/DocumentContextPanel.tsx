@@ -26,7 +26,7 @@ import { formatNotebookUpdateTime } from "./notebook-update-time";
 import { canMutateWorkspaceContent } from "../workspace/capabilities";
 import { ResourceDialog } from "./ResourceDialog";
 import { DocumentLink } from "./DocumentLink";
-import { documentKind } from "./DocumentKindIcon";
+import { documentKind, DocumentKindIcon, documentKindLabel } from "./DocumentKindIcon";
 import { documentRowSensors, documentTreePlugins } from "./document-row-drag";
 import { useDocumentTreeExpansion } from "./document-tree-expansion";
 import { useArchiveNote, useCreateNote, useNoteTree, useReorderNotes, useUpdateNote } from "./queries";
@@ -195,11 +195,14 @@ function DocumentItem({ note, depth, parentId, activeNoteId, canEdit, reordering
   const children = note.children.length && expanded ? <DocumentTree items={note.children} depth={depth + 1} parentId={note.id} activeNoteId={activeNoteId} canEdit={canEdit} reordering={reordering} main={main} onNavigate={onNavigate} onCreateChild={onCreateChild} onRename={onRename} onArchive={onArchive} onKeyboardMove={onKeyboardMove} dragInstructionsId={dragInstructionsId} isExpanded={isExpanded} onToggle={onToggle} /> : null;
 
   if (main) return <div ref={sortable?.ref} className={notebookDirectoryStyles.item} data-note-id={note.id} data-parent-id={group} data-dragging={sortable?.isDragSource} data-drop-target={sortable?.isDropTarget}>
-    <div className={cn(notebookDirectoryStyles.row, note.children.length > 0 && "min-h-[38px]")}>
-      {note.children.length ? prefix : null}
+    <div className={notebookDirectoryStyles.row}>
+      {note.children.length ? <div className="absolute start-0">{prefix}</div> : null}
       <DocumentLink noteId={note.id} to={`/documents/${note.id}`} draggable={false} aria-label={note.title} aria-current={note.id === activeNoteId ? "page" : undefined} className={notebookDirectoryStyles.link} onClick={onNavigate}>
-        <span className={cn(notebookDirectoryStyles.title, note.children.length > 0 && "text-sm", note.id === activeNoteId && "font-semibold")} title={note.title}>{note.title}</span>
-        <span className={notebookDirectoryStyles.leader} aria-hidden="true" />
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <DocumentKindIcon note={note} size={19} />
+          <span className={notebookDirectoryStyles.title} title={note.title}>{note.title}</span>
+        </span>
+        <span className={notebookDirectoryStyles.kind}>{documentKindLabel(note)}</span>
         <time className={notebookDirectoryStyles.time} dateTime={new Date(note.updated_at_ms).toISOString()} title={new Date(note.updated_at_ms).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}>{formatNotebookUpdateTime(note.updated_at_ms)}</time>
       </DocumentLink>
       {actions}
@@ -380,6 +383,13 @@ export function DocumentContextPanel({ notebookId, activeNoteId, mobile = false,
         </div>
       )}
 
+      {main && displayTree.length > 0 ? (
+        <div className={notebookDirectoryStyles.head} aria-hidden="true">
+          <span className="flex-1">名称</span>
+          <span className={notebookDirectoryStyles.kind}>类型</span>
+          <span className={notebookDirectoryStyles.time}>最近更新</span>
+        </div>
+      ) : null}
       {treeQuery.isLoading ? <LoadingState label="正在加载文档目录…" compact={!main} /> : null}
       {treeQuery.isError ? <p className="px-3 py-2 text-xs text-muted-foreground" role="alert">无法读取目录。<Button type="button" variant="ghost" size="sm" onClick={() => void treeQuery.refetch()}>重试</Button></p> : null}
       {query && !treeQuery.isLoading && !treeQuery.isError && treeItems.length && !displayTree.length ? <p className="px-3 py-2 text-xs text-muted-foreground">没有找到匹配的文档。</p> : null}

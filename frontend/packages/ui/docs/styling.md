@@ -21,6 +21,7 @@
 | 带卡片边缘的内容面板 | 常态和悬停均为纯白 `#FFFFFF` | `Card appearance="panel"`、`--card` |
 
 - **内容分组**优先靠留白、文字层级和底色色差。减少卡片边框和相邻列表项之间的分割线。表单输入、表格网格、拖放目标和键盘焦点仍需清晰可辨。
+- **输入焦点**　普通表单使用默认 `Input` 和 `Textarea`，保留焦点边框和校验提示。文档标题、单元格和由外层统一提示焦点的组合控件使用 `variant="embedded"`。内层仅显示光标，外层提供可见的焦点提示，系统强制颜色模式保留轮廓。
 - **蓝色点缀**适合分类标签、角色标识、图标和选中提示。静态标签用 `Badge`，可筛选的 Chip 用 `Toggle` 或 `ToggleGroup` 表达选中状态。普通选项悬停用浅灰，选中后持续可辨。保留成功、警告、危险操作等语义色，以及封面和用户自选颜色。
 
 ## 按钮外观与图标
@@ -36,6 +37,7 @@
 - 前置图标用 `startIcon`，后置图标用 `endIcon`，可单独使用或同时设置。图标用于修饰，文字提供按钮名称。书架上的新建按钮共用一套间距。笔记本封面页头的「新建」和「更多」沿用 34 px，尺寸由 [notebookHeaderActions](../../../src/features/documents/document-layout.ts) 统一维护。
 - 纯图标按钮使用 `size="icon"` 或对应尺寸，图标直接作为子元素。用 `aria-label` 或 `aria-labelledby` 指明动作，例如「创建内容」。
 - 行内操作和工具栏可用 `ghost`，普通描边用 `outline`，危险操作用 `destructive`，文字链接样式用 `link`。保留已有语义和权限。组合示例见 [Button Stories](../src/button/index.stories.tsx)。
+- 相邻的独立操作使用 [ButtonGroup](../src/button-group/index.stories.tsx) 的 `variant="joined"`，直接放入文字或图标按钮。组内共用圆角底，按钮之间用短竖线分隔，各自保留键盘焦点。提交等主操作放在组外。
 
 ## 工作区导航
 
@@ -84,7 +86,7 @@
 
 - **组件层**沿用 shadcn `base-nova` 的组合 API，通过 [UI 主题变量](../src/styles/tokens.css) 定义通用角色。常用类包括 `bg-background`、`text-foreground`、`bg-primary`、`bg-accent` 和 `ring-ring`。优先使用组件的 `variant` 与 `size`，按需用 `@orbis/ui/cn` 组合类名。尺寸见[前端尺寸与交互规范](../../../README.md#ui-尺寸与交互规范)。
 - **应用层**在[品牌与业务变量](../../../src/styles/brand-tokens.css)中维护工作区、插画、笔记本、正文、画布、网格和状态色。不要在该文件重定义 `--primary` 等基础角色或其 Tailwind 映射。用户指定的颜色和图表数据色遵循已有数据契约。布局写在所属组件内。全局样式只保留根最小宽度与通知层级，滚动条归入基础层。正文、编辑器、画布和网格样式遵守原有导入边界与根作用域。
-- **样式加载**由 [globals.css](../../../src/styles/globals.css) 先导入 Tailwind，再导入一次 `@orbis/ui/styles.css`。扫描 UI 包源码时排除 Story 和测试。[包样式入口](../src/styles/styles.css) 声明 `theme, base, components, utilities` 层级，依次加载主题、可访问性、公共工具类和 ColorPicker 样式。主题导入 `tw-animate-css`、`shadcn/tailwind.css` 和本地 Geist 字体。界面字体优先使用 Geist，中文回退到苹方、微软雅黑等。已有内容可继续使用 Inter。
+- **样式加载**由 [globals.css](../../../src/styles/globals.css) 先导入 Tailwind，再导入一次 `@orbis/ui/styles.css`。扫描 UI 包源码时排除 Story 和测试。[包样式入口](../src/styles/styles.css) 声明 `theme, base, components, utilities` 层级，依次加载主题、可访问性、公共工具类和 ColorPicker 样式。主题导入 `tw-animate-css`、`shadcn/tailwind.css` 和 Geist。界面与文档标题栏使用 Geist。仅编辑器正文及其加载预览中的英文、数字和半角标点使用本地 JetBrains Mono，中文和全角标点沿用系统中文字体。
 - **主题作用域**以显式 `data-theme="light|dark"` 为准，未指定时使用 `.light` 或 `.dark`。应用和 Storybook 通过 [theme-scopes.ts](../../../scripts/theme-scopes.ts) 在 PostCSS 阶段处理嵌套作用域，保留选择器、交互状态和媒体条件。两者都停用 PostCSS 前的 Tailwind 内部优化，生产构建仍由 Vite 压缩 CSS。
 - **深色与浮层**通过同名变量切换。深色主题主操作用 `#F8FAFC` 浅底和 `#101115` 深字，工作区和卡片分别使用深色表面。独立阅读主题通过 `OverlayScopeProvider` 传给挂载到 `body` 的[浮层](overlays.md)。Base UI 的 `--available-width`、`--available-height`、`--anchor-width`、`--anchor-height`、`--transform-origin` 与 Toast 几何变量由原语维护。
 - **可访问性**由 [accessibility.css](../src/styles/accessibility.css) 提供基础焦点回退、系统强制颜色与减少动态效果规则。普通焦点回退在 `base` 层，组件可通过工具类覆盖。[focus-ring](../src/styles/utilities.css) 默认采用 `--ring` 色的 2 px 轮廓和 2 px 偏移。强制颜色模式下使用系统色和可见轮廓，减少动态效果模式下停用过渡和持续动画。居中弹窗的默认最大高度为 `100dvh - 2rem`，长内容允许纵向滚动。

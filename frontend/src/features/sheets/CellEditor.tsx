@@ -15,11 +15,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { AuthRequestOptions } from "../../shared/auth/use-auth-request";
 import { Button } from "@orbis/ui/button";
 import { ComboboxRoot, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@orbis/ui/combobox";
-import { CellValue, PersonChip, ValueEditor } from "./Cell";
-import { KINDS, type Field, type Value } from "./model";
+import { CellValue, OptionBadge, PersonChip, ValueEditor } from "./Cell";
+import type { Field, Value } from "./model";
+import { EmailInput } from "./EmailInput";
+import { cellEditorKind } from "./cell-editor-kind";
+import { NumberStep, ProgressControl, RatingControl } from "./CellControls";
 import { Popover, anchorAt, type Anchor } from "./Popover";
 
-const inlineInputClassName = "sheet-inline-input h-full min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 shadow-none focus-visible:ring-0 dark:bg-transparent";
+const inlineInputClassName = "sheet-inline-input h-full min-h-0 w-full resize-none px-0 py-0";
 const BUSINESS_TIMEZONE_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 export type CellNavigation = "next" | "previous" | "down" | "up";
@@ -45,14 +48,8 @@ export function CellEditor({
   const host = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const keyboardOption = useRef<string | undefined>(undefined);
-  const choosing = [
-    "select",
-    "multi_select",
-    "person",
-    "datetime",
-    "attachment",
-    "image",
-  ].includes(field.kind);
+  const control = cellEditorKind(field.kind);
+  const choosing = ["choice", "file", "datetime", "rating", "progress"].includes(control);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [search, setSearch] = useState(initial ?? ""),
     [creating, setCreating] = useState(false);
@@ -65,8 +62,23 @@ export function CellEditor({
   }, []);
   const commit = (next?: Value, navigation?: CellNavigation) =>
     onCommit(next, navigation);
+  function step(direction: number) {
+    const current = Number(value);
+    if (Number.isFinite(current)) {
+      // 加减整数时保留原值的小数精度，避免例如 1.2 - 1 显示为一串小数。
+      const [coefficient, exponent = "0"] = String(current).split("e");
+      const decimals = Math.max(0, (coefficient.split(".")[1]?.length ?? 0) - Number(exponent));
+      onChange(Number((current + direction).toFixed(Math.min(decimals, 100))));
+    }
+    input.current?.focus({ preventScroll: true });
+  }
   function key(event: React.KeyboardEvent) {
     if (event.nativeEvent.isComposing) return;
+    if (control === "number" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      step(event.key === "ArrowUp" ? 1 : -1);
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -103,6 +115,8 @@ export function CellEditor({
     else ids.add(id);
     onChange([...ids]);
   }
+  if (control === "readonly") return <CellValue field={field} value={value} />;
+  if (control === "checkbox") return <ValueEditor field={field} value={value} onChange={next => void commit(next)} autoFocus />;
   return (
     <div
       className="sheet-inline-editor"
@@ -136,28 +150,44 @@ export function CellEditor({
         <>
           {field.kind === "text" ? (
             <Textarea
+              variant="embedded"
               ref={(node) => {
                 input.current = node;
               }}
-              rows={1}
+              rows={1} size="xs"
               className={inlineInputClassName}
               aria-label={field.name}
               value={String(value ?? "")}
               onChange={(e) => onChange(e.target.value)}
               onBlur={() => void commit()}
+            />
+          ) : field.kind === "email" ? (
+            <EmailInput
+              variant="embedded"
+              ref={node => { input.current = node; }}
+              size="xs" className={inlineInputClassName} label={field.name}
+              value={String(value ?? "")} initiallyTyping={initial !== undefined}
+              onChange={address => onChange(address || null)} onBlur={() => void commit()}
+              onPick={(address, tab) => void commit(address, tab ? "next" : undefined)}
             />
           ) : (
-            <Input
-              ref={(node) => {
-                input.current = node;
-              }}
-              className={inlineInputClassName}
-              aria-label={field.name}
-              value={String(value ?? "")}
-              inputMode={KINDS[field.kind].numeric ? "decimal" : undefined}
-              onChange={(e) => onChange(e.target.value)}
-              onBlur={() => void commit()}
-            />
+            <>
+              {control === "number" && <NumberStep label={field.name} direction={-1} onStep={step} />}
+              <Input
+                variant="embedded"
+                ref={node => { input.current = node; }}
+                size="xs"
+                className={cn(inlineInputClassName, control === "number" && "sheet-number-input text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none")}
+                aria-label={field.name}
+                value={String(value ?? "")}
+                type={control === "number" ? "number" : field.kind === "phone" ? "tel" : field.kind === "url" ? "url" : "text"}
+                step={control === "number" ? "any" : undefined}
+                inputMode={control === "number" ? "decimal" : undefined}
+                onChange={e => onChange(e.target.value)}
+                onBlur={() => void commit()}
+              />
+              {control === "number" && <NumberStep label={field.name} direction={1} onStep={step} />}
+            </>
           )}
         </>
       )}
@@ -170,23 +200,32 @@ export function CellEditor({
             void commit(undefined, backward ? "previous" : "next");
           }}
           label={`${field.name}选择`}
-          className="sheet-cell-picker-popover w-75 p-2.5 animate-none pointer-coarse:w-90"
+          className={cn("sheet-cell-picker-popover w-56 gap-1 rounded-lg p-1.5 text-[13px] leading-[18px] pointer-coarse:w-64",
+            control === "datetime" && "w-62 p-2 pointer-coarse:w-[min(19rem,100vw-1rem)]",
+            control === "rating" && "w-fit pointer-coarse:w-fit",
+            control === "progress" && "w-52 px-2",
+            control === "file" && "w-60")}
           onClose={() => {
             if (!creating) void commit();
           }}
         >
-          {field.kind === "datetime" ? (
+          {control === "progress" ? (
+            <ProgressControl field={field} value={value} onChange={onChange} onCommit={commit} />
+          ) : control === "rating" ? (
+            <RatingControl field={field} value={value} onChange={next => void commit(next)} />
+          ) : control === "datetime" ? (
             <DatePicker
               value={typeof value === "number" ? value : null}
               includeTime={field.include_time}
               onChoose={(next) => void commit(next)}
             />
-          ) : ["attachment", "image"].includes(field.kind) ? (
+          ) : control === "file" ? (
             <ValueEditor
               field={field}
               value={value}
               auth={auth}
               onChange={onChange}
+              onCommit={() => void commit()}
             />
           ) : (
             <>
@@ -218,7 +257,7 @@ export function CellEditor({
                 <ComboboxInput
                   autoFocus
                   data-sheet-inline-combobox
-                  className="mb-1.5"
+                  className="mb-1 h-7 rounded-md px-2 py-0 text-[13px] md:text-[13px] pointer-coarse:min-h-9"
                   aria-label={`搜索${field.name}选项`}
                   placeholder={onCreateOption ? "可搜索或新建选项" : "搜索选项"}
                   onKeyDown={event => {
@@ -236,21 +275,13 @@ export function CellEditor({
                   }}
                 />
                 <ComboboxEmpty>没有匹配的选项</ComboboxEmpty>
-                <ComboboxList aria-label={`${field.name}选项`}>
+                <ComboboxList className="max-h-48 p-0" aria-label={`${field.name}选项`}>
                   {options.map(option => (
-                    <ComboboxItem key={option.id} value={option.id}>
+                    <ComboboxItem key={option.id} value={option.id} className="min-h-7 rounded-md px-2 py-1 text-[13px] leading-[18px] pointer-coarse:min-h-9">
                       {field.kind === "person" ? (
-                        <PersonChip id={option.id} label={option.label} />
+                        <PersonChip {...option} />
                       ) : (
-                        <span
-                          className="sheet-tag"
-                          style={{
-                            background: `var(--sheet-${option.color})`,
-                            color: `var(--sheet-ink-${option.color}, var(--foreground))`,
-                          }}
-                        >
-                          {option.label}
-                        </span>
+                        <OptionBadge {...option} />
                       )}
                     </ComboboxItem>
                   ))}
@@ -279,12 +310,14 @@ export function CellEditor({
                     新建选项「{search.trim()}」
                   </Button>
                 )}
-              {value != null && (
-                <Button className={sheetActionClassName} size="sm" onClick={() => void commit(null)} variant="ghost">
+              {(value != null || multiple) && <div className="flex items-center justify-between gap-1 border-t border-border pt-1">
+                {value != null && <Button className="text-muted-foreground pointer-coarse:h-9" size="xs" onClick={() => void commit(null)} variant="ghost">
                   清空
-                </Button>
-              )}
-
+                </Button>}
+                {multiple && <Button className="ms-auto pointer-coarse:h-9" size="xs" onClick={() => void commit()} variant="secondary">
+                  完成
+                </Button>}
+              </div>}
             </>
           )}
         </Popover>
@@ -307,7 +340,7 @@ function DatePicker({
     () =>
       new Date(Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 1)),
   );
-  const [time, setTime] = useState(current.toISOString().slice(11, 16));
+  const time = useRef<HTMLInputElement>(null);
   const year = month.getUTCFullYear(),
     index = month.getUTCMonth();
   const offset = (month.getUTCDay() + 6) % 7;
@@ -318,15 +351,15 @@ function DatePicker({
   function pick(day: Date) {
     onChoose(
       Date.parse(
-        `${day.toISOString().slice(0, 10)}T${includeTime ? time : "00:00"}:00+08:00`,
+        `${day.toISOString().slice(0, 10)}T${time.current?.value || "00:00"}:00+08:00`,
       ),
     );
   }
   return (
     <div className="sheet-date-picker">
-      <header className="flex items-center justify-between p-1">
-        <Button className={cn(sheetActionClassName, "min-w-8")}
-          size="sm"
+      <header className="flex items-center justify-between">
+        <Button className={cn(sheetActionClassName, "pointer-coarse:size-9")}
+          size="icon-xs"
           aria-label="上个月"
           onClick={() => setMonth(new Date(Date.UTC(year, index - 1, 1)))} variant="ghost"
         >
@@ -335,17 +368,17 @@ function DatePicker({
         <strong>
           {year} 年 {index + 1} 月
         </strong>
-        <Button className={cn(sheetActionClassName, "min-w-8")}
-          size="sm"
+        <Button className={cn(sheetActionClassName, "pointer-coarse:size-9")}
+          size="icon-xs"
           aria-label="下个月"
           onClick={() => setMonth(new Date(Date.UTC(year, index + 1, 1)))} variant="ghost"
         >
           <ChevronRight size={16} />
         </Button>
       </header>
-      <div className="grid grid-cols-7 gap-[3px] text-center">
+      <div className="grid grid-cols-7 gap-0.5 text-center text-xs">
         {["一", "二", "三", "四", "五", "六", "日"].map((day) => (
-          <span className="py-2.5 text-(--muted-foreground)" key={day}>{day}</span>
+          <span className="py-1 text-muted-foreground" key={day}>{day}</span>
         ))}
         {days.map((day) => (
           <Button variant="ghost" size="sm"
@@ -356,7 +389,7 @@ function DatePicker({
               day.toISOString().slice(0, 10) ===
                 current.toISOString().slice(0, 10)
             }
-            className={cn("h-(--ob-control-height-sm) rounded-md hover:bg-(--accent) aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:h-(--ob-control-height-touch)", day.getUTCMonth() !== index && "text-[12px] text-(--muted-foreground)")}
+            className={cn("h-[26px] min-w-0 rounded-md p-0 text-xs tabular-nums hover:bg-(--accent) aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:h-9", day.getUTCMonth() !== index && "text-[12px] text-(--muted-foreground)")}
             onClick={() => pick(day)}
           >
             {day.getUTCDate()}
@@ -365,22 +398,28 @@ function DatePicker({
       </div>
       {includeTime && (
         <Input
-          type="time"
+          type="time" size="sm" className="mt-1 pointer-coarse:h-9"
           aria-label="时间"
-          value={time}
-          onChange={(e) => setTime(e.target.value || "00:00")}
+          ref={time}
+          defaultValue={current.toISOString().slice(11, 16)}
+          onKeyDown={event => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              pick(current);
+            }
+          }}
         />
       )}
-      <footer className="mt-2 flex items-center justify-between border-t border-t-border p-1">
-        <Button className={sheetActionClassName}
-          size="sm"
+      <footer className="mt-1 flex items-center justify-between border-t border-border pt-1">
+        <Button className={cn(sheetActionClassName, "pointer-coarse:h-9")}
+          size="xs"
           onClick={() =>
             pick(new Date(Date.now() + BUSINESS_TIMEZONE_OFFSET_MS))
           } variant="ghost"
         >
           今天
         </Button>
-        <Button className={sheetActionClassName} size="sm" onClick={() => onChoose(null)} variant="ghost">
+        <Button className={cn(sheetActionClassName, "text-muted-foreground pointer-coarse:h-9")} size="xs" onClick={() => onChoose(null)} variant="ghost">
           清空日期
         </Button>
       </footer>

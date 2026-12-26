@@ -4,7 +4,6 @@ import { sheetActionClassName } from "./sheet-chrome";
 import { editorFormPaperClassName, formQuestionClassName, formRequiredClassName, editorFormDescriptionClassName } from "./form-chrome";
 import { reportError } from "../../shared/api/request-feedback";
 import { ArrowDown, ArrowUp, Copy, Plus, Send, Trash2 } from "@orbis/ui/icons";
-import QRCode from "qrcode";
 import { useEffect, useId, useRef, useState } from "react";
 import { useBlocker } from "react-router-dom";
 import { Button } from "@orbis/ui/button";
@@ -30,9 +29,11 @@ function FormQR({ value }: { value: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     let active = true;
-    void QRCode.toDataURL(value, { width: 144, margin: 1 }).then((url) => {
-      if (active) setSrc(url);
-    });
+    setSrc("");
+    void import("qrcode")
+      .then(({ default: qr }) => qr.toDataURL(value, { width: 144, margin: 1 }))
+      .then(url => { if (active) setSrc(url); })
+      .catch(error => { if (active) reportError(error); });
     return () => {
       active = false;
     };

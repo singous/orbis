@@ -16,10 +16,10 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
 function WorkspacePage({ children, loading = false, ...chrome }: WorkspaceShellProps) {
   const frame = useContext(WorkspaceLayoutContext)!;
   const [owner] = useState(() => Symbol("workspace-route"));
-  const { sidebar, toolbar, sectionTitle, contentLayout, contextPanel, contextOpen, onOpenContext } = chrome;
+  const { sidebar, toolbar, toolbarLayout, sectionTitle, contentLayout, contextPanel, contextOpen, onOpenContext } = chrome;
   useLayoutEffect(() => {
-    frame.configure(owner, { sidebar, toolbar, sectionTitle, contentLayout, contextPanel, contextOpen, onOpenContext }, loading);
-  }, [frame.configure, owner, sidebar, toolbar, sectionTitle, contentLayout, contextPanel, contextOpen, onOpenContext, loading]);
+    frame.configure(owner, { sidebar, toolbar, toolbarLayout, sectionTitle, contentLayout, contextPanel, contextOpen, onOpenContext }, loading);
+  }, [frame.configure, owner, sidebar, toolbar, toolbarLayout, sectionTitle, contentLayout, contextPanel, contextOpen, onOpenContext, loading]);
   useLayoutEffect(() => () => frame.release(owner), [frame.release, owner]);
   return children;
 }

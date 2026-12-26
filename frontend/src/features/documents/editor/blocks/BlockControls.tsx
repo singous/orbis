@@ -3,7 +3,7 @@ import { Kbd } from "@orbis/ui/kbd";
 import { cn } from "@orbis/ui/cn";
 import { blockControlsClassName, blockGripClassName, blockMenuClassName, blockMenuHeadingClassName, blockMenuShortcutClassName, blockMenuSeparatorClassName, blockDragPreviewClassName, blockDragPreviewLabelClassName, blockDragPreviewTextClassName, blockDropVariantsClassName, blockDropLabelClassName } from "./block-control-styles";
 import { blockMenuItemClassName } from "../editor-control-styles";
-import { NAVIGATE_OUTLINE_EVENT } from "../outline-navigation";
+import { NAVIGATE_OUTLINE_EVENT, scrollToOutlineHeading } from "../outline-navigation";
 import { BOARD_REMOVAL_EVENT, confirmBoardRemoval, type BoardRemovalRequest } from "./board-removal";
 import { BoardDiscardDialog } from "../../../boards/BoardDiscardDialog";
 import { showToast } from "../../../../shared/ui/Toast";
@@ -11,6 +11,7 @@ import { reportError } from "../../../../shared/api/request-feedback";
 import {DocumentCopyContext,registerDocumentCopy,prepareTableCopy,selectedTableBlocks} from "./block-copy-context";
 import type { Editor } from '@tiptap/core';
 import type { Transaction } from '@tiptap/pm/state';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { inlineTransactionsOnly } from '../tiptap-inline-change';
 import { useContext,useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Portal, readPortalTheme } from "@orbis/ui/portal";
@@ -20,7 +21,7 @@ import { Combobox } from "@orbis/ui/combobox";
 import { DOCUMENT_BLOCKS } from '../../../content/model/document-components';
 import { newBlockId } from '../../../content/blocks';
 import { fromTiptapDocument } from '../tiptap-model';
-import { executeBlockCommand, locateEditorBlocks, ownedOrbisBlock, type BlockAction } from './block-commands';
+import { executeBlockCommand, locateEditorBlocks, ownedOrbisBlock, type BlockAction, type EditorBlockAddress } from './block-commands';
 import { blockActionAvailability, createBlockActionContext, BLOCK_GROUP_KINDS } from './block-capabilities';
 import { indexBlocks } from './block-tree';
 import { blockSelectionKey, clearBlockSelection, isEmbeddedInput, selectBlock, setBlockSelection, setBlockTarget } from './block-selection';
@@ -37,7 +38,35 @@ const DRAG_MIME='application/x-orbis-block-drag';
 const EDGE_SCROLL_DISTANCE=56;
 const MAX_SCROLL_STEP=16;
 const HANDLE_CLEARANCE=16;
+const OUTLINE_GRIP_GAP=6;
+const GUTTER_BLOCKS="blockquote > p, ul > li, ol > li";
 type DropTarget={id:string;placement:'before'|'after'|'inside';ok:boolean;message?:string;rect:{top:number;left:number;width:number;height:number}};
+
+// 单段引用可能是引用自身的文本，也可能带一个独立段落。两种结构共用引用的手柄，
+// 只有多段引用才需要逐段操作。保留原始块 ID，避免改变选区、评论和持久化结构。
+function handleTarget(doc: PMNode, block: EditorBlockAddress | undefined) {
+  if (block?.node.type.name !== "paragraph" || !block.parentId) return block;
+  const parent = doc.resolve(block.pos).parent;
+  if (parent.type.name !== "blockquote" || parent.childCount !== 1) return block;
+  return locateEditorBlocks(doc).find(entry => entry.id === block.parentId) ?? block;
+}
+
+// 横穿列表标记或引用竖线去抓手柄时，保留当前子块，避免跳到父块。
+function inBlockGutter(editor: Editor, block: EditorBlockAddress, target: Element, x: number, y: number) {
+  const element = editor.view.nodeDOM(block.pos);
+  if (!(element instanceof HTMLElement) || !target.contains(element)) return false;
+  if (!element.matches(GUTTER_BLOCKS)) return false;
+  const rect = element.getBoundingClientRect();
+  return x < rect.left && y >= rect.top && y < rect.bottom;
+}
+
+function handleLeft(root: Element, blockLeft: number, width: number) {
+  const preferred = blockLeft - width - HANDLE_CLEARANCE;
+  // 按整条大纲的点击区域避让，避免手柄随纵向滚动左右跳动。
+  const rail = root.closest(".editor-canvas")?.previousElementSibling;
+  const toggle = rail?.matches(".editor-outline-rail") ? rail.querySelector(".editor-outline-toggle") : null;
+  return Math.max(HANDLE_CLEARANCE, preferred, toggle ? toggle.getBoundingClientRect().right + OUTLINE_GRIP_GAP : 0);
+}
 
 /** Inline input preserves block identity and geometry above the active block. */
 function inlineOnly(transaction:Transaction):boolean {
@@ -78,7 +107,7 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
  const parentId=activeId?index.get(activeId)?.parentId:null;
  const parentBlock=parentId?index.get(parentId)?.block:undefined;
  const ids=selection?.ids.length?selection.ids:activeId?[activeId]:[];
- const actionContext=useMemo(()=>createBlockActionContext(source,ids,index),[source,index,selection?.ids,activeId]);
+ const actionContext=useMemo(()=>open ? createBlockActionContext(source,ids,index) : undefined,[open,source,index,selection?.ids,activeId]);
  const idsRef=useRef(ids);idsRef.current=ids;
  const readonlyRef=useRef(readOnly);readonlyRef.current=readOnly;
  const activeEditor = useRef<typeof editor | null>(editor);
@@ -131,19 +160,24 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
  const runRef=useRef(run);runRef.current=run;
 
  function positionHandle(id:string|null) {
+  if (!id) { setPoint(null); return; }
   const entry=locateEditorBlocks(editor.state.doc).find(value=>value.id===id);
   const element=entry?editor.view.nodeDOM(entry.pos):null;
   const root=editor.view.dom.closest('.orbis-tiptap');
   if(!(element instanceof HTMLElement)||!root){setPoint(null);return;}
   const ownRect=element.getBoundingClientRect();
+  // 屏外块使用占位高度。读取其中的 Range 会强制浏览器排版已跳过的内容。
+  if (ownRect.bottom < 0 || ownRect.top > window.innerHeight) { setPoint(null); return; }
   // Empty transparent containers have no hit area until their children load.
   // The sibling read control remains an explicit handle for that same block.
   const loader=ownRect.height?null:[...editor.view.dom.querySelectorAll<HTMLElement>('[data-block-loader]')].find(node=>node.dataset.blockLoader===id);
   const rect=loader?.getBoundingClientRect()??ownRect, parent=root.getBoundingClientRect();
+  // 横坐标取引用竖线或列表标记的外沿，纵坐标仍按当前子块的首行计算。
+  const left = element.matches(GUTTER_BLOCKS) ? element.parentElement!.getBoundingClientRect().left : rect.left;
   const controlsRect=controlsRef.current?.getBoundingClientRect();
   const controlsWidth=controlsRect?.width??0;
   const center=firstTextLineCenter(element)??rect.top+parseFloat(getComputedStyle(element).lineHeight||'0')/2;
-  const next={top:(Number.isFinite(center)?center:rect.top+rect.height/2)-parent.top-(controlsRect?.height??0)/2,left:Math.max(HANDLE_CLEARANCE-parent.left,rect.left-parent.left-controlsWidth-HANDLE_CLEARANCE)};
+  const next={top:(Number.isFinite(center)?center:rect.top+rect.height/2)-parent.top-(controlsRect?.height??0)/2,left:handleLeft(root, left, controlsWidth) - parent.left};
   setPoint(previous=>previous?.top===next.top&&previous?.left===next.left?previous:next);
  }
  useLayoutEffect(()=>{positionHandle(activeId);},[activeId,doc,Boolean(point),readOnly,selection?.ids.length]);
@@ -161,7 +195,7 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
     const element=mapped instanceof Element?mapped:mapped.parentElement;
     const caretId=element?.closest<HTMLElement>('[data-orbis-block-id]')?.dataset.orbisBlockId;
     if(inline&&caretId&&caretId===activeRef.current){positionHandle(caretId);return;}
-    const current=ownedOrbisBlock(liveDoc.current,editor.state.selection.from);
+    const current=handleTarget(liveDoc.current,ownedOrbisBlock(liveDoc.current,editor.state.selection.from));
     if(current)setActiveId(current.id);
    }
   };
@@ -183,21 +217,39 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
     const targetElement=target instanceof Element?target:target instanceof Node?target.parentElement:null;
     const loader=targetElement?.closest<HTMLElement>('[data-block-loader]');
     if(loader&&dom.contains(loader))return locateEditorBlocks(editor.state.doc).find(entry=>entry.id===loader.dataset.blockLoader);
+    if (!dragRef.current && activeRef.current && targetElement?.matches("blockquote, ul, ol, li")) {
+     const active = locateEditorBlocks(editor.state.doc).find(item => item.id === activeRef.current);
+     if (active && inBlockGutter(editor, active, targetElement, x, y)) return active;
+    }
     const hit = targetElement?.closest<HTMLElement>('[data-orbis-block-id]');
-    if (hit && dom.contains(hit)) return locateEditorBlocks(editor.state.doc).find(entry => entry.id === hit.dataset.orbisBlockId);
+    if (hit && dom.contains(hit)) {
+     const entry = locateEditorBlocks(editor.state.doc).find(item => item.id === hit.dataset.orbisBlockId);
+     return handleTarget(editor.state.doc, entry);
+    }
     // 容器空白处按鼠标坐标定位，DOM offset 0 会错误命中第一个块。
     const bounds=dom.getBoundingClientRect();
     const found=editor.view.posAtCoords({left:Math.max(bounds.left+2,Math.min(bounds.right-2,x)),top:y});
-    return found?ownedOrbisBlock(editor.state.doc,found.pos):undefined;
+    return found?handleTarget(editor.state.doc,ownedOrbisBlock(editor.state.doc,found.pos)):undefined;
    }catch{return undefined;}
   };
-  const pointer=(event:Event)=>{
-   const e=event as PointerEvent;
-   if(menuOpenRef.current||dragRef.current||controlsRef.current?.contains(e.target as Node))return;
-   const entry=blockAt(e.target,e.clientX,e.clientY);
-   if(!entry)return;
-   cancelAnimationFrame(moveFrame);
-   moveFrame=requestAnimationFrame(()=>{setActiveId(entry.id);positionHandle(entry.id);});
+  // 合并同一帧内的移动和尺寸变化；切换块时由布局 effect 在提交后测量手柄。
+  let pendingPointer: PointerEvent | null = null;
+  const scheduleHandle = () => {
+   if (moveFrame) return;
+   moveFrame = requestAnimationFrame(() => {
+    moveFrame = 0;
+    const pointer = pendingPointer;
+    pendingPointer = null;
+    if (editor.isDestroyed || dragRef.current) return;
+    const entry = pointer && !menuOpenRef.current ? blockAt(pointer.target, pointer.clientX, pointer.clientY) : undefined;
+    if (entry && entry.id !== activeRef.current) setActiveId(entry.id);
+    else positionHandle(activeRef.current);
+   });
+  };
+  const pointer = (event: Event) => {
+   if (menuOpenRef.current || dragRef.current || controlsRef.current?.contains(event.target as Node)) return;
+   pendingPointer = event as PointerEvent;
+   scheduleHandle();
   };
   const key=(event:KeyboardEvent)=>{
    if(event.isComposing||editor.view.composing||isEmbeddedInput(event.target)||!blockSelectionKey.getState(editor.state)?.ids.length)return;
@@ -218,7 +270,14 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
    if(action){event.preventDefault();event.stopPropagation();runRef.current(action);}
    else if(event.key.length===1&&!event.metaKey&&!event.ctrlKey&&!event.altKey)clearBlockSelection(editor);
   };
-  const clearDrag=()=>{dragPreviewRef.current?.remove();dragPreviewRef.current=null;root.classList.remove('is-block-dragging');dragRef.current=null;dropRef.current=null;setDrop(null);cancelAnimationFrame(scrollFrame);clearTimeout(expandTimer);expandTarget=null;};
+  // 拖动期间复用同一份不可变文档和选区的索引；协作更新会替换 doc。
+  let dragIndex: {
+   doc: PMNode;
+   ids: string[];
+   blocks: ReturnType<typeof fromTiptapDocument>["blocks"];
+   context: ReturnType<typeof createBlockActionContext>;
+  } | undefined;
+  const clearDrag=()=>{dragIndex=undefined;dragPreviewRef.current?.remove();dragPreviewRef.current=null;root.classList.remove('is-block-dragging');dragRef.current=null;dropRef.current=null;setDrop(null);cancelAnimationFrame(scrollFrame);clearTimeout(expandTimer);expandTarget=null;};
   const updateDrop=(target:EventTarget|null,x:number,y:number)=>{
    if(!dragRef.current)return;
    const entry=blockAt(target,x,y);
@@ -226,10 +285,23 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
    if(!entry||!(element instanceof HTMLElement)){dropRef.current=null;setDrop(null);clearTimeout(expandTimer);expandTarget=null;return;}
    const rect=element.getBoundingClientRect();const ratio=(y-rect.top)/Math.max(rect.height,1);
    const placement=ratio>.24&&ratio<.76&&x>rect.left+28?'inside':ratio<.5?'before':'after';
-   const availability=blockActionAvailability(fromTiptapDocument(editor.state.doc).blocks,dragRef.current,{type:'move',targetId:entry.id,placement});
+   const doc = editor.state.doc;
+   const ids = dragRef.current;
+   if (dragIndex?.doc !== doc || dragIndex.ids !== ids) {
+    const blocks = fromTiptapDocument(doc).blocks;
+    dragIndex = { doc, ids, blocks, context: createBlockActionContext(blocks, ids) };
+   }
+   const availability = blockActionAvailability(dragIndex.blocks, ids, { type: "move", targetId: entry.id, placement }, dragIndex.context);
    const collapsed=placement==='inside'&&element instanceof HTMLDetailsElement&&!element.open;
    const next:DropTarget={id:entry.id,placement,ok:availability.ok&&!collapsed,message:collapsed?'展开后可放入此块':availability.message,rect:{top:rect.top,left:rect.left,width:rect.width,height:rect.height}};
-   dropRef.current=next;setDrop(next);
+   const previous = dropRef.current;
+   if (!previous || previous.id !== next.id || previous.placement !== placement ||
+       previous.ok !== next.ok || previous.message !== next.message ||
+       previous.rect.top !== rect.top || previous.rect.left !== rect.left ||
+       previous.rect.width !== rect.width || previous.rect.height !== rect.height) {
+    dropRef.current = next;
+    setDrop(next);
+   }
    const pane=target instanceof Element?target.closest('[role="tab"][aria-selected="false"]'):null;
    const expandable=collapsed?element:pane;
    if(expandable!==expandTarget){clearTimeout(expandTimer);expandTarget=expandable;if(expandable)expandTimer=setTimeout(()=>{
@@ -266,14 +338,15 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
   };
   const end=()=>{clearDrag();scrollFrame=0;};
   const resize=(event:Event)=>{
-   positionHandle(activeRef.current);
+   const target = event.target;
+   if (activeRef.current && (!(target instanceof Element) || target.contains(root) || root.contains(target))) scheduleHandle();
    // 表格内部滚动不改变块菜单锚点；单元格保存后的滚动恢复也不能关闭菜单。
    const insideEmbed=event.type==='scroll'&&event.target instanceof Element&&event.target.closest('[data-orbis-embedded-editor]');
    if(menuOpenRef.current && !insideEmbed && !(event.target instanceof Node && menuRef.current?.contains(event.target)))setOpen(false);
   };
   const openRequested=()=>{
    const selectedIds=blockSelectionKey.getState(editor.state)?.ids??[];
-   const caretId=ownedOrbisBlock(editor.state.doc,editor.state.selection.from)?.id;
+   const caretId=handleTarget(editor.state.doc,ownedOrbisBlock(editor.state.doc,editor.state.selection.from))?.id;
    // 句柄已跟随新光标时，单块菜单不能继续操作上一次的块；显式多块选区仍优先。
    const retargetSingle=selectedIds.length===1&&caretId!==undefined&&activeRef.current===caretId&&selectedIds[0]!==caretId;
    const id=retargetSingle?caretId:selectedIds[0]??caretId;
@@ -282,7 +355,7 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
    if(!selectedIds.length||retargetSingle)selectBlock(editor,id);
    setOpen(true);
   };
-  const layoutObserver=new ResizeObserver(()=>positionHandle(activeRef.current));
+  const layoutObserver=new ResizeObserver(scheduleHandle);
   layoutObserver.observe(root);
   dom.addEventListener(OPEN_BLOCK_MENU_EVENT,openRequested);
   root.addEventListener('pointermove',pointer);root.addEventListener('pointerdown',pointer);
@@ -305,12 +378,13 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
  },[open]);
  useEffect(()=>{
   if(!noteId)return;
-  let cancel=0;
+  let stopScroll: (() => void) | undefined;
   let clearTarget:ReturnType<typeof setTimeout>|undefined;
   const locate=(event?:Event)=>{
    const outlineId=event?.type===NAVIGATE_OUTLINE_EVENT?(event as CustomEvent<string>).detail:null;
    const hash=window.location.hash;if(!outlineId&&!hash.startsWith('#block-'))return;
    let id:string;try{id=outlineId??decodeURIComponent(hash.slice(7));}catch{return;}
+   stopScroll?.();
    const entry=locateEditorBlocks(editor.state.doc).find(item=>item.id===id);
    if(!entry){reportError('目标块已不存在或无法访问');return;}
    const node=editor.view.nodeDOM(entry.pos);if(!(node instanceof HTMLElement))return;
@@ -323,10 +397,16 @@ export function BlockControls({editor,readOnly,noteId}:{editor:Editor;readOnly:b
     }
    }
    clearBlockSelection(editor);setBlockTarget(editor,id);setActiveId(id);
-   clearTimeout(clearTarget);clearTarget=setTimeout(()=>setBlockTarget(editor,null),1800);
-   cancel=requestAnimationFrame(()=>node.scrollIntoView?.({block:'center',behavior:outlineId&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'auto'}));
+   clearTimeout(clearTarget);
+   clearTarget=setTimeout(()=>{stopScroll?.();setBlockTarget(editor,null);},1800);
+   if (outlineId) {
+    stopScroll = scrollToOutlineHeading(node);
+   } else {
+    const frame = requestAnimationFrame(() => node.scrollIntoView?.({ block: "center", behavior: "auto" }));
+    stopScroll = () => cancelAnimationFrame(frame);
+   }
   };
-  locate();window.addEventListener('hashchange',locate);editor.view.dom.addEventListener(NAVIGATE_OUTLINE_EVENT,locate);return()=>{window.removeEventListener('hashchange',locate);editor.view.dom.removeEventListener(NAVIGATE_OUTLINE_EVENT,locate);cancelAnimationFrame(cancel);clearTimeout(clearTarget);};
+  locate();window.addEventListener('hashchange',locate);editor.view.dom.addEventListener(NAVIGATE_OUTLINE_EVENT,locate);return()=>{window.removeEventListener('hashchange',locate);editor.view.dom.removeEventListener(NAVIGATE_OUTLINE_EVENT,locate);stopScroll?.();clearTimeout(clearTarget);};
  },[editor,noteId]);
 
  async function copyLink(){

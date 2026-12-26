@@ -53,7 +53,7 @@ export function dependencyUsage(packages) {
   const usage = new Map();
   const root = packages[""];
   const buildRoots = new Set(["@tailwindcss/vite", "tailwindcss", "vite", "@vitejs/plugin-react", "esbuild", "shadcn"]);
-  const assetRoots = new Set(["@fontsource-variable/inter", "@fontsource-variable/geist", "@iconify-json/tabler", "tw-animate-css"]);
+  const assetRoots = new Set(["@fontsource-variable/inter", "@fontsource-variable/geist", "@fontsource-variable/jetbrains-mono", "@iconify-json/tabler", "tw-animate-css"]);
   function visit(location, scope) {
     if (!location) return;
     const seen = usage.get(location) ?? new Set();

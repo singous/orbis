@@ -65,6 +65,7 @@ type Repository interface {
 	List(context.Context, Scope, pagination.Page) ([]Record, int64, error)
 	PublishAvatar(context.Context, string, string, int64, WriteObject) (identity.User, error)
 	Avatar(context.Context, string) (Record, error)
+	MemberAvatar(context.Context, Scope, string) (Record, error)
 	ClearAvatar(context.Context, string, int64) (identity.User, error)
 	Cleanup(context.Context, func(context.Context, string) error) (int, error)
 }

@@ -357,7 +357,7 @@ test("the notebook header aligns navigation and keeps the bright create button k
   await expect(page).toHaveURL(/\/documents$/);
 });
 
-test("the notebook panel keeps its white surface and the map controls stay in the bottom corners", async ({ page }) => {
+test("the notebook uses segmented tabs and keeps controls fixed while panning a small map", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("orbis.appearance", "light"));
   await page.setViewportSize({ width: 1410, height: 978 });
   await page.goto(`/collections/${notebooks[0].id}`);
@@ -365,26 +365,34 @@ test("the notebook panel keeps its white surface and the map controls stay in th
   await expect(panel.getByRole("link", { name: notes[0].title, exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const bounds = (await panel.boundingBox())!;
-  const shadow = await panel.evaluate(el => getComputedStyle(el).boxShadow);
-  expect(shadow).not.toBe("none");
-  await panel.hover();
-  await expect(panel).not.toHaveCSS("box-shadow", shadow);
-  await expect(panel).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await page.mouse.move(0, 0);
-  await expect(panel).toHaveCSS("box-shadow", shadow);
+  const tabs = panel.getByRole("tablist", { name: "笔记本视图" });
+  await expect(tabs).toHaveAttribute("data-variant", "default");
+  await expect(tabs.locator("..")).toHaveCSS("border-bottom-width", "0px");
   await panel.getByRole("tab", { name: "脑图" }).click();
   const map = panel.getByRole("region", { name: "笔记本目录脑图" });
   await expect(map).toBeVisible();
-  const hint = panel.getByText(/^默认展示一级/);
+  const hint = panel.getByText(/^拖动画布平移/);
   const controls = panel.getByRole("group", { name: "脑图视图控制" });
   const positions = () => Promise.all([panel.boundingBox(), map.boundingBox(), hint.boundingBox(), controls.boundingBox()]);
   const initial = await positions();
   const [surface, , caption, toolbar] = initial;
   expect(surface).toEqual(bounds);
-  expect(caption!.x).toBe(bounds.x + 32);
-  expect(toolbar!.x + toolbar!.width).toBe(bounds.x + bounds.width - 32);
-  expect(toolbar!.y + toolbar!.height).toBe(bounds.y + bounds.height - 32);
+  expect(caption!.x).toBe(bounds.x);
+  expect(toolbar!.x + toolbar!.width).toBe(bounds.x + bounds.width);
+  expect(toolbar!.y + toolbar!.height).toBe(bounds.y + bounds.height);
   expect(caption!.y + caption!.height / 2).toBe(toolbar!.y + toolbar!.height / 2);
+  await expectMapCentered(map);
+  const origin = await map.evaluate(el => [el.scrollLeft, el.scrollTop]);
+  const frame = (await map.boundingBox())!;
+  await page.mouse.move(frame.x + 50, frame.y + 50);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + 110, frame.y + 90, { steps: 4 });
+  await page.mouse.up();
+  const moved = await map.evaluate(el => [el.scrollLeft, el.scrollTop]);
+  expect(moved[0]).toBeCloseTo(origin[0] - 60, 0);
+  expect(moved[1]).toBeCloseTo(origin[1] - 40, 0);
+  expect(await positions()).toEqual(initial);
+  await controls.getByRole("button", { name: "重置脑图视图" }).click();
   await expectMapCentered(map);
   await map.getByRole("button", { name: /展开脑图分支/ }).click();
   await expect(map.getByRole("link", { name: notes[1].title })).toBeVisible();
@@ -544,25 +552,27 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
     await expect(cover).toBeVisible();
     await expect(cover.getByRole("link", { name: "开始使用", exact: true })).toBeVisible();
     const notebook = await cover.evaluate(element => {
-      const css = getComputedStyle(element);
-      const title = element.querySelector(".page-title")!;
       const header = element.querySelector(".notebook-page-header")!;
-      const intro = element.querySelector(".notebook-home-intro")!;
-      return { padding: css.padding, radius: css.borderRadius, titleSize: getComputedStyle(title).fontSize, headerMargin: getComputedStyle(header).marginBottom, introMargin: getComputedStyle(intro).marginBottom, rowHeight: element.querySelector(".document-main-row")!.getBoundingClientRect().height };
+      const title = element.querySelector(".page-title")!;
+      const artwork = header.querySelector("img[alt='']")!.getBoundingClientRect();
+      return {
+        radius: getComputedStyle(header).borderRadius,
+        titleSize: getComputedStyle(title).fontSize,
+        artworkWidth: artwork.width,
+        rowHeight: element.querySelector(".document-main-row")!.getBoundingClientRect().height,
+      };
     });
     const backdrop = page.locator(".notebook-home");
     await expect(backdrop).toHaveCSS("padding", width === 390 ? "12px" : "0px 28px 28px");
     if (width === 1280) expect((await cover.boundingBox())!.y).toBe(68);
-    expect(notebook.padding).toBe(width === 390 ? "20px" : "32px");
     if (theme === "light") {
-      await expect(backdrop).toHaveCSS("background-color", "rgb(242, 244, 247)");
-      await expect(cover).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(backdrop).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(cover.locator(".notebook-page-header")).toHaveCSS("background-color", "rgb(244, 244, 245)");
     }
     expect(parseFloat(notebook.radius)).toBeGreaterThan(0);
-    expect(notebook.titleSize).toBe(width === 390 ? "24px" : "28px");
-    expect(notebook.headerMargin).toBe("28px");
-    expect(notebook.introMargin).toBe("28px");
-    expect(notebook.rowHeight).toBeGreaterThanOrEqual(24);
+    expect(notebook.titleSize).toBe(width === 390 ? "24px" : "26px");
+    expect(notebook.artworkWidth > 0).toBe(width === 1280);
+    expect(notebook.rowHeight).toBeGreaterThanOrEqual(44);
     const disclosure = cover.getByRole("button", { name: /子目录 开始使用/ });
     const expanded = await disclosure.getAttribute("aria-expanded");
     await disclosure.click();

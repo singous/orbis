@@ -13,7 +13,7 @@ function fixture(t, license = "MIT") {
   const root = mkdtempSync(path.join(tmpdir(), "orbis-license-fixture-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const write = (file, content) => { mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); writeFileSync(path.join(root, file), typeof content === "string" ? content : JSON.stringify(content)); };
-  const assets = ["@fontsource-variable/inter", "@fontsource-variable/geist", "tw-animate-css", "shadcn", "lucide-react", "@gravity-ui/icons", "@iconify-json/tabler", "@remixicon/react"];
+  const assets = ["@fontsource-variable/inter", "@fontsource-variable/geist", "@fontsource-variable/jetbrains-mono", "tw-animate-css", "shadcn", "lucide-react", "@gravity-ui/icons", "@iconify-json/tabler", "@remixicon/react"];
   const packages = Object.fromEntries(["example", ...assets].map(name => [`node_modules/${name}`, { version: "1.0.0", license: name === "example" ? license : "MIT", integrity: "sha512-Zml4dHVyZQ==", resolved: `https://example.com/${name}.tgz` }]));
   write("frontend/package-lock.json", { packages: { "": { dependencies: Object.fromEntries(["example", ...assets].map(name => [name, "1.0.0"])) }, ...packages } });
   for (const [location, entry] of Object.entries(packages)) { write(`frontend/${location}/package.json`, entry); write(`frontend/${location}/LICENSE`, "Fixture license and copyright\n"); }
@@ -231,13 +231,13 @@ test("an approved permissive inventory produces a readable distribution bundle",
   assert.equal(readFileSync(path.join(root, "frontend/dist/licenses/LICENSE"), "utf8"), "Project license\n");
   assert.ok(readFileSync(path.join(root, "frontend/dist/licenses/THIRD_PARTY_NOTICES.md"), "utf8").includes("Locked npm components"));
   assert.ok(JSON.parse(readFileSync(path.join(root, "frontend/dist/licenses/licenses/npm-manifest.json"), "utf8")).packages.length > 0);
-  assert.equal(JSON.parse(readFileSync(path.join(root, "frontend/dist/licenses/index.json"), "utf8")).assets.length, 8);
+  assert.equal(JSON.parse(readFileSync(path.join(root, "frontend/dist/licenses/index.json"), "utf8")).assets.length, 9);
   const bundle = path.join(root, "frontend/dist/licenses");
   assert.equal(verifyLicenseBundle(bundle).sourceRevision, "a".repeat(40));
   const html = readFileSync(path.join(bundle, "index.html"), "utf8");
   assert.match(html, /开源许可/);
   assert.ok(html.includes(`https://github.com/singous/orbis/archive/${"a".repeat(40)}.tar.gz`));
-  assert.ok(existsSync(path.join(bundle, "frontend/public/licenses/inter-OFL-1.1.txt")));
+  assert.ok(existsSync(path.join(bundle, "frontend/public/licenses/jetbrains-mono-OFL-1.1.txt")));
   assert.ok(existsSync(path.join(bundle, "frontend/packages/ui/ui.registry.json")));
 });
 
@@ -312,7 +312,7 @@ test("tooling review and missing text remain visible without blocking the static
   const bundle = path.join(root, "frontend/dist/licenses");
   assert.deepEqual(JSON.parse(readFileSync(path.join(bundle, "licenses/reviews.json"), "utf8")), reviews);
   assert.equal(JSON.parse(readFileSync(path.join(bundle, "licenses/pending-review-summary.json"), "utf8")).toolingIssues.length, 2);
-  assert.equal(verifyLicenseBundle(bundle).packages, 11);
+  assert.equal(verifyLicenseBundle(bundle).packages, 12);
 });
 
 test("runtime and asset license gaps still block their frontend distribution", async t => {
@@ -334,14 +334,14 @@ test("runtime and asset license gaps still block their frontend distribution", a
   await t.test("asset assessment", t => {
     const { root, write, run } = fixture(t);
     const lock = JSON.parse(readFileSync(path.join(root, "frontend/package-lock.json"), "utf8"));
-    lock.packages["node_modules/@fontsource-variable/inter"].license = "MPL-2.0";
+    lock.packages["node_modules/@fontsource-variable/jetbrains-mono"].license = "MPL-2.0";
     write("frontend/package-lock.json", lock);
-    write("frontend/node_modules/@fontsource-variable/inter/package.json", lock.packages["node_modules/@fontsource-variable/inter"]);
+    write("frontend/node_modules/@fontsource-variable/jetbrains-mono/package.json", lock.packages["node_modules/@fontsource-variable/jetbrains-mono"]);
     const generated = run();
     assert.equal(generated.status, 0, generated.stderr);
     const result = run("--check", "--release");
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /License assessment pending: @fontsource-variable\/inter@1.0.0/);
+    assert.match(result.stderr, /License assessment pending: @fontsource-variable\/jetbrains-mono@1.0.0/);
   });
 });
 

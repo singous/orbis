@@ -274,6 +274,8 @@ func New(deps Dependencies) (*gin.Engine, error) {
 	scope.POST("/ownership-transfers/:transfer_id/cancel", h.cancelOwnership)
 	scope.GET("/members", h.members)
 	scope.GET("/mail-status", h.mailStatus)
+	scope.GET("/members/:user_id/avatar", h.memberAvatar)
+	scope.HEAD("/members/:user_id/avatar", h.memberAvatar)
 	scope.PATCH("/members/:user_id", h.changeMember)
 	scope.DELETE("/members/:user_id", h.removeMember)
 	scope.GET("/collection-groups", h.groups)
@@ -355,7 +357,7 @@ func (h *handler) requestContext() gin.HandlerFunc {
 		c.Header("X-Request-ID", requestID)
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("Cache-Control", "no-store")
-		if c.FullPath() == "/api/v1/me/avatar" || c.FullPath() == "/api/v1/workspaces/:workspace_id/assets/:asset_id/content" || c.FullPath() == "/api/v1/workspaces/:workspace_id/quick-note-assets/:asset_id/content" {
+		if c.FullPath() == "/api/v1/me/avatar" || c.FullPath() == "/api/v1/workspaces/:workspace_id/members/:user_id/avatar" || c.FullPath() == "/api/v1/workspaces/:workspace_id/assets/:asset_id/content" || c.FullPath() == "/api/v1/workspaces/:workspace_id/quick-note-assets/:asset_id/content" {
 			secureContentHeaders(c)
 		}
 		ctx := c.Request.Context()

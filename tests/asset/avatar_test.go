@@ -298,3 +298,42 @@ func TestAvatarPublicationRollbackRetainsPreviousImage(t *testing.T) {
 		t.Fatal("cleanup removed the active avatar or retained failed bytes")
 	}
 }
+
+func TestMemberAvatarRequiresBothMemberships(t *testing.T) {
+	env := testenv.New(t)
+	owner, wid := env.Owner(t)
+	viewer := addMember(t, env, wid, "avatar-viewer@example.test", "viewer")
+	outsider := env.AddUser(t, "avatar-outsider@example.test")
+	base := "/api/v1/workspaces/" + wid + "/members"
+	img := base + "/" + owner.User.ID + "/avatar"
+	uploadResult, err := upload(env, "PUT", "/api/v1/me/avatar?expected_version=1", owner.AccessToken, "avatar.png", "image/png", imageBytes(t))
+	current := testenv.Decode[avatarUser](t, requireResult(t, uploadResult, err, 200))
+	members := testenv.Decode[struct {
+		Items []struct {
+			UserID string  `json:"user_id"`
+			Avatar *string `json:"avatar_asset_id"`
+		} `json:"items"`
+	}](t, env.Call(t, "GET", base, viewer.AccessToken, nil, 200))
+	found := false
+	for _, m := range members.Items {
+		if m.UserID == owner.User.ID && m.Avatar != nil && *m.Avatar == *current.AvatarAssetID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("member avatar marker was missing")
+	}
+	own := download(t, env, "GET", "/api/v1/me/avatar", owner.AccessToken, nil, 200)
+	other := download(t, env, "GET", img, viewer.AccessToken, nil, 200)
+	if !bytes.Equal(own.Body, other.Body) || other.Header.Get("Cache-Control") != "no-store" {
+		t.Fatal("wrong avatar or cache policy")
+	}
+	download(t, env, "HEAD", img, viewer.AccessToken, nil, 200)
+	download(t, env, "GET", base+"/"+outsider.User.ID+"/avatar", owner.AccessToken, nil, 404)
+	download(t, env, "GET", img, outsider.AccessToken, nil, 404)
+	download(t, env, "GET", img, "", nil, 401)
+	if err := env.DB.Exec("DELETE FROM workspace_members WHERE workspace_id=? AND user_id=?", wid, viewer.User.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	download(t, env, "GET", img, viewer.AccessToken, nil, 404)
+}

@@ -47,12 +47,11 @@ export function HomeHeader({ onSearch }: { onSearch?: (keyword: string) => void 
 }
 
 export function HomeGrid({ className, ...props }: ComponentProps<"div">) {
-  return <div {...props} className={cn("home-grid grid grid-cols-1 gap-4 @min-[44rem]/home:gap-y-7 @min-[44rem]/home:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[57rem]/home:grid-cols-[minmax(0,1.39fr)_minmax(0,1fr)]", className)} />;
+  return <div {...props} className={cn("home-grid grid grid-cols-1 gap-4 @min-[44rem]/home:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[57rem]/home:grid-cols-[minmax(0,1.39fr)_minmax(0,1fr)]", className)} />;
 }
 
-export function HomeCard({ className, plain, ...props }: ComponentProps<"section"> & { plain?: boolean }) {
-  const surface = plain ? "home-card min-w-0 @max-[44rem]/home:pt-3" : homeCardClassName;
-  return <section {...props} className={cn(surface, className)} />;
+export function HomeCard({ className, ...props }: ComponentProps<"section">) {
+  return <section {...props} className={cn(homeCardClassName, className)} />;
 }
 
 export function HomeCardHeading({ title, description, actions, className }: { title: string; description?: string; actions?: ReactNode; className?: string }) {

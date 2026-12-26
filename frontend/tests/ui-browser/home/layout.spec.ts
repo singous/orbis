@@ -21,9 +21,13 @@ test("light desktop keeps primary actions black and uses the gradient only for t
   await expect(welcome).toHaveCSS("background-image", /linear-gradient/);
   await expect(welcome).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   await expect(welcome).toHaveCSS("background-repeat", /^(no-repeat, )*no-repeat$/);
+  for (const card of await page.locator(".home-grid > .home-card").all()) {
+    await expect(card).toHaveCSS("background-color", "rgb(252, 252, 253)");
+  }
   for (const name of ["最近编辑", "灵感足迹"]) {
     const section = page.getByRole("region", { name, exact: true });
-    await expect(section).toHaveCSS("box-shadow", "none");
+    await expect(section).not.toHaveCSS("box-shadow", "none");
+    await expect(section).toHaveCSS("padding", "24px");
     await expect(section).toHaveCSS("background-image", "none");
   }
   await expect(page.locator(".home-notebook")).toHaveCount(3);
@@ -73,6 +77,11 @@ for (const theme of ["light", "dark"]) for (const forcedColors of ["none", "acti
       metrics.push(focus);
     }
     expect(metrics).toHaveLength(9);
+    if (forcedColors === "active") {
+      const editor = page.getByRole("textbox", { name: "随手记正文" });
+      await editor.focus();
+      await expect(editor).toHaveCSS("outline-style", "solid");
+    }
     await info.attach("home-link-focus", { body: JSON.stringify({ theme, forcedColors, links: metrics }, null, 2), contentType: "application/json" });
   });
 }
@@ -84,7 +93,11 @@ for (const theme of ["light", "dark"]) for (const width of [1280, 390]) {
     await page.goto("/home");
     await expect(page.locator(".home-document-row")).toHaveCount(3);
     const composer = page.getByRole("region", { name: "快速记录" });
-    await composer.getByRole("textbox", { name: "随手记正文" }).fill("Home layout draft");
+    const editor = composer.getByRole("textbox", { name: "随手记正文" });
+    await editor.fill("Home layout draft");
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveCSS("outline-style", "none");
+    await expect(composer).toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
     await composer.getByRole("button", { name: "添加标签", exact: true }).click();
     await page.locator(".quick-note-tag-options").getByRole("button", { name: "设计", exact: true }).click();
     await composer.getByRole("button", { name: "添加标签", exact: true }).click();

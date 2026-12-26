@@ -1,11 +1,12 @@
 import { Separator } from "@orbis/ui/separator";
 import { cn } from "@orbis/ui/cn";
 import { sheetMenuClassName, sheetMenuActionClassName } from "./sheet-chrome";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns3, Copy, FileInput, Filter, Group, LayoutGrid, Pencil, Table2, Trash2 } from "@orbis/ui/icons";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns3, Copy, FileInput, Filter, Group, SquareKanban, Pencil, Table2, Trash2 } from "@orbis/ui/icons";
 import { Fragment } from "react";
 import { releaseFeatures } from "../../shared/release-features";
 import { Button } from "@orbis/ui/button";
 import { Popover, type Anchor } from "./Popover";
+import { canGroup } from "./grouping";
 import { COLORS, KINDS, type Field, type View } from "./model";
 
 export type SheetMenu = { anchor: Anchor } & (
@@ -15,6 +16,7 @@ export type SheetMenu = { anchor: Anchor } & (
 );
 
 type Props = {
+  viewKind?: View["kind"];
   menu: SheetMenu;
   busy: boolean;
   fieldCount: number;
@@ -30,7 +32,7 @@ type Props = {
 };
 
 /** Present menu choices; the workspace owns mutations and navigation. */
-export function SheetWorkspaceMenu({ menu, busy, fieldCount, visibleFieldCount, viewCount,
+export function SheetWorkspaceMenu({ viewKind = "grid", menu, busy, fieldCount, visibleFieldCount, viewCount,
   onClose, onRename, onDuplicate, onDelete, onAdd, onColor, onFieldAction }: Props) {
   return (
     <Popover
@@ -66,7 +68,7 @@ export function SheetWorkspaceMenu({ menu, busy, fieldCount, visibleFieldCount, 
                 {kind === "grid" ? (
                   <Table2 size={15} />
                 ) : kind === "kanban" ? (
-                  <LayoutGrid size={15} />
+                  <SquareKanban size={15} />
                 ) : (
                   <FileInput size={15} />
                 )}
@@ -138,7 +140,7 @@ export function SheetWorkspaceMenu({ menu, busy, fieldCount, visibleFieldCount, 
               key={item.id}
               disabled={
                 busy ||
-                (item.id === "group" && menu.field.kind !== "select") ||
+                (item.id === "group" && !canGroup(menu.field.kind, viewKind)) ||
                 (item.id === "filter" && (KINDS[menu.field.kind].system || KINDS[menu.field.kind].multiple)) ||
                 (["asc", "desc", "duplicates"].includes(item.id) &&
                   KINDS[menu.field.kind].multiple) ||

@@ -44,13 +44,14 @@ export function CommandInput({ listId, activeId, children, ...props }: CommandIn
       <Search aria-hidden="true" size={workspace ? 20 : 18} className={cn("shrink-0", !workspace && "text-muted-foreground")} />
       <Input
         {...props}
+        variant="embedded"
         role="combobox"
         aria-controls={listId}
         aria-expanded="true"
         aria-activedescendant={activeId}
         className={cn(
-          "min-w-0 flex-1 rounded-none bg-transparent px-0 focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden",
-          workspace && "h-9 border-0 text-foreground caret-info-foreground md:text-base",
+          "min-w-0 flex-1 px-0 [&::-webkit-search-cancel-button]:hidden",
+          workspace && "h-9 text-foreground caret-info-foreground md:text-base",
         )}
       />
       {children}

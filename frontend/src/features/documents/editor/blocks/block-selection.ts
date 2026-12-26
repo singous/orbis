@@ -64,7 +64,11 @@ export const OrbisBlockSelection = Extension.create({
           continue;
         }
         additions.push(Decoration.node(entry.pos, entry.pos + entry.node.nodeSize, {
-          class: [isSelected ? 'orbis-block-selected' : '', isTarget ? 'orbis-block-target' : ''].filter(Boolean).join(' '),
+          class: [
+            isSelected && 'orbis-block-selected',
+            isTarget && 'orbis-block-target',
+            isTarget && !isSelected && entry.node.type.name === 'heading' && 'motion-safe:before:animate-ob-heading-locate',
+          ].filter(Boolean).join(' '),
           ...(isSelected ? {'data-orbis-selected':'true'} : {}),
           ...(isTarget ? {'data-orbis-target':'true'} : {}),
         }, { blockId: entry.id, selected: isSelected, target: isTarget }));

@@ -13,17 +13,16 @@ import {DocumentCopyContext,type DocumentCopyPort} from "./blocks/block-copy-con
 import {indexBlocks} from "./blocks/block-tree";
 import { LoadingState } from "../../../shared/ui/LoadingState";
 import { TableHostContext, replaceTableBlock, type TableHost,type PendingTableWriter } from "../../data-tables/context";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@orbis/ui/dropdown-menu";
 import { Button } from "@orbis/ui/button";
 import { DocumentBreadcrumb, DocumentEditorHeading } from "./DocumentEditorHeading";
 import { DocumentFormatToolbar } from "./DocumentFormatToolbar";
 
-import { Archive, MoreHorizontal, Download, MessageSquare, RefreshCw, RotateCcw } from "../../../shared/ui/icons";
+import { Download, RefreshCw, RotateCcw } from "../../../shared/ui/icons";
 import { Component, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useStore } from "zustand";
 
-import { ShareButton } from "../../sharing/ShareButton";
+import { DocumentTools } from "./DocumentTools";
 import { ApiError } from "../../../shared/api/api-client";
 import { authStore } from "../../../shared/auth/auth-store";
 import { DocumentAccessContext, useOptionalAuthRequest } from "../../../shared/auth/use-auth-request";
@@ -537,15 +536,19 @@ export function LegacyDocumentEditorPage() {
 
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (editorErrorRef.current || (coordinatorRef.current && coordinatorRef.current.state !== "saved") || restoringRef.current || archivingRef.current) {
+      const coordinator = coordinatorRef.current;
+      // 上一笔写入可能晚于下一次输入完成，只认可最新版本的本机草稿。
+      const localDraftSaved = coordinator?.manualCommit && coordinator.state === "dirty" && !writerRef.current?.pending &&
+        checkpoints.status.status === "saved" && checkpoints.status.sequence === checkpoints.controller.sequence;
+      if (editorErrorRef.current || (coordinator && coordinator.state !== "saved" && !localDraftSaved) || restoringRef.current || archivingRef.current) {
         event.preventDefault();
-        if (coordinatorRef.current?.manualCommit) void checkpoints.controller.flush().catch(reportError);
-        else if (coordinatorRef.current?.state === "dirty") void coordinatorRef.current.flush();
+        if (coordinator?.manualCommit) void checkpoints.controller.flush().catch(reportError);
+        else if (coordinator?.state === "dirty") void coordinator.flush();
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, []);
+  }, [checkpoints.controller]);
 
   const resourceUnavailable =
     isUnavailableResourceError(noteQuery.error) ||
@@ -781,27 +784,16 @@ export function LegacyDocumentEditorPage() {
         state={editorDraft ? (canEdit ? saveState : "readonly") : contentQuery.isError ? "error" : "loading"}
         label={editorDraft ? (canEdit ? checkpointCopy ?? undefined : undefined) : contentQuery.isError ? "读取失败" : undefined}
       />
-      {canEdit && noteQuery.data?.private_commits ? <Button size="sm" disabled={!editorDraft || editorBusy || !coordinatorRef.current?.hasUnsavedChanges || saveState === "saving" || saveState === "conflict"} onClick={() => { const current = coordinatorRef.current; if (current) void flushCurrentDraft(current, true).catch(reportError); }}>提交更改</Button> : null}
-      {noteQuery.data && (canUseWorkspaceActions || noteQuery.data.collaborator_access?.view) ? (releaseFeatures.documentSharing ? <ShareButton collaborators={noteQuery.data.collaborator_access?.view} publicSharing={canUseWorkspaceActions} notebookId={noteQuery.data.notebook_id!} noteId={noteId} title={draft?.title || noteQuery.data.title} /> : null) : null}
-      {releaseFeatures.documentCollaboration && (
-        <Button ref={discussion.triggerRef} type="button" size="icon" variant="secondary"
-          title="评论与历史" aria-label="评论与历史" aria-haspopup="dialog" aria-expanded={discussion.isOpen}
-          disabled={!draft || archiving} onClick={() => discussion.open()}>
-          <MessageSquare aria-hidden="true" size={16} />
-        </Button>
-      )}
-      {canUseWorkspaceActions ? <DropdownMenu>
-        <DropdownMenuTrigger disabled={!draft || editorBusy} render={<Button  type="button"  aria-label="更多文档操作" variant="secondary" size="icon"><MoreHorizontal aria-hidden="true" size={18} /></Button>} />
-        <DropdownMenuContent size="sm" align="end" className="document-actions-popover" sideOffset={6} aria-label="文档操作">
-          <DropdownMenuItem label="归档文档" disabled={!draft || editorBusy} onClick={() => { void handleArchive(); }}><Archive aria-hidden="true" size={16} /><span>归档文档</span></DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu> : null}
+      {canEdit && noteQuery.data?.private_commits ? <Button size="sm" className="h-8" disabled={!editorDraft || editorBusy || !coordinatorRef.current?.hasUnsavedChanges || saveState === "saving" || saveState === "conflict"} onClick={() => { const current = coordinatorRef.current; if (current) void flushCurrentDraft(current, true).catch(reportError); }}>提交更改</Button> : null}
+      <DocumentTools note={noteQuery.data} title={draft?.title ?? ""} discussion={discussion}
+        discussionDisabled={!draft || archiving} archiveDisabled={!draft || editorBusy}
+        canUseWorkspaceActions={canUseWorkspaceActions} onArchive={() => { void handleArchive(); }} />
     </div>
   );
 
   return (
     <DocumentShell editorLayout pendingFormat={canEdit && !contentQuery.isError ? <DocumentFormatToolbar /> : undefined} breadcrumb={breadcrumb} toolbar={toolbar} notebookId={noteQuery.data?.notebook_id} activeNoteId={noteId}>
-      <EditorLayout outlineStore={outlineStore} loadOutlineContent={editorDraft ? loadCompleteContent : undefined} pending={!editorDraft && !contentQuery.isError}>
+      <EditorLayout commentToggle={discussion.commentToggle} comments={discussion.rail && { ...discussion.rail, currentUserId: currentUserId, canManage: canEdit }} outlineStore={outlineStore} loadOutlineContent={editorDraft ? loadCompleteContent : undefined} pending={!editorDraft && !contentQuery.isError}>
         <article className={editorCanvasClassName}>
           <DocumentEditorHeading title={title} updatedAt={noteQuery.data?.updated_at_ms}
             description={!canEdit ? "只读访问" : noteQuery.data?.private_commits ? "草稿自动保存到本机，提交后协作者可见" : "停手后自动保存"}

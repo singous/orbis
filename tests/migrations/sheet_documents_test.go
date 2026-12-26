@@ -67,3 +67,63 @@ func TestSheetDocumentUpgradePreservesExistingTableRecords(t *testing.T) {
 	}
 	env.Call(t, "GET", base+"/documents/"+original.ID, owner.AccessToken, nil, 200)
 }
+
+func TestSheetRanksRoundTripPreservesOrderAndAppend(t *testing.T) {
+	env := testenv.New(t)
+	owner, wid := env.Owner(t)
+	base := "/api/v1/workspaces/" + wid
+	collection := testenv.Decode[struct{ ID string }](t, env.Call(t, "POST", base+"/collections", owner.AccessToken, map[string]any{"title": "Sheets"}, 201))
+	table := testenv.Decode[sheet.Sheet](t, env.Call(t, "POST", base+"/sheets", owner.AccessToken, sheet.Create{ID: uuid.NewString(), CollectionID: collection.ID, Title: "Ranks"}, 201))
+	changes := base + "/sheets/" + table.ID + "/changes"
+	ids := []string{}
+	for range 4 {
+		id := uuid.NewString()
+		patch := sheet.Patch{ID: id}
+		if len(ids) > 0 {
+			patch.BeforeID = ids[0]
+		}
+		env.Call(t, "POST", changes, owner.AccessToken, sheet.Changes{OperationID: uuid.NewString(), SchemaVersion: 1, Records: []sheet.Patch{patch}}, 200)
+		ids = append([]string{id}, ids...)
+	}
+	path, err := filepath.Abs("../../migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := migrate.New((&url.URL{Scheme: "file", Path: path}).String(), env.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if a, b := m.Close(); a != nil || b != nil {
+			t.Errorf("close migrations: %v %v", a, b)
+		}
+	})
+	for _, version := range []uint{33, 34} {
+		if err := m.Migrate(version); err != nil {
+			t.Fatal(err)
+		}
+		next := uuid.NewString()
+		if err := env.DB.Exec("INSERT INTO sheet_records(sheet_id,id,version,values,created_at_ms,updated_at_ms) VALUES(?,?,1,'{}',0,0)", table.ID, next).Error; err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, next)
+		var rows []struct {
+			ID       string
+			Position int64
+		}
+		if err := env.DB.Table("sheet_records").Select("id,position").Where("sheet_id=?", table.ID).Order("position,id").Find(&rows).Error; err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != len(ids) {
+			t.Fatal("migration lost records")
+		}
+		for i, r := range rows {
+			if ids[i] != r.ID || (i > 0 && r.Position <= rows[i-1].Position) {
+				t.Fatalf("migration to %d changed order or reused rank", version)
+			}
+		}
+		if version == 34 && rows[1].Position-rows[0].Position <= 1 {
+			t.Fatal("no gap after upgrade")
+		}
+	}
+}

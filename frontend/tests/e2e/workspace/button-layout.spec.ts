@@ -83,9 +83,9 @@ test("workspace actions retain usable native sizing and notebook headings retain
     const geometry = await heading.evaluate((element) => {
       const copy = element.parentElement!;
       const identity = copy.parentElement!;
-      const header = element.closest("header")!;
+      const home = element.closest("article")!;
       const icon = identity.querySelector(".notebook-icon")!;
-      const actions = header.querySelector(".page-actions")!;
+      const actions = home.querySelector(".page-actions")!;
       const copyBox = copy.getBoundingClientRect();
       const titleBox = element.getBoundingClientRect();
       const statsBox = copy.querySelector(".notebook-home-stats")!.getBoundingClientRect();

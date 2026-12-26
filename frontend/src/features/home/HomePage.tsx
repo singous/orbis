@@ -107,7 +107,7 @@ export function HomePage() {
 
         {user && workspace ? <QuickNoteComposer key={`${user.id}:${workspace.id}`} appearance="home" userId={user.id} workspaceId={workspace.id} tags={quickNotes.tags.data?.items ?? []} canEdit={canEdit} onManageTags={() => setTagManager(true)} onSaved={quickNotes.refresh} /> : null}
 
-        <HomeCard plain className="home-recent @min-[44rem]/home:pe-4" aria-label="最近编辑">
+        <HomeCard className="home-recent" aria-label="最近编辑">
           <HomeCardHeading title="最近编辑" actions={<Link className={buttonVariants({ variant: "ghost", size: "sm" })} to="/documents/recent">查看全部<ArrowRight aria-hidden="true" /></Link>} />
           {notesQuery.isPending ? <LoadingState label="正在加载最近文档…" /> : null}
           {notesQuery.isSuccess && !notes.length ? <div className="home-empty flex min-h-[calc(5*var(--ob-control-height-lg))] flex-col items-center justify-center text-muted-foreground"><FileText className="home-ui-icon size-4.5 flex-none" aria-hidden="true" /><p className="mt-3">还没有可继续的文档</p><Link className={buttonVariants({ variant: "ghost" })} to="/documents">从第一个笔记本开始<ArrowRight aria-hidden="true" /></Link></div> : null}

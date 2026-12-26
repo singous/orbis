@@ -1,17 +1,41 @@
-/* 选中与拖动反馈仍须覆盖作者写入的块背景。 */
+/* 选中整块时只铺底色。用同色阴影补出文字周围的留白，不改变换行和手柄位置。 */
 .orbis-tiptap .orbis-block-selected {
-  background-color: color-mix(in srgb, var(--primary) 10%, transparent) !important;
-  outline: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
-  outline-offset: 2px;
-  border-radius: 3px;
+  background-color: var(--info) !important;
 }
-.orbis-tiptap .orbis-block-target {
-  outline: 2px solid color-mix(in srgb, var(--primary) 50%, transparent);
-  outline-offset: 4px;
-  background: color-mix(in srgb, var(--primary) 8%, transparent);
+.orbis-tiptap :is(p, h1, h2, h3, h4, h5, h6).orbis-block-selected {
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px var(--info);
 }
 .orbis-tiptap.is-block-dragging .orbis-block-selected {
-  background-color: color-mix(in srgb, var(--primary) 4%, transparent) !important;
-  outline: none;
   opacity: .5;
+}
+
+/* 块链接与大纲共用定位标记。标题只高亮起始区域，淡出时不影响文字和行内标记。 */
+.orbis-tiptap .orbis-block-target:not(.orbis-block-selected) {
+  background-color: var(--info);
+}
+.orbis-tiptap :is(h1, h2, h3, h4, h5, h6).orbis-block-target:not(.orbis-block-selected) {
+  position: relative;
+  isolation: isolate;
+  overflow-clip-margin: 12px;
+  background-color: transparent;
+}
+.orbis-tiptap :is(h1, h2, h3, h4, h5, h6).orbis-block-target:not(.orbis-block-selected)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset-block: -4px;
+  inset-inline-start: -10px;
+  width: min(100%, 22rem);
+  border-radius: 6px;
+  background: linear-gradient(to right, var(--info) 30%, transparent);
+  box-shadow: inset 3px 0 var(--ob-icon-blue);
+}
+
+@media (forced-colors: active) {
+  .orbis-tiptap :is(.orbis-block-selected, .orbis-block-target) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }

@@ -1,28 +1,27 @@
-import { Separator } from "@orbis/ui/separator";
-import { DocumentBreadcrumb } from "../documents/editor/DocumentEditorHeading";
+import { ResourceDialog } from "../documents/ResourceDialog";
 import { cn } from "@orbis/ui/cn";
-import { sheetActionClassName, sheetWorkspaceClassName, sheetTabClassName, sheetStatusBarClassName } from "./sheet-chrome";
-import { documentHeaderActionsClassName, documentHeaderDividerClassName, documentCommentTriggerClassName } from "../documents/editor/document-chrome";
+import { sheetActionClassName, sheetWorkspaceClassName } from "./sheet-chrome";
+import { documentCommentTriggerClassName } from "../documents/editor/document-chrome";
 import { releaseFeatures } from "../../shared/release-features";
 import { reportError } from "../../shared/api/request-feedback";
+import { showToast } from "../../shared/ui/Toast";
 import { ConfirmAction } from "../../shared/ui/ConfirmAction";
 import { DraftActions } from "../../shared/ui/DraftActions";
 import { Button } from "@orbis/ui/button";
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@orbis/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@orbis/ui/dropdown-menu";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import {
   Archive,
+  BookOpen,
   Copy,
-  FileInput,
-  LayoutGrid,
+  Link2,
   MessageSquare,
   MoreHorizontal,
-  Plus,
-  Table2,
+  Pencil,
   X,
 } from "@orbis/ui/icons";
-import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   useNavigate,
   useSearchParams,
@@ -33,9 +32,13 @@ import { newUUID } from "../../shared/ids";
 import { preparePendingNavigation } from "../../shared/navigation/pending-navigation";
 
 import { EmbeddedSurface } from "../../shared/ui/EmbeddedSurface";
-import { Input } from "@orbis/ui/input";
 import { DocumentSaveStatus, type DocumentStatusState } from "../documents/editor/DocumentSaveStatus";
 import { SheetLoading } from "./SheetLoading";
+import { groupBy } from "./grouping";
+import { SheetSummary } from "./SheetSummary";
+import { SheetViewPanels } from "./SheetViewPanels";
+import { SheetViewTabs } from "./SheetViewTabs";
+import { formatNotebookUpdateTime } from "../documents/notebook-update-time";
 import { SheetRecordToolbar } from "./SheetRecordToolbar";
 import type { Note } from "../../shared/api/schemas";
 import { createNotebookSidebar } from "../documents/NotebookSectionMenu";
@@ -45,7 +48,7 @@ import { listMemberChoices } from "../members/api";
 import { ShareButton } from "../sharing/ShareButton";
 import { WorkspaceShell } from "../workspace/WorkspaceShell";
 import { canMutateWorkspaceContent } from "../workspace/capabilities";
-import { CellValue } from "./Cell";
+import { SheetRecordDrawer, type RecordTarget } from "./SheetRecordDrawer";
 import { FieldSettings } from "./FieldSettings";
 import { anchorAt, type Anchor } from "./Popover";
 import { SheetBoard } from "./SheetBoard";
@@ -58,7 +61,6 @@ import {
   newView,
   type Field,
   type Form,
-  type Row,
   type View,
 } from "./model";
 import { SheetWorkspaceMenu, type SheetMenu } from "./SheetWorkspaceMenu";
@@ -70,6 +72,21 @@ const DocumentComments = lazy(() =>
     default: m.DocumentComments,
   })),
 );
+
+// 分组请求各自完成时只更新状态图标，避免触发整个工作区和每张卡片重绘。
+function SheetSaveStatus({ state, label, boardKey }: {
+  state: DocumentStatusState;
+  label?: string;
+  boardKey?: ReturnType<typeof sheetBoardQueryKey>;
+}) {
+  const loading = useIsFetching({
+    queryKey: boardKey,
+    predicate: query => !!boardKey && query.state.data === undefined,
+  }) > 0;
+  const showLoading = loading && (state === "saved" || state === "readonly");
+  return <DocumentSaveStatus compact state={showLoading ? "loading" : state}
+    label={label} className="[&.is-saved]:bg-transparent" />;
+}
 
 export function SheetWorkspace({
   id,
@@ -88,13 +105,22 @@ export function SheetWorkspace({
   readOnly?: boolean;
   onViewChange?: (id: string) => void;
 }) {
-  const tabsId = useId();
   const [params, setParams] = useSearchParams(),
     [localView, setLocalView] = useState(initialView),
     [search, setSearch] = useState(""),
     [query, setQuery] = useState("");
   const selectedView = embedded ? localView : (params.get("view") ?? "");
+  const [record, setRecord] = useState<RecordTarget | null>(null);
   const c = useSheet(id, selectedView, query);
+  useEffect(() => setRecord(null), [id, selectedView]);
+  const pendingSwitch = useRef<{ target: string; controller: AbortController } | null>(null);
+  useLayoutEffect(() => {
+    if (pendingSwitch.current?.target === selectedView) pendingSwitch.current = null;
+  }, [selectedView]);
+  useEffect(() => () => {
+    pendingSwitch.current?.controller.abort();
+    pendingSwitch.current = null;
+  }, [id]);
   const workspace = useStore(authStore, state => state.workspace);
   const canEdit = !readOnly && canMutateWorkspaceContent(workspace);
   const [menu, setMenu] = useState<SheetMenu | null>(null),
@@ -109,10 +135,8 @@ export function SheetWorkspace({
       anchor: Anchor;
       fieldID?: string;
     } | null>(null);
-  const [record, setRecord] = useState<Row | null>(null),
-    [rename, setRename] = useState<View | null>(null),
-    [titleEdit, setTitleEdit] = useState(false),
-    [title, setTitle] = useState("");
+  const [rename, setRename] = useState<View | null>(null),
+    [titleEdit, setTitleEdit] = useState(false);
   const members = useQuery({
     queryKey: ["sheet-members", c.auth.workspaceId],
     queryFn: ({ signal }) => listMemberChoices(c.auth, signal),
@@ -121,6 +145,8 @@ export function SheetWorkspace({
   const people = (members.data?.items ?? []).map((m) => ({
     id: m.user_id,
     label: m.display_name || m.email,
+    email: m.email,
+    avatar_asset_id: m.avatar_asset_id,
     color: "gray",
   }));
   useEffect(() => {
@@ -135,7 +161,6 @@ export function SheetWorkspace({
   const userID = useStore(authStore, (s) => s.user?.id ?? "");
   const sheet = c.meta.data,
     view = c.view;
-  const loadingColumns = useIsFetching({ queryKey: sheetBoardQueryKey(c.auth.workspaceId, id, view?.id ?? "") }) > 0;
   const fields = useMemo(
     () =>
       sheet?.definition.fields.map((f) =>
@@ -149,23 +174,26 @@ export function SheetWorkspace({
     <SheetLoading canEdit={canEdit} embedded={embedded}
       title={sheet?.title ?? documentNote?.title}
       notebookId={sheet?.collection_id ?? documentNote?.notebook_id}
-      notebookTitle={notebook.data?.title}
       documentId={sheet?.document_id ?? documentNote?.id}
       onRetry={(c.meta.isError || sheet) ? () => void c.meta.refetch() : undefined}
     />
   );
   const activeForm = releaseFeatures.sheetForms ? c.forms.data?.find((f) => f.id === selectedView) : undefined;
-  const ownedTabs = [
-    ...sheet.definition.views.filter(candidate => candidate.id !== rename?.id).map(candidate => `${tabsId}-${candidate.id}`),
-    ...(releaseFeatures.sheetForms ? c.forms.data ?? [] : []).map(form => `${tabsId}-${form.id}`),
-  ];
   const fail = (error: unknown) => {
     reportError(error);
     c.setError(error instanceof Error ? error.message : String(error));
   };
   function choose(id: string) {
-    void preparePendingNavigation()
+    // activateOnFocus 的聚焦和点击可能先于路由提交，合并同一目标的两次通知。
+    if (pendingSwitch.current?.target === id) return;
+    pendingSwitch.current?.controller.abort();
+    pendingSwitch.current = null;
+    if ((selectedView || view?.id) === id) return;
+    const controller = new AbortController();
+    pendingSwitch.current = { target: id, controller };
+    void preparePendingNavigation(controller.signal)
       .then(() => {
+        if (controller.signal.aborted) return;
         if (embedded) {
           setLocalView(id);
           if (sheet!.definition.views.some((view) => view.id === id))
@@ -173,7 +201,11 @@ export function SheetWorkspace({
         } else setParams({ view: id });
         setMenu(null);
       })
-      .catch(fail);
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        pendingSwitch.current = null;
+        if (!(error instanceof DOMException && error.name === "AbortError")) fail(error);
+      });
   }
   async function saveView(next: View) {
     await preparePendingNavigation();
@@ -240,9 +272,6 @@ export function SheetWorkspace({
   function addRecord() {
     void c.change([{ id: newUUID(), version: 0, values: {} }]).catch(fail);
   }
-  function openRecord(row: Row) {
-    setRecord(row);
-  }
   function fieldAction(action: string, field: Field, anchor: Anchor) {
     setMenu(null);
     const index = sheet!.definition.fields.findIndex((f) => f.id === field.id);
@@ -286,36 +315,11 @@ export function SheetWorkspace({
         sorts: [{ field_id: field.id, descending: action === "desc" }],
       }).catch(fail);
     if (action === "group")
-      void saveView({ ...view!, group_field_id: field.id }).catch(fail);
+      void saveView(groupBy(view!, field.id)).catch(fail);
     if (action === "filter") setSettings({ mode: "filter", anchor, fieldID: field.id });
   }
-  const breadcrumb = (
-    <DocumentBreadcrumb notebookId={sheet.collection_id} notebookTitle={notebook.data?.title} title={sheet.title}>
-      {titleEdit ? (
-        <Input autoFocus className="w-[min(340px,40vw)]" aria-label="数据表名称" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") setTitleEdit(false);
-          }} onBlur={() => {
-            setTitleEdit(false);
-            if (title.trim() && title !== sheet.title)
-              void c.update({ ...sheet, title }).catch(fail);
-          }} />
-      ) : (
-        <Button
-          size="sm"
-          className={cn(sheetActionClassName, "sheet-title max-w-[440px] justify-start overflow-hidden text-ellipsis text-foreground [@media(max-width:760px)]:max-w-[200px]")}
-          disabled={!canEdit}
-          onClick={() => {
-            setTitle(sheet.title);
-            setTitleEdit(true);
-          }} variant="ghost"
-        >
-          {sheet.title}
-        </Button>
-      )}
-    </DocumentBreadcrumb>
-  );
-  const draftActions = c.hasPending ? <DraftActions><section><h3 className="mb-2 text-sm font-semibold">当前修改</h3>
+  // 仅未能确认的草稿需要恢复入口。正常写入过程中只显示固定宽度的保存图标。
+  const draftActions = c.hasPending && !c.busy ? <DraftActions><section><h3 className="mb-2 text-sm font-semibold">当前修改</h3>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 size="sm"
@@ -347,16 +351,28 @@ export function SheetWorkspace({
           </section></DraftActions> : null;
   const recordStatus = !activeForm && c.pages.isError ? "读取记录失败" : undefined;
   const saveStatus: DocumentStatusState = c.error ? "error"
-    : c.busy ? "saving"
+    : c.saving ? "saving"
     : c.hasPending || cellDirty ? "dirty"
     : recordStatus ? "error"
-    : !activeForm && (c.pages.isPending || c.pages.isFetching || loadingColumns) ? "loading"
+    : !activeForm && (c.pages.isLoading || (view.kind === "kanban" && c.stats.isLoading)) ? "loading"
     : canEdit ? "saved"
     : "readonly";
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      showToast({ title: "链接已复制", tone: "success" });
+    } catch (error) {
+      reportError(error);
+    }
+  }
   const actions = (
-    <div className={documentHeaderActionsClassName}>{draftActions}
-      <DocumentSaveStatus state={saveStatus} label={c.error ? undefined : recordStatus} />
-      <Separator orientation="vertical" className={documentHeaderDividerClassName} aria-hidden="true" />
+    <div className="sheet-header-actions flex shrink-0 items-center gap-1 text-muted-foreground">{draftActions}
+      <SheetSaveStatus state={saveStatus} label={c.error ? undefined : recordStatus}
+        boardKey={!activeForm && view.kind === "kanban" ? sheetBoardQueryKey(c.auth.workspaceId, id, view.id) : undefined} />
+      {!releaseFeatures.boardAndSheetSharing && (
+        <Button variant="ghost" size="icon" className="max-[768px]:hidden" aria-label="复制链接"
+          onClick={copyLink} title="复制当前视图链接"><Link2 /></Button>
+      )}
       {canEdit && (
         (releaseFeatures.boardAndSheetSharing ? <ShareButton
           notebookId={sheet.collection_id}
@@ -379,7 +395,18 @@ export function SheetWorkspace({
           <MoreHorizontal size={18} />
         </Button>} />
         <DropdownMenuContent size="sm" align="end" className="document-actions-popover" aria-label="文档操作">
-          <DropdownMenuItem label="复制链接" onClick={() => { void navigator.clipboard.writeText(location.href).catch(fail); }}>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="grid max-w-64 gap-1">
+              <span className="truncate text-sm text-foreground" title={sheet.title}>{sheet.title}</span>
+              <time dateTime={new Date(sheet.updated_at_ms).toISOString()}>最近修改 {formatNotebookUpdateTime(sheet.updated_at_ms)}</time>
+            </DropdownMenuLabel>
+            <DropdownMenuItem label="打开笔记本" icon={<BookOpen />} description={notebook.data?.title}
+              onClick={() => navigate(`/collections/${sheet.collection_id}`)}>打开笔记本</DropdownMenuItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          {canEdit && <DropdownMenuItem label="重命名数据表" icon={<Pencil />} disabled={c.busy || c.hasPending}
+            onClick={() => setTitleEdit(true)}>重命名数据表</DropdownMenuItem>}
+          <DropdownMenuItem label="复制链接" onClick={copyLink}>
             <Copy size={15} /><span>复制链接</span>
           </DropdownMenuItem>
           {canEdit && <DropdownMenuItem label="归档文档" disabled={c.busy || c.hasPending || archiveNote.isPending} onClick={() => {
@@ -396,103 +423,47 @@ export function SheetWorkspace({
       </DropdownMenu>
     </div>
   );
+  const viewTabs = (
+    <SheetViewTabs
+      views={sheet.definition.views}
+      forms={releaseFeatures.sheetForms ? c.forms.data : undefined}
+      activeId={activeForm?.id ?? view.id}
+      editable={canEdit}
+      rename={rename}
+      onRename={setRename}
+      onSaveName={next => void saveView(next).then(() => setRename(null)).catch(fail)}
+      onOrder={c.busy || c.hasPending ? undefined : async views => {
+        await preparePendingNavigation();
+        // A URL without a view selects the first tab. Pin its current identity
+        // before changing the order, without adding a browser history entry.
+        if (selectedView !== view.id && !activeForm && views[0].id !== view.id) {
+          if (embedded) setLocalView(view.id);
+          else {
+            const next = new URLSearchParams(params);
+            next.set("view", view.id);
+            setParams(next, { replace: true });
+          }
+        }
+        return c.update({ ...sheet, definition: { ...sheet.definition, views } });
+      }}
+      onSelect={choose}
+      onIntent={c.prefetchView}
+      onMenu={setMenu}
+      status={embedded ? (!canEdit ? "只读" : c.error ? "保存失败" : c.saving ? "保存中…" : c.hasPending || cellDirty ? "待保存" : "已保存") : undefined}
+    />
+  );
   const content = (
     <div
       className={cn(sheetWorkspaceClassName, embedded && "sheet-embedded-workspace h-full")}
     >
       {!embedded && <h1 className="sr-only">{sheet.title}</h1>}
-      <nav className={cn("sheet-view-tabs flex shrink-0 items-stretch gap-0 overflow-x-auto pt-1 [&>*]:shrink-0 in-[.embed-table:not(.is-expanded)]:pr-12", embedded ? "min-h-10 px-2.5" : "min-h-11 px-2 [@media(max-width:760px)]:px-3")} aria-label="视图">
-        <div className="contents" role={ownedTabs.length ? "tablist" : undefined} aria-label={ownedTabs.length ? "数据表视图" : undefined} aria-owns={ownedTabs.join(" ") || undefined} />
-        <div className="flex items-stretch gap-0" role="presentation">
-          {sheet.definition.views.map((v) => (
-            <div
-              className={cn(sheetTabClassName, !activeForm && view.id === v.id && "active border-(--ob-sheet-chrome-border) bg-(--ob-sheet-toolbar-bg)")}
-              key={v.id}
-            >
-              {rename?.id === v.id ? (
-                <input
-                  className="w-[120px] border-b border-ring bg-transparent p-[5px] outline-none"
-                  aria-label="视图名称"
-                  autoFocus
-                  value={rename.name}
-                  onChange={(e) =>
-                    setRename({ ...rename, name: e.target.value })
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setRename(null);
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
-                  onBlur={() => {
-                    if (rename.name.trim())
-                      void saveView(rename)
-                        .then(() => setRename(null))
-                        .catch(fail);
-                  }}
-                />
-              ) : (
-                <Button className={cn(sheetActionClassName, "text-foreground [&>svg]:text-(--muted-foreground) [&[aria-selected=true]>svg]:text-(--sheet-selection-ink)")}
-                  size="sm"
-                  role="tab"
-                  id={`${tabsId}-${v.id}`}
-                  aria-selected={!activeForm && view.id === v.id}
-                  onClick={() => choose(v.id)} variant="ghost"
-                >
-                  {v.kind === "grid" ? (
-                    <Table2 size={14} />
-                  ) : (
-                    <LayoutGrid size={14} />
-                  )}
-                  {v.name}
-                </Button>
-              )}
-              {canEdit && (
-                <Button className={cn(sheetActionClassName, "min-w-[26px] px-[5px] pointer-coarse:min-w-(--ob-control-height-touch)")}
-                  size="sm"
-                  aria-label={`${v.name}操作`}
-                  onClick={(e) =>
-                    setMenu({
-                      kind: "view",
-                      view: v,
-                      anchor: anchorAt(e.currentTarget),
-                    })
-                  } variant="ghost"
-                >
-                  <MoreHorizontal size={14} />
-                </Button>
-              )}
-            </div>
-          ))}
-          {releaseFeatures.sheetForms && c.forms.data?.map((f) => (
-            <div
-              className={cn(sheetTabClassName, activeForm?.id === f.id && "active border-(--ob-sheet-chrome-border) bg-(--ob-sheet-toolbar-bg)")}
-              key={f.id}
-            >
-              <Button className={cn(sheetActionClassName, "text-foreground [&>svg]:text-(--muted-foreground) [&[aria-selected=true]>svg]:text-(--sheet-selection-ink)")}
-                size="sm"
-                role="tab"
-                id={`${tabsId}-${f.id}`}
-                aria-selected={activeForm?.id === f.id}
-                onClick={() => choose(f.id)} variant="ghost"
-              >
-                <FileInput size={14} />
-                {f.config.title}
-              </Button>
-            </div>
-          ))}
-        </div>
-        {canEdit && (
-          <Button className={cn(sheetActionClassName)}
-            size="sm"
-            aria-label="添加视图"
-            onClick={(e) =>
-              setMenu({ kind: "add", anchor: anchorAt(e.currentTarget) })
-            } variant="ghost"
-          >
-            <Plus size={16} />
-          </Button>
-        )}
-        {embedded && <span className="ml-auto whitespace-nowrap px-2 text-[11px] text-(--muted-foreground)" role="status">{!canEdit ? "只读" : c.error ? "保存失败" : c.busy ? "保存中…" : c.hasPending || cellDirty ? "待保存" : "已保存"}</span>}
-      </nav>
+      {embedded && viewTabs}
+      {titleEdit && canEdit && <ResourceDialog open title="重命名数据表" label="数据表名称" placeholder="输入数据表名称"
+        initialValue={sheet.title} pending={c.busy} submitLabel="保存" onClose={() => setTitleEdit(false)}
+        onSubmit={async title => {
+          if (title !== sheet.title) await c.update({ ...sheet, title });
+          setTitleEdit(false);
+        }} />}
       {activeForm ? (
         <SheetForms
           key={activeForm.id}
@@ -505,89 +476,97 @@ export function SheetWorkspace({
         <>
           <SheetRecordToolbar embedded={embedded} canEdit={canEdit} busy={c.busy} view={view} search={search}
             onSettings={(mode, target) => setSettings({ mode, anchor: anchorAt(target) })}
-            onSearch={setSearch}
+            onSearch={setSearch} activeMode={settings?.mode}
+            onRefresh={c.refresh} onNewField={target => setFieldEdit({ field: newField(), anchor: anchorAt(target) })}
             onAdd={addRecord}
             onCreateForm={() => void addView("form")}
           />
 
-          {view.kind === "grid" ? (
-            <SheetGrid
-              manualOrder={!view.sorts.length && !view.group_field_id && !view.filters.length && !query}
-              duplicates={Object.fromEntries(
-                view.highlight_duplicates.map((id) => [
-                  id,
-                  c.pages.data?.pages.flatMap(
-                    (p) => p.duplicate_ids[id] ?? [],
-                  ) ?? [],
-                ]),
-              )}
-              rows={c.rows}
-              confirmedRows={c.confirmedRows}
-              draftKey={c.draftKey}
-              discardVersion={c.discardVersion}
-              rowOffset={c.rowOffset}
-              total={c.stats.data?.total}
-              fields={fields}
-              view={view}
-              readOnly={!canEdit}
-              busy={c.busy || c.hasPending}
-              hasPending={c.hasPending}
-              auth={c.auth}
-              onChange={c.change}
-              onFieldMenu={(field, anchor) =>
-                setMenu({ kind: "field", field, anchor })
-              }
-              onNewField={(anchor) =>
-                setFieldEdit({ field: newField(), anchor })
-              }
-              onWidth={(id, width) =>
-                void saveView({
+          <SheetViewPanels key={c.draftKey} views={sheet.definition.views} activeId={view.id}
+            inputs={[
+              sheet, view, fields, canEdit, query, fieldEdit, c.auth, c.change, c.busy, c.hasPending,
+              c.pages.data, c.stats.data, c.pages.isLoading, c.pages.isFetchingNextPage, c.pages.hasNextPage,
+              c.pages.fetchNextPage, c.pages.fetchPreviousPage, c.pages.hasPreviousPage, c.pages.isFetchingPreviousPage,
+              c.confirmedRows, c.discardVersion, c.overlay,
+            ]}>
+            {view.kind === "grid" ? (
+              <SheetGrid
+                manualOrder={!view.sorts.length && !view.group_field_id && !view.filters.length && !query}
+                duplicates={Object.fromEntries(
+                  view.highlight_duplicates.map((id) => [
+                    id,
+                    c.pages.data?.pages.flatMap(
+                      (p) => p.duplicate_ids[id] ?? [],
+                    ) ?? [],
+                  ]),
+                )}
+                rows={c.rows}
+                confirmedRows={c.confirmedRows}
+                draftKey={c.draftKey}
+                discardVersion={c.discardVersion}
+                rowOffset={c.rowOffset}
+                total={c.stats.data?.total}
+                groupCounts={c.stats.data?.groups}
+                searching={Boolean(query)}
+                fields={fields}
+                view={view}
+                readOnly={!canEdit}
+                busy={c.busy || c.hasPending}
+                hasPending={c.hasPending}
+                auth={c.auth}
+                onChange={c.change}
+                onFieldMenu={(field, anchor) =>
+                  setMenu({ kind: "field", field, anchor })
+                }
+                onNewField={(anchor) =>
+                  setFieldEdit({ field: newField(), anchor })
+                }
+                onWidth={(id, width) => saveView({
                   ...view,
                   widths: { ...view.widths, [id]: width },
-                }).catch(fail)
-              }
-              onCreateOption={async (field, label) => {
-                const existing = field.options.find((o) => o.label === label);
-                if (existing) return existing.id;
-                const option = { id: newUUID(), label, color: "purple" };
-                await saveField({
-                  ...field,
-                  options: [...field.options, option],
-                });
-                return option.id;
-              }}
-              onInspect={openRecord}
-              onDraftChange={setCellDirty}
-              onAdd={addRecord}
-              hasMore={c.pages.hasNextPage}
-              loading={c.pages.isFetching}
-              onMore={() => c.pages.fetchNextPage()}
-              onRefresh={c.refresh}
-              onError={fail}
-            />
-          ) : (
-            <SheetBoard
-              controller={c}
-              fields={fields}
-              readOnly={!canEdit}
-              onRecord={openRecord}
-            />
-          )}
-          {view.kind !== "grid" && (
-            <footer className={sheetStatusBarClassName}>
-              <span>
-                {c.stats.data
-                  ? `${c.stats.data.total} 条记录`
-                  : "正在读取记录数…"}
-              </span>
-              <Button className={cn(sheetActionClassName)} size="sm" onClick={() => void c.refresh()} variant="ghost">
-                刷新
-              </Button>
-            </footer>
-          )}
+                })}
+                onCreateOption={async (field, label) => {
+                  const existing = field.options.find((o) => o.label === label);
+                  if (existing) return existing.id;
+                  const option = { id: newUUID(), label, color: "purple" };
+                  await saveField({
+                    ...field,
+                    options: [...field.options, option],
+                  });
+                  return option.id;
+                }}
+                onInspect={setRecord}
+                onDraftChange={setCellDirty}
+                onAdd={addRecord}
+                hasMore={c.pages.hasNextPage}
+                loading={c.pages.isLoading || c.pages.isFetchingNextPage || c.pages.isFetchingPreviousPage}
+                onMore={() => c.pages.fetchNextPage({ cancelRefetch: false })}
+                onPrevious={c.pages.hasPreviousPage ? () => c.pages.fetchPreviousPage({ cancelRefetch: false }) : undefined}
+                loadRecord={c.loadRecord}
+                onError={fail}
+                onPasteError={reportError}
+              />
+            ) : (
+              <SheetBoard
+                controller={c}
+                fields={fields}
+                readOnly={!canEdit}
+                onRecord={setRecord}
+                onOrder={group_order => saveView({ ...view, group_order })}
+                onEditGroup={target => {
+                  const field = fields.find(candidate => candidate.id === view.group_field_id);
+                  if (field) setFieldEdit({ field, anchor: anchorAt(target) });
+                }}
+              />
+            )}
+            {view.kind !== "grid" && (
+              <SheetSummary view={view} groupField={fields.find(field => field.id === view.group_field_id)}
+                total={c.stats.data?.total} groups={c.stats.data?.groups} />
+            )}
+          </SheetViewPanels>
         </>
       )}
-      {menu && <SheetWorkspaceMenu menu={menu} busy={c.busy} fieldCount={fields.length}
+      {menu && <SheetWorkspaceMenu viewKind={view.kind} menu={menu} busy={c.busy} fieldCount={fields.length}
         visibleFieldCount={view.field_ids.length} viewCount={sheet.definition.views.length}
         onClose={() => setMenu(null)} onRename={setRename} onAdd={kind => void addView(kind)}
         onColor={(fieldID, color) => { void saveView({ ...view, text_colors: { ...view.text_colors, [fieldID]: color } }).catch(fail); }}
@@ -601,7 +580,9 @@ export function SheetWorkspace({
         }} onFieldAction={fieldAction} />}
       {fieldEdit && (
         <FieldSettings
+          key={fieldEdit.field.id}
           field={fieldEdit.field}
+          creating={!sheet.definition.fields.some(field => field.id === fieldEdit.field.id)}
           anchor={fieldEdit.anchor ?? anchorAt(document.activeElement!)}
           onSave={saveField}
           onClose={() => setFieldEdit(null)}
@@ -619,29 +600,10 @@ export function SheetWorkspace({
           onClose={() => setSettings(null)}
         />
       )}
-      {record && (
-        <section className={cn("sheet-record-panel flex-none overflow-auto border-t border-t-border in-[.workspace-shell]:border-t-border px-5 py-4 [&>header]:flex [&>header]:items-center [&>header]:justify-between [&>div]:flex [&>div]:gap-6 [&>div]:py-2 [&>div>span:first-child]:w-25 [&>div>span:first-child]:text-(--muted-foreground)", embedded ? "absolute inset-y-0 right-0 left-auto z-25 max-h-[120px] max-w-[min(400px,100%)] bg-card" : "max-h-[280px]")} aria-label="记录详情">
-          <header>
-            <strong>记录详情</strong>
-            <Button className={cn(sheetActionClassName)} size="sm" onClick={() => setRecord(null)} variant="ghost">
-              收起
-            </Button>
-          </header>
-          {fields.map((field) => (
-            <div key={field.id}>
-              <span>{field.name}</span>
-              <CellValue
-                field={field}
-                value={
-                  (c.rows.find((r) => r.id === record.id) ?? record).values[
-                    field.id
-                  ]
-                }
-              />
-            </div>
-          ))}
-        </section>
-      )}
+      {record && <SheetRecordDrawer title={sheet.title} view={view} fields={fields}
+        row={c.rows.find(row => row.id === record.row.id) ?? record.row}
+        detail={c.detailOptions(record.row.id)} overlay={c.overlay}
+        column={record.column} trigger={record.trigger} onClose={() => setRecord(null)} />}
     </div>
   );
   if (embedded) return <EmbeddedSurface kind="table" label={sheet.title}
@@ -676,8 +638,8 @@ export function SheetWorkspace({
         ) : undefined
       }
       contentLayout="document"
-      sectionTitle={breadcrumb}
-      toolbar={<div className="sheet-header-actions flex items-center gap-2">{actions}</div>}
+      toolbarLayout="tabs"
+      toolbar={<>{viewTabs}{actions}</>}
     >
       {content}
     </WorkspaceShell>

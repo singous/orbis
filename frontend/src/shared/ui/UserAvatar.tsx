@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useStore } from "zustand";
 import type { ComponentProps, CSSProperties } from "react";
 import type { User } from "../api/schemas";
+import { apiBlobRequest, ApiError, workspacePath } from "../api/api-client";
+import { imageDataURL } from "../api/blob";
 import { authStore, getAuthSessionKey } from "../auth/auth-store";
 import { getAvatar } from "../auth/profile-api";
-import { useOptionalAuthRequest } from "../auth/use-auth-request";
+import { authRequestOptions, useOptionalAuthRequest } from "../auth/use-auth-request";
 
 const IDENTITY_COLORS = ["blue", "mint", "violet", "rose", "amber", "cyan"] as const;
 export function identityColor(identity: string): CSSProperties {
@@ -36,4 +38,30 @@ function StoredAvatar(props: UserAvatarProps) {
 }
 export function UserAvatar(props: UserAvatarProps) {
   return props.user?.avatar_asset_id ? <StoredAvatar {...props} /> : <AvatarImage {...props} />;
+}
+
+// 在线事件只含用户 ID，人员字段还可用头像资源 ID 让缓存随换图失效。
+export function WorkspaceMemberImage({ id, asset }: { id: string; asset?: string }) {
+  const auth = useOptionalAuthRequest();
+  const session = useStore(authStore, getAuthSessionKey);
+  const photo = useQuery({
+    queryKey: ["workspace-member-avatar", session, auth?.workspaceId, id, asset],
+    enabled: Boolean(auth?.workspaceId),
+    staleTime: 5 * 60_000,
+    retry: false,
+    meta: { silent: true },
+    queryFn: async ({ signal }) => {
+      await Promise.resolve();
+      signal.throwIfAborted();
+      try {
+        const data = await apiBlobRequest(workspacePath(auth!, `/members/${encodeURIComponent(id)}/avatar`),
+          { ...authRequestOptions(auth!), signal, feedback: { error: false } });
+        return imageDataURL(data);
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+        throw error;
+      }
+    },
+  });
+  return photo.data ? <NativeAvatarImage src={photo.data} alt="" draggable={false} /> : null;
 }

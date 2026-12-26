@@ -32,7 +32,7 @@ for (const theme of ["light", "dark"] as const) for (const width of [1280, 390])
       const path = new URL(route.request().url()).pathname;
       if (!path.endsWith(`/${documentId}`) && !path.endsWith("/records") && !path.endsWith("/stats")) return route.fallback();
       expect(route.request().method()).toBe("GET");
-      const data = path.endsWith("/records") ? { items: rows, next_cursor: "", schema_version: sheet.schema_version, duplicate_ids: {} }
+      const data = path.endsWith("/records") ? { items: rows, previous_cursor: "", next_cursor: "", schema_version: sheet.schema_version, duplicate_ids: {} }
         : path.endsWith("/stats") ? { total: rows.length, groups: [] } : sheet;
       await route.fulfill({ json: { code: "OK", message: "", request_id: "sheet-preset-accessibility", data } });
     });

@@ -6801,6 +6801,252 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/members/{user_id}/avatar": {
+      "get": {
+        "operationId": "memberAvatarContent",
+        "summary": "读取工作空间成员头像",
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/200"
+          },
+          "206": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/206"
+          },
+          "304": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/304"
+          },
+          "400": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/400"
+          },
+          "401": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/401"
+          },
+          "403": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/403"
+          },
+          "404": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/404"
+          },
+          "405": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/405"
+          },
+          "409": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/409"
+          },
+          "412": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/412"
+          },
+          "413": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/413"
+          },
+          "416": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/416"
+          },
+          "422": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/422"
+          },
+          "429": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/429"
+          },
+          "500": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/500"
+          },
+          "503": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/get/responses/503"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "仅同一工作空间内的当前成员可读取该成员当前已发布头像。没有头像或目标用户不是该空间成员时返回 404。",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Modified-Since",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Unmodified-Since",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "head": {
+        "operationId": "memberAvatarHeaders",
+        "summary": "读取工作空间成员头像响应头",
+        "responses": {
+          "200": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/200"
+          },
+          "206": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/206"
+          },
+          "304": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/304"
+          },
+          "400": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/400"
+          },
+          "401": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/401"
+          },
+          "403": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/403"
+          },
+          "404": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/404"
+          },
+          "405": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/405"
+          },
+          "409": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/409"
+          },
+          "412": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/412"
+          },
+          "413": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/413"
+          },
+          "416": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/416"
+          },
+          "422": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/422"
+          },
+          "429": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/429"
+          },
+          "500": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/500"
+          },
+          "503": {
+            "$ref": "#/paths/~1api~1v1~1me~1avatar/head/responses/503"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "仅同一工作空间内的当前成员可读取该成员当前已发布头像。没有头像或目标用户不是该空间成员时返回 404。",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Modified-Since",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Unmodified-Since",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/members/{user_id}": {
       "patch": {
         "operationId": "changeMemberRole",
@@ -34416,14 +34662,15 @@
             "schema": {
               "type": "string"
             },
-            "description": "Opaque cursor bound to the sheet, query, schema metadata and record ordering revision. Relative placement invalidates prior cursors with 422; restart from the first page. Ordinary record edits retain cursor compatibility."
+            "description": "Use next_cursor or previous_cursor from a matching page. The cursor binds the resolved view, filters, order, search, group, projection mode, schema and manual ordering revision. Layout changes preserve cursors. Restart on expired cursors (422)."
           },
           {
             "name": "search",
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Case-insensitive literal substring across text cells. Wildcards have no special meaning."
           },
           {
             "name": "group",
@@ -34440,6 +34687,58 @@
               "minimum": 1,
               "maximum": 100
             }
+          },
+          {
+            "name": "projection",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "view"
+              ]
+            },
+            "description": "With view, return only visible fields and the group key. Omit for complete records."
+          },
+          {
+            "name": "record_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Read one complete record by ID in this sheet. Cannot be combined with view, cursor, projection, group or search."
+          },
+          {
+            "name": "anchor_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Resume a manually reordered grid at a known record. Requires anchor_side and order_revision. Excludes filters, sorting, grouping, search, cursor and record_id."
+          },
+          {
+            "name": "anchor_side",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "before",
+                "after",
+                "at"
+              ]
+            },
+            "description": "Before or after excludes the anchor. At starts with the anchor itself."
+          },
+          {
+            "name": "order_revision",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Committed order revision for the anchor. Restart from the first page if the anchor is stale (422)."
           }
         ],
         "responses": {
@@ -34496,12 +34795,17 @@
                               "format": "uuid"
                             }
                           }
+                        },
+                        "previous_cursor": {
+                          "type": "string",
+                          "description": "Fetch the preceding window in normal display order. Empty at the beginning."
                         }
                       },
                       "required": [
                         "items",
                         "next_cursor",
-                        "schema_version"
+                        "schema_version",
+                        "previous_cursor"
                       ],
                       "additionalProperties": false
                     }
@@ -34958,11 +35262,23 @@
                             "type": "string",
                             "format": "uuid"
                           }
+                        },
+                        "data_revision": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "Revision at commit. Idempotent retries return the original revision."
+                        },
+                        "order_revision": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "Revision at commit. Idempotent retries return the original revision."
                         }
                       },
                       "required": [
                         "records",
-                        "deleted"
+                        "deleted",
+                        "data_revision",
+                        "order_revision"
                       ],
                       "additionalProperties": false
                     }
@@ -47872,6 +48188,11 @@
             "type": "string",
             "format": "email"
           },
+          "avatar_asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "有头像时提供，用于缓存更新。图片通过成员头像接口鉴权读取。"
+          },
           "display_name": {
             "type": "string"
           },
@@ -56977,7 +57298,16 @@
             }
           },
           "group_field_id": {
-            "type": "string"
+            "type": "string",
+            "description": "单个分组字段 ID。表格支持单选。看板支持单选、多选、人员、复选框、评分、创建人和修改人。空字符串表示未设置。多选和人员记录分别计入命中的列，总数仍按记录去重。"
+          },
+          "group_order": {
+            "type": "array",
+            "description": "当前看板的列顺序，使用选项或成员 ID、true/false 或 0 至 5 的字符串，空字符串代表未分组。切换分组字段时清空，未指定的列按默认顺序补在末尾。",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
           },
           "row_height": {
             "type": "integer",

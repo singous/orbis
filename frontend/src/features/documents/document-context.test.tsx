@@ -16,6 +16,7 @@ import {
 } from "./DocumentContextPanel";
 import { DocumentRoute } from "../../app/DocumentRoute";
 import { DocumentShell } from "./DocumentShell";
+import { NotebookMindMap } from "./NotebookMindMap";
 import { NotebookPage } from "./NotebookPage";
 import { NotebookSectionMenu } from "./NotebookSectionMenu";
 import {
@@ -241,6 +242,29 @@ describe("DocumentContextPanel", () => {
 
     expect(screen.getByRole("link", { name: "产品计划" })).toHaveAttribute("href", "/documents/018ff7c4-a5b6-7000-8000-000000000003");
     expect(screen.getByRole("link", { name: "发布范围" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("expands mind map nodes independently and preserves open descendants across root collapse", async () => {
+    const actor = userEvent.setup();
+    const child = rootNote.children[0];
+    treeState.data = { items: [{ ...rootNote, children: [{ ...child, children: [
+      { ...child, id: "leaf", parent_id: child.id, title: "验收清单" },
+    ] }] }] };
+    render(<MemoryRouter><NotebookMindMap notebookId={rootNote.notebook_id} title="产品手册" /></MemoryRouter>);
+    const map = within(screen.getByRole("region", { name: "笔记本目录脑图" }));
+    const toggle = (name: string) => actor.click(map.getByRole("button", { name }));
+    expect(map.queryByRole("link", { name: child.title })).not.toBeInTheDocument();
+    await toggle("展开脑图分支：产品计划");
+    await toggle("展开脑图分支：发布范围");
+    expect(map.getByRole("link", { name: "验收清单" })).toHaveAttribute("href", "/documents/leaf");
+    await toggle("收起脑图根节点");
+    expect(map.queryAllByRole("link")).toHaveLength(0);
+    await toggle("展开脑图根节点");
+    expect(map.getAllByRole("link")).toHaveLength(3);
+    await toggle("收起脑图分支：发布范围");
+    expect(map.getAllByRole("link")).toHaveLength(2);
+    await toggle("收起脑图分支：产品计划");
+    expect(map.getAllByRole("link")).toHaveLength(1);
   });
 
   it("keeps the notebook homepage directory read-only even for its owner", async () => {

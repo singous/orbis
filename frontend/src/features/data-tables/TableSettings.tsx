@@ -30,8 +30,9 @@ export function FieldDialog({
   onSave: (definition: TableDefinition) => void;
 }) {
   const nameInput = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(field?.name ?? "");
   const [kind, setKind] = useState<FieldKind>(field?.kind ?? "text");
+  const [customName, setCustomName] = useState<string | null>(field?.name ?? null);
+  const name = customName ?? FIELD_LABELS[kind];
   const [options, setOptions] = useState(
     field?.options.map((option) => option.label).join("\n") ?? "",
   );
@@ -133,7 +134,7 @@ export function FieldDialog({
               ref={nameInput}
               maxLength={120}
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => setCustomName(event.target.value)}
             />
           </label>
           <label className="grid gap-2 text-sm font-medium">
@@ -141,7 +142,11 @@ export function FieldDialog({
             <Combobox
               value={kind}
               disabled={Boolean(field)}
-              onValueChange={nextValue => { if (nextValue === null) return; setKind(nextValue as FieldKind); }}
+              onValueChange={nextValue => {
+                if (nextValue === null || nextValue === kind) return;
+                if (!name.trim()) setCustomName(null);
+                setKind(nextValue as FieldKind);
+              }}
               items={fieldTypeItems}
               label="字段类型"
             />

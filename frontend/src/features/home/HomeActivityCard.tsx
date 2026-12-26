@@ -17,7 +17,7 @@ export function HomeActivityCard(props: HomeActivityProps) {
   const { state, activity, noteCount, quickNoteCount } = props;
   const ready = state === "ready";
   return (
-        <HomeCard plain className="home-activity flex flex-col @min-[44rem]/home:border-s @min-[44rem]/home:border-transparent @min-[44rem]/home:ps-6" aria-label="灵感足迹">
+        <HomeCard className="home-activity flex flex-col" aria-label="灵感足迹">
           <HomeCardHeading title="灵感足迹" description="认真记录的日子，都在这里。" className="mb-6 flex-col items-start gap-2 min-[541px]:flex-row min-[541px]:items-center @min-[44rem]/home:flex-col @min-[44rem]/home:items-start @min-[57rem]/home:flex-row @min-[57rem]/home:items-center @min-[57rem]/home:gap-4" actions={<span className="home-activity-summary text-xs whitespace-nowrap text-muted-foreground">本月记录了 {ready ? activity.activeDays : "—"} 天</span>} />
           {state === "pending" ? <LoadingState label="正在加载灵感足迹…" /> : null}
           <div className="home-calendar" style={{ "--home-calendar-weeks": activity.months.length } as CSSProperties} role="img" aria-label={ready ? `近期内容足迹，本月有 ${activity.activeDays} 个记录日。按当前内容的创建和最近编辑日期统计。` : "灵感足迹尚未加载"}>

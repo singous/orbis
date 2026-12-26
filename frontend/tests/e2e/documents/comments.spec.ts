@@ -44,7 +44,13 @@ test("whole-document and selected-text discussions survive reload and resolve in
   await panel.getByLabel("评论所选文字").fill("两处需要确认");
   await panel.getByRole("button", { name: "发表评论" }).click();
   await expect(panel.getByText("两处需要确认")).toBeVisible();
-  await close.click();
+  const toggle = page.getByRole("button", { name: "评论", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await toggle.click();
+  await expect(panel.getByText("两处需要确认")).toBeVisible();
+  await toggle.click();
   await page.reload();
   const marks = page.locator(".ProseMirror .orbis-comment-highlight");
   await expect(marks).toHaveText(["核对交付日期", "再核对"]);
@@ -75,7 +81,7 @@ test("quoted comments follow a shifted phrase and retain the excerpt when the so
   await page.getByLabel("评论所选文字").fill("核对哪一项？");
   await page.getByRole("button", { name: "发表评论" }).click();
   await expect(page.getByText("核对哪一项？")).toBeVisible();
-  await page.getByRole("button", { name: "关闭评论与历史" }).click();
+  await page.getByRole("button", { name: "评论", exact: true }).click();
 
   blocks[0].content[0].text = "新增前言 A😀 请核对交付日期";
   await responseData(await request.put(path + "/content", { headers, data: {

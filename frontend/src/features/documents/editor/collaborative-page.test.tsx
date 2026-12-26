@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from "fake-indexeddb";
 import * as Y from "yjs";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 
@@ -138,6 +138,10 @@ function open() {
   return { ...render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/documents/${NOTE_ID}`]}><Routes><Route path="/documents/:noteId" element={<DocumentRoute />} /></Routes></MemoryRouter><Toaster /></QueryClientProvider>), client };
 }
 
+function warnsOnReload() {
+  return !fireEvent(window, new Event("beforeunload", { cancelable: true }));
+}
+
 async function submit(container: HTMLElement) {
   const button = within(container).getByRole("button", { name: "提交更改" });
   await waitFor(() => expect(button).toBeEnabled());
@@ -188,8 +192,22 @@ it("uses the CRDT body without native JSON paging and shows saved only after dur
   await waitFor(() => expect(server.updates).toHaveLength(1));
   expect(within(view.container).queryByText("已保存")).not.toBeInTheDocument();
   expect(requests.some(request => request.method === "POST" && request.path.endsWith("/operations"))).toBe(false);
+  expect(warnsOnReload()).toBe(true);
   act(() => server.ack());
   expect(await within(view.container).findByText("已保存")).toBeInTheDocument();
+  expect(warnsOnReload()).toBe(false);
+});
+
+it("groups document tools separately from the private commit action", async () => {
+  const view = open();
+  const header = within(view.container);
+  await header.findByRole("button", { name: "模拟协作编辑" });
+  const group = header.getByRole("group", { name: "文档操作" });
+  expect(group).toHaveAttribute("data-variant", "joined");
+  for (const name of ["分享", "评论与历史", "更多文档操作"]) {
+    expect(within(group).getByRole("button", { name })).toBeEnabled();
+  }
+  expect(group).not.toContainElement(header.getByRole("button", { name: "提交更改" }));
 });
 
 it("keeps drafts private through navigation and shares them only on explicit commit", async () => {
@@ -203,6 +221,34 @@ it("keeps drafts private through navigation and shares them only on explicit com
   fireEvent.click(within(first.container).getByRole("button", { name: "提交更改" }));
   await waitFor(() => expect(within(second.container).getByLabelText("正文")).toHaveTextContent("local 当前正文"));
   expect(server.updates).toHaveLength(1);
+});
+
+it("warns on reload until the latest private title and body are stored locally", async () => {
+  open();
+  const edit = await screen.findByRole("button", { name: "模拟协作编辑" });
+  const title = screen.getByRole("textbox", { name: "文档标题" });
+  expect(warnsOnReload()).toBe(false);
+  fireEvent.click(edit);
+  expect(warnsOnReload()).toBe(true);
+  await act(async () => { await preparePendingNavigation(); });
+  expect(warnsOnReload()).toBe(false);
+  fireEvent.change(title, { target: { value: "本机标题" } });
+  expect(warnsOnReload()).toBe(true);
+  await act(async () => { await preparePendingNavigation(); });
+  expect(warnsOnReload()).toBe(false);
+  expect(server.updates).toHaveLength(0);
+  expect(server.title).toBe("产品计划");
+  expect(screen.getByRole("button", { name: "提交更改" })).toBeEnabled();
+});
+
+it("still warns if a private draft cannot be written to IndexedDB", async () => {
+  open();
+  const edit = await screen.findByRole("button", { name: "模拟协作编辑" });
+  vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => { throw new Error("storage full"); });
+  fireEvent.click(edit);
+  await act(async () => { await expect(preparePendingNavigation()).rejects.toThrow(); });
+  expect(warnsOnReload()).toBe(true);
+  expect(server.updates).toHaveLength(0);
 });
 
 it("commits title and body together without a separate metadata write", async () => {

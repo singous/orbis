@@ -1,0 +1,152 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { board, exampleRows, grid, openGroupedSheet, priority } from "../fixtures/grouped-sheet";
+
+for (const [theme, width] of [["light", 1480], ["dark", 390]] as const) test.describe(`grouped views ${theme} ${width}`, () => {
+  test.use({ hasTouch: width === 390, viewport: { width, height: 936 } });
+  test("view strip, keyboard, group counts, card actions and compact search", async ({ page }, info) => {
+    await page.addInitScript(t => localStorage.setItem("orbis.appearance", t), theme);
+    const writes = await openGroupedSheet(page);
+    const tab = page.getByRole("tab", { name: grid.name });
+    const toolbar = page.locator(".sheet-tools");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toHaveAttribute("data-slot", "tabs-trigger");
+    const strip = page.locator(".workspace-view-bar");
+    await expect(strip.getByRole("tablist")).toHaveAttribute("data-variant", "attached");
+    await expect(page.locator(".workspace-toolbar")).toHaveCount(0);
+    const box = (await tab.boundingBox())!;
+    expect(box.y).toBeCloseTo(0, 0);
+    expect(box.y + box.height).toBeCloseTo((await toolbar.boundingBox())!.y, 0);
+    await expect(strip.getByRole("button", { name: "更多文档操作" })).toBeInViewport();
+    await expect(strip.getByRole("tab", { name: board.name })).toBeInViewport({ ratio: 1 });
+    await expect(toolbar.locator('[data-slot="input-group"]')).toBeVisible();
+    await expect(page.locator('.sheet-grid-row [data-slot="avatar"]').first()).toBeVisible();
+    await expect(page.locator('.sheet-group-heading [data-slot="badge"]').first()).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "分组", exact: true })).toHaveClass(/is-set/);
+    expect(await toolbar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const buttons = toolbar.locator(".sheet-toolbar");
+    expect(await buttons.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.locator(".sheet-group-heading")).toHaveCount(3);
+    await expect(page.locator(".sheet-group-heading").first()).toContainText("3 条记录");
+    const main = page.getByRole("region", { name: "主工作区", exact: true });
+    await main.screenshot({ path: info.outputPath("grid.png"), animations: "disabled" });
+    if (width === 1480) expect((await new AxeBuilder({ page }).include(".sheet-workspace").include(".workspace-view-bar").analyze()).violations).toEqual([]);
+    await strip.getByRole("button", { name: "更多文档操作" }).click();
+    const menu = page.getByRole("menu", { name: "文档操作" });
+    await expect(menu).toContainText("最近修改");
+    await expect(menu.getByRole("menuitem", { name: "打开笔记本" })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "重命名数据表" }).click();
+    await expect(page.getByRole("textbox", { name: "数据表名称" })).toHaveValue("任务管理");
+    await page.keyboard.press("Escape");
+    if (width === 390) {
+      await page.getByRole("button", { name: "打开主导航" }).click();
+      await expect(page.getByRole("button", { name: "关闭侧栏" })).toBeVisible();
+      await page.getByRole("button", { name: "关闭侧栏" }).click();
+    } else {
+      await page.getByRole("button", { name: "收起笔记本目录" }).click();
+      const expand = page.getByRole("button", { name: "展开笔记本目录" });
+      await expect(expand).toBeVisible();
+      await expect.poll(async () => (await tab.boundingBox())!.x - (await expand.boundingBox())!.x).toBeGreaterThanOrEqual(20);
+      await expand.click();
+    }
+    await toolbar.getByRole("button", { name: "更多新增操作" }).click();
+    await page.getByRole("menuitem", { name: "添加字段" }).click();
+    await expect(page.getByRole("dialog", { name: "字段设置" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "字段设置" })).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    const first = page.locator(".sheet-group-heading button").first();
+    await first.click();
+    await expect(first).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".sheet-grid-row").first()).toContainText(exampleRows[3].values.name);
+    await page.locator(".sheet-cell").first().click();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(".sheet-cell.active")).toHaveText(exampleRows[4].values.name);
+    await first.click();
+    await expect(page.locator(".sheet-cell.active")).toHaveCount(0);
+    const search = page.getByRole("textbox", { name: "搜索记录" });
+    await search.click();
+    expect((await search.boundingBox())!.width).toBeGreaterThanOrEqual(140);
+    await search.fill("春季");
+    await expect(page.locator(".sheet-grid-row")).toHaveCount(1);
+    await toolbar.getByRole("button", { name: "清空搜索" }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(page.locator(".sheet-grid-row")).toHaveCount(8);
+    await search.press("Escape");
+    const summary = page.getByRole("button", { name: "8 条记录", exact: true });
+    await summary.click();
+    await expect(page.getByRole("dialog", { name: "记录统计" })).toContainText("重要紧急");
+    await page.keyboard.press("Escape");
+    await expect(summary).toBeFocused();
+    await tab.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: board.name })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: board.name })).toBeFocused();
+    const lane = page.getByRole("region", { name: "待开始", exact: true });
+    await expect(lane.getByRole("article")).toHaveCount(2);
+    await expect(lane).toBeInViewport({ ratio: 0.9 });
+    await expect(lane.getByRole("article").first()).toHaveAttribute("data-slot", "card");
+    await expect(lane.locator(".sheet-card-title").first()).toHaveText(exampleRows[2].values.name);
+    await expect(lane.getByRole("button", { name: "在待开始添加记录" })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page.locator(".sheet-board-column").first()).toHaveAccessibleName("待开始");
+    const attached = strip.getByRole("tab", { selected: true });
+    await expect(attached).toBeInViewport({ ratio: 1 });
+    expect(await attached.evaluate(tab => {
+      const edge = tab.closest('[data-slot="tabs"]')!.getBoundingClientRect().right;
+      return edge - tab.getBoundingClientRect().right >= parseFloat(getComputedStyle(tab.querySelector('[data-slot="tabs-surface"]')!, "::after").width) - 1;
+    })).toBe(true);
+    await page.locator(".sheet-board").click({ position: { x: 2, y: 2 } });
+    const oldSummary = page.locator('[data-slot="popover-content"]').filter({ hasText: "记录统计" });
+    await expect(oldSummary).toHaveCount(0);
+    await main.screenshot({ path: info.outputPath("board.png"), animations: "disabled" });
+    if (width === 1480) expect((await new AxeBuilder({ page }).include(".sheet-workspace").include(".workspace-view-bar").analyze()).violations).toEqual([]);
+    await lane.getByRole("button", { name: "待开始分组操作" }).click();
+    await page.getByRole("menuitem", { name: "收起记录" }).click();
+    await expect(lane.getByRole("article")).toHaveCount(0);
+    await lane.getByRole("button", { name: "待开始分组操作" }).click();
+    await page.getByRole("menuitem", { name: "展开记录" }).click();
+    await expect(lane.getByRole("article")).toHaveCount(2);
+    await lane.getByRole("button", { name: "待开始分组操作" }).click();
+    await page.getByRole("menuitem", { name: "编辑分组字段" }).click();
+    await expect(page.getByRole("textbox", { name: "字段名称" })).toHaveValue("进度");
+    await page.keyboard.press("Escape");
+    expect(writes).toHaveLength(0);
+  });
+});
+
+test("adding a grouped record uses the group id and creating a group appends one option", async ({ page }) => {
+  const writes = await openGroupedSheet(page);
+  await page.getByRole("button", { name: "在重要紧急添加记录" }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({ records: [{ version: 0, values: { priority: "high" } }] });
+  await page.getByRole("button", { name: "新建分组" }).click();
+  const dialog = page.getByRole("dialog", { name: "新建分组" });
+  const input = dialog.getByRole("textbox");
+  await input.fill("常规任务");
+  await expect(dialog.getByRole("button", { name: "创建" })).toBeDisabled();
+  await input.fill("待确认");
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: /收起分组 待确认，0 条记录/ })).toBeVisible();
+  expect(writes[1]).toMatchObject({ definition: { fields: expect.arrayContaining([
+    expect.objectContaining({ id: "priority", options: [...priority, expect.objectContaining({ label: "待确认" })] }),
+  ]) } });
+});
+
+test.describe("narrow toolbar", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
+  test("keeps every action in the strip and exposes the active view in forced colors", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+    await openGroupedSheet(page);
+    const toolbar = page.locator(".sheet-toolbar");
+    expect(await toolbar.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.getByRole("tab", { selected: true })).toHaveCSS("border-bottom-width", "2px");
+    await toolbar.getByRole("button", { name: "字段管理", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(toolbar.getByRole("button", { name: "筛选", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "筛选" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(toolbar.getByRole("button", { name: "筛选", exact: true })).toBeFocused();
+  });
+});

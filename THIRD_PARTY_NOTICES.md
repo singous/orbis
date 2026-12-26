@@ -25,8 +25,8 @@ Two omitted upstream full-text notices remain visible: `stackback` 0.0.2 and opt
 
 - `elkjs` 0.12.0: declared `EPL-2.0 OR GPL-3.0-or-later`; used for browser board layout. The license election is pending maintainer confirmation. The npm release contains generated JavaScript; an npm tarball alone is not recorded as the complete corresponding source. [Source-material evidence](licenses/sources/elkjs-review.md) pins the elkjs revision and documents the unresolved ELK/build mapping.
 - `lightningcss` and platform packages: MPL-2.0; CSS build tooling. Reachable through the Vite/Tailwind build pipeline; no application runtime import. The dependency-graph evidence is recorded, but the maintainer review is still pending.
-- Inter: OFL-1.1; unchanged font assets are distributed with the frontend. [Public asset notice](frontend/public/licenses/inter-OFL-1.1.txt) retains the font copyright and reserved-name information.
-- Icon assets: [asset index](frontend/public/licenses/index.json) records Inter, Lucide, Gravity UI, Tabler and Remix Icon notices with checksums. Existing board notices remain in place. Tabler icons 3.49.0 are generated from `@iconify-json/tabler` 1.2.42; the npm wrapper version and icon-set version are distinct.
+- JetBrains Mono: OFL-1.1; unchanged font assets are distributed with the frontend. [Public asset notice](frontend/public/licenses/jetbrains-mono-OFL-1.1.txt) retains the font copyright and reserved-name information.
+- Icon assets: [asset index](frontend/public/licenses/index.json) records JetBrains Mono, Lucide, Gravity UI, Tabler and Remix Icon notices with checksums. Existing board notices remain in place. Tabler icons 3.49.0 are generated from `@iconify-json/tabler` 1.2.42; the npm wrapper version and icon-set version are distinct.
 
 The UI migration does not change Orbis's own license or remove existing third-party notices. Release bundling and the public license entry are pending the complete distribution review.
 
@@ -122,6 +122,7 @@ Generated from the exact frontend lockfile. Runtime and asset entries are includ
 | `@floating-ui/utils` | 0.2.12 | MIT | runtime | [1](licenses/texts/npm/0e4c9a9b6c71019cbbea3bdc20b01223110a9035700f9c960c8fcbf78c2325ce.txt) |
 | `@fontsource-variable/geist` | 5.3.0 | OFL-1.1 | asset | [1](licenses/texts/npm/71609cbb5c78b5870d712eab73a31d76622635c6ed034ab5cee3b9ecbda8685f.txt) |
 | `@fontsource-variable/inter` | 5.3.0 | OFL-1.1 | asset | [1](licenses/texts/npm/3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345.txt) |
+| `@fontsource-variable/jetbrains-mono` | 5.3.1 | OFL-1.1 | asset | [1](licenses/texts/npm/403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b.txt) |
 | `@gravity-ui/icons` | 2.23.0 | MIT | runtime | [1](licenses/texts/npm/6c509237a13194071fcd99cfaae017e514204ba9493291ab6f87dec58dc2662b.txt) |
 | `@iconify-json/tabler` | 1.2.42 | MIT | asset | [1](licenses/texts/npm/b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db.txt) |
 | `@iconify/types` | 2.0.0 | MIT | asset | [1](licenses/texts/npm/045ce74712fc613fdd74d1c55f5140a08d623836ff2aca44132b38d68fbc67ad.txt) |

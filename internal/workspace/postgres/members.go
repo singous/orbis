@@ -15,6 +15,7 @@ import (
 )
 
 type memberDetails struct {
+	AvatarAssetID *string
 	MemberRow
 	Email       string
 	DisplayName *string
@@ -22,7 +23,7 @@ type memberDetails struct {
 
 func (row memberDetails) domain() workspace.Member {
 	return workspace.Member{
-		WorkspaceID: row.WorkspaceID, UserID: row.UserID,
+		AvatarAssetID: row.AvatarAssetID, WorkspaceID: row.WorkspaceID, UserID: row.UserID,
 		Email: row.Email, DisplayName: (identity.User{DisplayName: row.DisplayName}).Name(), Role: row.Role,
 		Version: row.Version, CreatedAtMS: row.CreatedAtMS, UpdatedAtMS: row.UpdatedAtMS,
 	}
@@ -45,7 +46,7 @@ func (r *Repository) Members(
 			return err
 		}
 		rows := []memberDetails{}
-		if err := query.Select("m.*, u.email, u.display_name").Order("m.created_at_ms, m.user_id").
+		if err := query.Select("m.*, u.email, u.display_name, u.avatar_asset_id").Order("m.created_at_ms, m.user_id").
 			Offset(page.Offset()).Limit(page.Size).Scan(&rows).Error; err != nil {
 			return err
 		}
@@ -133,7 +134,7 @@ func (r *Repository) ChangeMember(
 			}
 		}
 		var row memberDetails
-		if err := tx.Table("workspace_members m").Select("m.*, u.email, u.display_name").
+		if err := tx.Table("workspace_members m").Select("m.*, u.email, u.display_name, u.avatar_asset_id").
 			Joins("JOIN users u ON u.id = m.user_id").Where("m.workspace_id = ? AND m.user_id = ?", change.Scope.WorkspaceID, change.UserID).
 			Take(&row).Error; err != nil {
 			return err
