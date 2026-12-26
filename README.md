@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/singous/orbis/releases/tag/release/v0.1.1"><img src="https://img.shields.io/badge/release-v0.1.1-23ad83?style=flat-square&amp;labelColor=17332b" alt="Release v0.1.1"></a>
+  <a href="https://github.com/singous/orbis/tree/release/v0.1.2"><img src="https://img.shields.io/badge/branch-release%2Fv0.1.2-23ad83?style=flat-square&amp;labelColor=17332b" alt="封版分支 release/v0.1.2"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-23ad83?style=flat-square&amp;labelColor=17332b" alt="License AGPL-3.0"></a>
   <a href="deploy/README.md"><img src="https://img.shields.io/badge/deploy-Docker_Compose-23ad83?style=flat-square&amp;labelColor=17332b" alt="Docker Compose 部署"></a>
   <a href="cli/README.md"><img src="https://img.shields.io/badge/client-Go_CLI-23ad83?style=flat-square&amp;labelColor=17332b" alt="独立 Go CLI"></a>
@@ -29,24 +29,24 @@
 
 ## 概览
 
-Orbis 将文集、块文档、多维表格和文档站放进同一个工作空间。用目录整理资料，通过正文协同一起完成内容，再交付给读者。各版本的开放入口以版本说明为准。
+Orbis 将文档、多维表格和随手记放进同一个工作空间。你可以用笔记本和目录整理资料，与团队一起编辑正文、讨论选中的段落，再通过分享链接交付给读者。
 
 <table>
   <tr>
     <td width="33%" valign="top">
       <sub>01 / WRITE</sub><br>
       <b>写下与整理</b><br><br>
-      从一页文档开始，用文集和嵌套目录组织内容；文字、表格、图片与绘图可以一起表达想法。
+      用笔记本和嵌套目录组织文档，在正文中插入表格、图片和附件。
     </td>
     <td width="33%" valign="top">
       <sub>02 / COLLABORATE</sub><br>
       <b>一起完成</b><br><br>
-      通过成员角色、正文协同和自动保存推进工作；用多维表格组织结构化信息。
+      邀请成员共同编辑，对选中的文字发表评论，随时回看历史版本。
     </td>
     <td width="33%" valign="top">
       <sub>03 / PUBLISH</sub><br>
-      <b>准备好，再发布</b><br><br>
-      将选定内容发布为文档站。发布版本拥有独立快照，团队继续编辑草稿时，读者看到的内容保持稳定。
+      <b>分享给读者</b><br><br>
+      为文档创建公开链接，读者可以看到最新内容。停止分享时，撤销链接即可。
     </td>
   </tr>
 </table>
@@ -55,37 +55,38 @@ Orbis 将文集、块文档、多维表格和文档站放进同一个工作空�
 
 | 场景 | 当前支持 |
 | --- | --- |
-| **组织知识** | 工作空间、文集分组、嵌套目录、搜索、Markdown 导入导出 |
-| **丰富表达** | 块文档、富文本、普通表格、图片与附件、原生画板引用、内容组件 |
-| **团队协作** | 成员角色、邮件邀请、CRDT 正文协同与自动保存；评论与版本管理接口保留，Web 管理入口暂缓开放 |
+| **组织知识** | 工作空间、笔记本分组与置顶、嵌套目录、搜索、Markdown 导入导出 |
+| **丰富表达** | 块文档、文档大纲、富文本、可拖动列宽的表格、图片与附件、原生画板引用、内容组件 |
+| **团队协作** | 成员角色、邮件邀请、文档协同编辑与自动保存、划词评论与回复、历史版本查看与恢复 |
 | **随手记录** | 工作空间内个人私有随手记、富文本与附件、标签、搜索、置顶、回收站与本机草稿恢复 |
-| **多维表格** | 字段、记录、视图、筛选、排序、分组、复制、撤销与 CSV/Markdown 导出 |
-| **原生画板（暂缓开放）** | 创建入口暂时隐藏，后续迭代开放；已有画板及正文引用继续保留 |
-| **对外发布** | 已有文档站与分享链接继续可用；文档站导航、文档分享入口暂缓开放 |
+| **多维表格** | 网格与看板视图、筛选与分组、拖动视图排序、区域选择与复制粘贴、撤销、CSV/Markdown 导出 |
+| **原生画板（暂缓开放）** | 已有画板及正文引用仍可用，暂不开放新建入口 |
+| **对外分享** | 创建、复制和撤销文档公开链接，访问已发布的文档站 |
 | **工具接入** | 公共 API、工作空间范围的 Agent 令牌、独立 CLI、产品 Skill、持久化分块导入 |
 
 旧版正文绘图已退役，不再提供旧编辑器、预览或数据下载。打开可编辑文档时，旧绘图块通过正文保存流程清除；原生画板和正文画板引用使用独立模块。
 
-0.1.1 暂缓开放画板创建、文档分享、评论与版本面板、文档站导航和表格表单管理入口；已有数据、公共 API、画板引用、公开站点与表单读取继续保留。具体范围见 [版本说明](docs/release/v0.1.1.md#使用边界)。
+**0.1.2 分支的开放范围**
 
-**两种分享方式。** 文档站交付显式发布的快照；可撤销的实时分享展示当前可见内容，未来新增或移入的文档也可能进入分享范围。发布时私有文件会复制为发布专用对象；外部 HTTP(S) 媒体只固定 URL，不复制外部服务器的文件。
+文档工具栏提供「分享」和「评论与历史」。只读成员可以查看历史版本，恢复版本需要编辑权限。笔记本、画板和多维表格暂不开放分享入口，画板和多维表格也暂不开放评论与历史面板。文档站导航和表单管理入口仍隐藏，已发布的站点与表单仍可访问。
+
+**分享范围**
+
+公开链接实时展示分享范围内的内容。分享包含子文档时，后续新增或移入的文档也可能对读者可见。已发布的文档站展示发布时的快照。发布时系统会复制私有文件，外部 HTTP(S) 媒体只保留 URL。
 
 ## 快速开始
 
 ### 自托管
 
-0.1.1 的封版源码使用 `release/v0.1.1` 标签，提供服务端、前端、协同引擎的构建定义和通用 Docker Compose 模板。你需要 Docker Engine、Compose V2 和 Git；运行构建后的镜像无需在宿主机安装 Go 或 Node.js。
-
-获取封版源码，构建服务端、前端和协同引擎镜像：
+当前封版分支为 [`release/v0.1.2`](https://github.com/singous/orbis/tree/release/v0.1.2)。准备好 Git、Docker Engine 和 Docker Compose V2 后，即可从同一份源码构建三个镜像。宿主机无需安装 Go 或 Node.js。
 
 ```bash
-git clone https://github.com/singous/orbis.git
+git clone --branch release/v0.1.2 --single-branch https://github.com/singous/orbis.git
 cd orbis
-git switch --detach refs/tags/release/v0.1.1
 
-docker build --target server --build-arg ORBIS_VERSION=0.1.1 -t orbis-server:0.1.1 .
-docker build --target frontend -t orbis-frontend:0.1.1 .
-docker build --target collaboration -t orbis-collaboration:0.1.1 .
+docker build --target server --build-arg ORBIS_VERSION=0.1.2 -t orbis-server:0.1.2 .
+docker build --target frontend --build-arg ORBIS_SOURCE_REVISION="$(git rev-parse HEAD)" -t orbis-frontend:0.1.2 .
+docker build --target collaboration -t orbis-collaboration:0.1.2 .
 
 (umask 077; set -C; cat deploy/.env.example > deploy/.env)
 ```
@@ -120,6 +121,8 @@ bin/orbis --help
 
 ## 版本动态
 
+当前封版分支为 [`release/v0.1.2`](https://github.com/singous/orbis/tree/release/v0.1.2)。以下为已发布版本。
+
 ### v0.1.1 · 随手记、表格交互与文档体验
 
 新增个人随手记，改进多维表格的双击编辑、右键菜单与拖拽排序，完善正文嵌入、目录定位、首页与操作反馈。已有原生画板和正文引用继续保留，创建入口暂缓开放。
@@ -148,7 +151,7 @@ bin/orbis --help
 | 协同引擎与内容恢复 | [协同引擎说明](collaboration/README.md) |
 | 命令行与自动化接入 | [CLI](cli/README.md) · [产品 Skill](skills/orbis/SKILL.md) |
 | 公共接口与数据格式 | [OpenAPI](api/openapi.json) |
-| 版本范围与已知限制 | [0.1.1 封版说明](docs/release/v0.1.1.md) · [v0.1.0 版本说明](docs/release/v0.1.0.md) |
+| 历史版本与已知限制 | [v0.1.1 版本说明](docs/release/v0.1.1.md) · [v0.1.0 版本说明](docs/release/v0.1.0.md) |
 
 ## 参与开发
 
