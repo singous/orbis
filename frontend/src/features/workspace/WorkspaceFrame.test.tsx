@@ -6,6 +6,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { BrowserRequest } from "../../../tests/support/browser-request";
 import { WorkspaceRoute } from "../../app/WorkspaceRoute";
 import { WorkspaceShell } from "./WorkspaceShell";
+import { WorkspaceLoadingPage } from "./WorkspaceLoadingPage";
+import { notebookSidebarLayout } from "../documents/NotebookSidebarLayout";
 
 vi.mock("./WorkspaceAccountMenu", () => ({ WorkspaceAccountMenu: () => <button>Account</button> }));
 
@@ -91,4 +93,31 @@ it("lets the parent route own chrome while reused document routes reset local UI
   expect(screen.queryByRole("button", { name: "/documents/second action" })).not.toBeInTheDocument();
   view.unmount();
   router.dispose();
+});
+
+it("keeps the mounted notebook directory through lazy and metadata loading without carrying old actions", () => {
+  const query = client();
+  const directory = { ...notebookSidebarLayout, ...sidebar };
+  const ready = <WorkspaceShell sidebar={directory} toolbar={<button>旧操作</button>}>已打开</WorkspaceShell>;
+  const view = render(harness(query, ready));
+  const original = screen.getByRole("button", { name: "Notebook directory" });
+  const pending = (phase: string) => <WorkspaceLoadingPage key={phase} loadingKind="document" />;
+  for (const phase of ["module", "metadata"]) {
+    view.rerender(harness(query, pending(phase)));
+    expect(screen.getByRole("button", { name: "Notebook directory" })).toBe(original);
+    expect(screen.queryByRole("button", { name: "旧操作" })).toBeNull();
+    expect(screen.getByRole("status", { name: "正在打开文档…" })).toBeInTheDocument();
+    expect(document.querySelector(".workspace-document-content")).toBeInTheDocument();
+  }
+  view.rerender(harness(query, ready));
+  expect(screen.getByRole("button", { name: "Notebook directory" })).toBe(original);
+});
+
+it("reserves a notebook directory on cold document opens instead of showing the parent menu", () => {
+  const query = client();
+  const view = render(harness(query, <TextPage />));
+  view.rerender(harness(query, <WorkspaceLoadingPage loadingKind="document" />));
+  expect(screen.queryByText("Notebook directory")).not.toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "笔记本目录栏" })).toHaveAttribute("id", "notebook-directory");
+  expect(screen.getByRole("status", { name: "正在读取笔记本导航…" })).toBeInTheDocument();
 });

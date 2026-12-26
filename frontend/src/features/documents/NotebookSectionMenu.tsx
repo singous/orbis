@@ -13,7 +13,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Button } from "@orbis/ui/button";
 import type { WorkspaceSidebarConfig } from "../workspace/workspace-sidebar-config";
 import { useStore } from "zustand";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useMatch, useNavigate } from "react-router-dom";
 import { authStore } from "../../shared/auth/auth-store";
 import { ChevronDown, FilePlus2, Home, MoreHorizontal, Pin, Plus, Settings2 } from "../../shared/ui/icons";
 import { canMutateWorkspaceContent } from "../workspace/capabilities";
@@ -41,7 +41,7 @@ export function createNotebookSidebar(
     ...notebookSidebarLayout,
     title: <NotebookSidebarTitle notebookId={notebookId} />,
     railActions: releaseFeatures.documentFavorites ? <NotebookShortcuts key={notebookId} notebookId={notebookId} /> : null,
-    actions: createAction ?? <StandaloneNotebookCreateAction key={notebookId} notebookId={notebookId} />,
+    actions: <NotebookSidebarAction key={notebookId} notebookId={notebookId} homeAction={createAction} />,
     content: (
       <NotebookSectionMenu
         key={notebookId}
@@ -131,6 +131,13 @@ export function useNotebookCreation(notebookId: string) {
     document: () => run(createDocument), table: () => run(createTable), board: () => run(createBoard) };
 }
 
+function NotebookSidebarAction({ notebookId, homeAction }: { notebookId: string; homeAction?: ReactNode }) {
+  // 切走后目录仍挂载，不能再调用已卸载的笔记本首页创建回调。
+  const home = useMatch("/collections/:collectionId");
+  if (home?.params.collectionId === notebookId && homeAction) return homeAction;
+  return <StandaloneNotebookCreateAction notebookId={notebookId} />;
+}
+
 function StandaloneNotebookCreateAction({ notebookId }: { notebookId: string }) {
   const creation = useNotebookCreation(notebookId);
   return <NotebookCreateAction creation={creation} />;
@@ -168,6 +175,7 @@ export function NotebookSectionMenu({
   notebookId,
   activeNoteId,
 }: NotebookSectionMenuProps) {
+  const routeNoteId = useMatch("/documents/:noteId")?.params.noteId;
   const workspace = useStore(authStore, (state) => state.workspace);
   const { isPinned, togglePin } = usePinnedNotebooks(workspace?.id);
   const notebook = useNotebook(notebookId).data;
@@ -194,7 +202,7 @@ export function NotebookSectionMenu({
           </DropdownMenuContent>
         </DropdownMenu>}
       </div>
-      <DocumentContextPanel notebookId={notebookId} activeNoteId={activeNoteId} />
+      <DocumentContextPanel notebookId={notebookId} activeNoteId={routeNoteId ?? activeNoteId} />
       {canMutateWorkspaceContent(workspace) && notebook ? <div className="mt-auto pt-4">
         <Button ref={settingsButton} type="button" variant="ghost" className={workspaceFunctionLinkClassName()} onClick={() => setEditing(true)}><Settings2 aria-hidden="true" />笔记本设置</Button>
         {editing ? <EditNotebookDialog notebook={notebook} finalFocus={settingsButton} onClose={() => setEditing(false)} /> : null}

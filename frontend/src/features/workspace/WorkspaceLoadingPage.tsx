@@ -12,9 +12,10 @@ const pendingNotebookSidebar = {
 
 /** Lazy routes keep the same workspace frame while their code is arriving. */
 export function WorkspaceLoadingPage({ loadingKind }: { loadingKind?: WorkspaceLoadingKind }) {
+  const isDocument = loadingKind === "document";
   return (
-    <WorkspaceShell loading={!loadingKind} {...(loadingKind === "document" ? documentPendingChrome : {})}
-      sidebar={loadingKind === "notebook" ? pendingNotebookSidebar : undefined}
+    <WorkspaceShell loading={!loadingKind || isDocument} {...(isDocument ? documentPendingChrome : {})}
+      sidebar={loadingKind === "notebook" || isDocument ? pendingNotebookSidebar : undefined}
     >
       <WorkspaceLoadingContent loadingKind={loadingKind} />
     </WorkspaceShell>

@@ -7,7 +7,7 @@ import { HomeSurface, HomeHeader, HomeGrid, HomeCard, HomeCardHeading } from "..
 import { authStore } from "../../shared/auth/auth-store";
 import { canMutateWorkspaceContent } from "./capabilities";
 import { NotebookShelfActions, NotebookShelfCountPlaceholder, NotebookShelfLayout } from "../documents/NotebookShelfLayout";
-import { NotebookHomeLayout, NotebookHomeViews } from "../documents/NotebookHomeLayout";
+import { NotebookHomeLayout } from "../documents/NotebookHomeLayout";
 import { NotebookCoverPending } from "../documents/NotebookCoverIdentity";
 import { DocumentPendingContent } from "../documents/DocumentPending";
 import { EditorToolbarFrame } from "../documents/editor/EditorToolbarHost";
@@ -27,9 +27,7 @@ export function WorkspaceLoadingContent({ loadingKind }: { loadingKind?: Workspa
   if (loadingKind === "document") return <EditorToolbarFrame><DocumentPendingContent /></EditorToolbarFrame>;
   if (loadingKind === "notebook-shelf") return <NotebookShelfPending />;
   if (loadingKind === "notebook") return (
-    <NotebookHomeLayout identity={<NotebookCoverPending />}>
-      <NotebookHomeViews directory={<LoadingState label="正在读取笔记本目录…" />} />
-    </NotebookHomeLayout>
+    <NotebookHomeLayout identity={<NotebookCoverPending />} directory={<LoadingState label="正在读取笔记本目录…" />} />
   );
   const area = resolveWorkspaceArea(pathname);
   if (area.id === "home") return <HomeSurface className="workspace-loading-home">
