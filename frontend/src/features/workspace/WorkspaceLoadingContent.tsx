@@ -30,6 +30,7 @@ export function WorkspaceLoadingContent({ loadingKind }: { loadingKind?: Workspa
     <NotebookHomeLayout identity={<NotebookCoverPending />} directory={<LoadingState label="正在读取笔记本目录…" />} />
   );
   const area = resolveWorkspaceArea(pathname);
+  if (area.id === "plugins") return <PageContainer title={area.title}><LoadingState label="正在加载模型供应商…" bones="model-list" /></PageContainer>;
   if (area.id === "home") return <HomeSurface className="workspace-loading-home">
     <HomeHeader />
     <div role="status" aria-label="正在打开首页…" aria-busy="true" className="sr-only">正在打开首页…</div>

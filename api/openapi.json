@@ -45371,10 +45371,2569 @@
         ],
         "description": "始终鉴权；支持 GET/HEAD、Range、If-Range、ETag 条件请求。图片/音视频白名单类型 inline，其他类型 attachment；HTML/SVG 以 application/octet-stream 下载。所有响应保留请求 ID，设置 nosniff、no-store 和 sandbox CSP。二进制成功不使用 JSON 封装，下载前错误使用 JSON。400 INVALID_RANGE；416 RANGE_NOT_SATISFIABLE 带 Content-Range: bytes */size；412 PRECONDITION_FAILED；503 ASSET_UNAVAILABLE。开始输出后不追加 JSON 错误。"
       }
+    },
+    "/api/v1/workspaces/{workspace_id}/model-providers": {
+      "get": {
+        "operationId": "modelProviders",
+        "summary": "获取模型供应商、协议及内置目录",
+        "description": "仅当前空间成员。目录不代表当前连接的授权。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelProvidersResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/models": {
+      "get": {
+        "operationId": "modelInventory",
+        "summary": "获取空间连接、模型、默认选择及检测结果",
+        "description": "普通成员只读启用连接和启用模型，不返回服务地址。所有角色均不返回 API Key。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelInventoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addModel",
+        "summary": "添加模型",
+        "description": "仅工作空间所有者和管理员可用。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddModelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/model-connections": {
+      "post": {
+        "operationId": "addModelConnection",
+        "summary": "创建连接",
+        "description": "仅工作空间所有者和管理员可用。仅允许公网 HTTPS，单 API Key。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddModelConnectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "base_url": {
+                    "type": "string"
+                  },
+                  "protocol": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "api_key": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "provider",
+                  "name",
+                  "base_url",
+                  "protocol",
+                  "enabled",
+                  "api_key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/model-connections/{connection_id}": {
+      "put": {
+        "operationId": "editModelConnection",
+        "summary": "更新连接",
+        "description": "仅工作空间所有者和管理员可用。省略密钥时沿用现有密钥。更换目标地址时必须重填密钥。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditModelConnectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "base_url": {
+                    "type": "string"
+                  },
+                  "protocol": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "api_key": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "minLength": 1
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "provider",
+                  "name",
+                  "base_url",
+                  "protocol",
+                  "enabled",
+                  "expected_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeModelConnection",
+        "summary": "删除连接",
+        "description": "仅工作空间所有者和管理员可用。被引用时返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expected_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveModelConnectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/models/batch": {
+      "post": {
+        "operationId": "batchAddModels",
+        "summary": "批量添加同一连接的模型",
+        "description": "仅工作空间所有者和管理员可用。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchAddModelsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ModelCreate"
+                    },
+                    "minItems": 1,
+                    "maxItems": 200
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/models/{model_id}": {
+      "put": {
+        "operationId": "editModel",
+        "summary": "更新模型",
+        "description": "仅工作空间所有者和管理员可用。完整替换可编辑字段。覆盖对象中省略字段恢复目录默认值，显式 false 保持关闭。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditModelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connection_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "remote_id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "llm",
+                      "embedding",
+                      "rerank",
+                      "asr"
+                    ]
+                  },
+                  "protocol": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "overrides": {
+                    "$ref": "#/components/schemas/ModelCapabilities"
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "connection_id",
+                  "remote_id",
+                  "name",
+                  "kind",
+                  "protocol",
+                  "enabled",
+                  "overrides",
+                  "expected_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeModelInstance",
+        "summary": "删除模型",
+        "description": "仅工作空间所有者和管理员可用。被引用时返回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expected_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveModelInstanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/model-connections/{connection_id}/discover": {
+      "post": {
+        "operationId": "discoverModels",
+        "summary": "获取上游模型列表",
+        "description": "仅工作空间所有者和管理员可用。若上游不支持模型列表，仍可手动配置。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoverModelsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/model-connections/{connection_id}/test": {
+      "post": {
+        "operationId": "testModelConnection",
+        "summary": "通过上游列表接口验证连接",
+        "description": "仅工作空间所有者和管理员可用。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestModelConnectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/models/{model_id}/test": {
+      "post": {
+        "operationId": "testModel",
+        "summary": "提交固定样本模型测试",
+        "description": "仅工作空间所有者和管理员可用。实际调用可能产生费用。操作 ID 在同一空间、同一用户下 24 小时内幂等。202 仅代表受理，通过测试 ID 查询终态。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "202": {
+            "description": "请求已受理",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestModelResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "operation_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "operation_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/models/{model_id}/detect": {
+      "post": {
+        "operationId": "detectModel",
+        "summary": "提交语言模型单项能力检测",
+        "description": "仅工作空间所有者和管理员可用。实际调用可能产生费用。操作 ID 在同一空间、同一用户下 24 小时内幂等。202 仅代表受理，通过测试 ID 查询终态。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "202": {
+            "description": "请求已受理",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectModelResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "operation_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "feature": {
+                    "type": "string",
+                    "enum": [
+                      "vision",
+                      "tools",
+                      "thinking",
+                      "structured_output",
+                      "stream"
+                    ]
+                  }
+                },
+                "required": [
+                  "operation_id",
+                  "feature"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/model-defaults": {
+      "put": {
+        "operationId": "setModelDefault",
+        "summary": "设置工作空间默认模型",
+        "description": "仅工作空间所有者和管理员可用。previous_id 为原模型 ID，无默认时传空字符串。model_id 传空字符串清除默认。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetModelDefaultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "llm",
+                      "embedding",
+                      "rerank",
+                      "asr"
+                    ]
+                  },
+                  "model_id": {
+                    "type": "string"
+                  },
+                  "previous_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "model_id",
+                  "previous_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/model-usage": {
+      "get": {
+        "operationId": "modelUsage",
+        "summary": "工作空间用量统计",
+        "description": "全体空间成员可见。Unix 毫秒左闭右开，默认最近七天，最多 366 天。按北京时间自然日及来源分组，耗时为合计毫秒，未上报计量值为 null。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from_ms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "until_ms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "connection_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelUsageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/model-checks/{check_id}": {
+      "get": {
+        "operationId": "getModelCheck",
+        "summary": "查看测试结果",
+        "description": "仅提交测试的当前空间所有者或管理员可查。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "check_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetModelCheckResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancelModelCheck",
+        "summary": "取消本人的模型测试",
+        "description": "仅工作空间所有者和管理员可用。仅可取消本人提交的测试。取消已终结任务时返回原终态。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "check_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelModelCheckResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ModelError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ModelError"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ModelCapabilities": {
+        "type": "object",
+        "properties": {
+          "context_window": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "max_output": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "dimensions": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "vision": {
+            "type": "boolean"
+          },
+          "tools": {
+            "type": "boolean"
+          },
+          "thinking": {
+            "type": "boolean"
+          },
+          "structured_output": {
+            "type": "boolean"
+          },
+          "stream": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModelCreate": {
+        "type": "object",
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remote_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "embedding",
+              "rerank",
+              "asr"
+            ]
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/ModelCapabilities"
+          }
+        },
+        "required": [
+          "connection_id",
+          "remote_id",
+          "kind",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "ModelID": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "ModelIDs": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      },
+      "ModelProbe": {
+        "type": "object",
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "dimensions": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "feature": {
+            "type": "string",
+            "enum": [
+              "vision",
+              "tools",
+              "thinking",
+              "structured_output",
+              "stream"
+            ]
+          },
+          "supported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "duration_ms"
+        ],
+        "additionalProperties": false
+      },
+      "ModelBinding": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "embedding",
+              "rerank",
+              "asr"
+            ]
+          },
+          "model_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "model_id"
+        ],
+        "additionalProperties": false
+      },
+      "ModelConnection": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "provider",
+          "name",
+          "protocol",
+          "enabled",
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "ModelInstance": {
+        "type": "object",
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remote_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "embedding",
+              "rerank",
+              "asr"
+            ]
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/ModelCapabilities"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/ModelCapabilities"
+          }
+        },
+        "required": [
+          "connection_id",
+          "remote_id",
+          "name",
+          "kind",
+          "protocol",
+          "enabled",
+          "overrides",
+          "id",
+          "version",
+          "baseline"
+        ],
+        "additionalProperties": false
+      },
+      "ModelInventory": {
+        "type": "object",
+        "properties": {
+          "connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelConnection"
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelInstance"
+            }
+          },
+          "defaults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelBinding"
+            }
+          },
+          "detections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "feature": {
+                  "type": "string",
+                  "enum": [
+                    "vision",
+                    "tools",
+                    "thinking",
+                    "structured_output",
+                    "stream"
+                  ]
+                },
+                "supported": {
+                  "type": "boolean"
+                },
+                "checked_ms": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "model_id",
+                "feature",
+                "supported",
+                "checked_ms"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "configured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connections",
+          "models",
+          "defaults",
+          "detections",
+          "configured"
+        ],
+        "additionalProperties": false
+      },
+      "ModelPresets": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "base_url": {
+                  "type": "string"
+                },
+                "protocol": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "base_url",
+                "protocol"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "protocols": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "llm",
+                    "embedding",
+                    "rerank",
+                    "asr"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "catalog": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "remote_id": {
+                  "type": "string"
+                },
+                "protocol": {
+                  "type": "string"
+                },
+                "capabilities": {
+                  "$ref": "#/components/schemas/ModelCapabilities"
+                }
+              },
+              "required": [
+                "provider",
+                "remote_id",
+                "protocol",
+                "capabilities"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "providers",
+          "protocols",
+          "catalog"
+        ],
+        "additionalProperties": false
+      },
+      "ModelUsage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "actor_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "actor_name": {
+                  "type": "string"
+                },
+                "connection_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "connection_name": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "model_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "model_name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "llm",
+                    "embedding",
+                    "rerank",
+                    "asr"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "calls": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "success": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "cancelled": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "duration_ms": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "first_ms": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "first_count": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "input_tokens": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "output_tokens": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "cached_tokens": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "audio_ms": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "missing": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "day",
+                "actor_id",
+                "actor_name",
+                "connection_id",
+                "connection_name",
+                "provider",
+                "model_id",
+                "model_name",
+                "kind",
+                "source",
+                "calls",
+                "success",
+                "cancelled",
+                "duration_ms",
+                "first_ms",
+                "first_count",
+                "input_tokens",
+                "output_tokens",
+                "cached_tokens",
+                "audio_ms",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ModelProvidersResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelPresets"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ModelInventoryResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelInventory"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "AddModelConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelID"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "EditModelConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelID"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "AddModelResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelIDs"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "BatchAddModelsResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelIDs"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "EditModelResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelIDs"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "RemoveModelConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelID"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "RemoveModelInstanceResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelID"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "DiscoverModelsResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TestModelConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelProbe"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TestModelResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelCheck"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "DetectModelResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelCheck"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SetModelDefaultResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelBinding"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ModelUsageResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelUsage"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ModelCheck": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "model_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "feature": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "success",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ModelProbe"
+          }
+        },
+        "required": [
+          "id",
+          "model_id",
+          "feature",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "GetModelCheckResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelCheck"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "CancelModelCheckResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelCheck"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
       "QuickNote": {
         "type": "object",
         "properties": {
@@ -59396,6 +61955,16 @@
     "responses": {
       "DocumentAccessError": {
         "description": "请求失败，详见错误码和消息。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ModelError": {
+        "description": "请求、授权、版本校验或上游服务失败。",
         "content": {
           "application/json": {
             "schema": {

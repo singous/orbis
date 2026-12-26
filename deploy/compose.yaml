@@ -79,6 +79,7 @@ services:
     image: ${ORBIS_API_IMAGE:?an immutable API image is required}
     environment:
       ORBIS_DATABASE_URL: *database-url
+      ORBIS_MODEL_KEY: ${ORBIS_MODEL_KEY:-}
       ORBIS_SIGNING_KEY: ${ORBIS_SIGNING_KEY:?a signing key of at least 32 random bytes is required}
       ORBIS_AUTO_MIGRATE: "${ORBIS_AUTO_MIGRATE:-false}"
       ORBIS_LISTEN_ADDRESS: 0.0.0.0:9202

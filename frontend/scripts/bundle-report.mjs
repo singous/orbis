@@ -59,7 +59,16 @@ export function bundleBudgetPolicy(config, baseline, original) {
     const contexts = baselineContextLoadGzipBytes[entry];
     return [entry, contexts ? Math.max(...Object.values(contexts)) : sizeOf(manifest, sizes, chunkClosure(manifest, ["index.html", originalEntry]))];
   }));
-  return { entryGroups, loadContexts, retiredEntries, baselineLoadGzipBytes, baselineContextLoadGzipBytes };
+  // A genuinely new route has no predecessor in the frozen build. Absolute limits
+  // must never override an existing entry, its successors or a retired route.
+  const newEntries = new Map();
+  for (const { entry, maxEntryGzipBytes, maxLoadGzipBytes, reason } of config.newEntries ?? []) {
+    if (!entry?.startsWith("src/features/") || !reason || entry in manifest || baselineEntries.has(entry) || newEntries.has(entry)
+      || !Number.isSafeInteger(maxEntryGzipBytes) || !Number.isSafeInteger(maxLoadGzipBytes)
+      || maxEntryGzipBytes < 1 || maxLoadGzipBytes < maxEntryGzipBytes) throw new Error(`Invalid new feature budget: ${entry}`);
+    newEntries.set(entry, { maxEntryGzipBytes, maxLoadGzipBytes });
+  }
+  return { entryGroups, loadContexts, retiredEntries, baselineLoadGzipBytes, baselineContextLoadGzipBytes, newEntries };
 }
 
 function originalGraph(config, baseline, original) {
@@ -194,9 +203,18 @@ export function budgetViolations(report, baseline, { policy, initialGrowth = 0.0
     if (!Number.isFinite(size)) failures.push(`Missing entry loading boundary metric: ${entry}`);
     else if (size > originalSize * (1 + featureGrowth)) failures.push(`${entry} entry loading boundary: ${size} > ${Math.floor(originalSize * (1 + featureGrowth))} gzip bytes`);
   }
+  for (const [entry, {maxEntryGzipBytes, maxLoadGzipBytes}] of policy.newEntries ?? []) {
+    const size = report.featureGzipBytes[entry];
+    const load = report.featureLoadGzipBytes?.[entry];
+    if (!Number.isFinite(size) || !Number.isFinite(load)) failures.push(`Missing new feature entry: ${entry}`);
+    else {
+      if (size > maxEntryGzipBytes) failures.push(`${entry} own chunk: ${size} > ${maxEntryGzipBytes} gzip bytes`);
+      if (load > maxLoadGzipBytes) failures.push(`${entry} entry loading boundary: ${load} > ${maxLoadGzipBytes} gzip bytes`);
+    }
+  }
   for (const [entry, size] of Object.entries(report.featureGzipBytes)) {
     if (policy.retiredEntries?.has(entry)) failures.push(`Retired feature entry is still emitted: ${entry}`);
-    else if (policy.baselineLoadGzipBytes[entry] === undefined) failures.push(`New feature entry requires an explicit budget: ${entry} (${size} gzip bytes)`);
+    else if (policy.baselineLoadGzipBytes[entry] === undefined && !policy.newEntries?.has(entry)) failures.push(`New feature entry requires an explicit budget: ${entry} (${size} gzip bytes)`);
   }
   return [...failures, ...lineageMetricViolations(report, policy.entryGroups)];
 }

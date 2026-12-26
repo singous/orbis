@@ -2,6 +2,14 @@
   "baselineRef": "0f0bbdc69445bd4f764482d7510d4220581ed83a",
   "lockfileSha256": "aa381e4d516b0e1acafd145e83251c68ae774631b16e64e1b4c4316e6b653f49",
   "baselineManifestSha256": "c521b2b1b0ec2e1955d3b5592857d5069e621bbbd9f134e0f35543cc795c46cb",
+  "newEntries": [
+    {
+      "entry": "src/features/model-providers/ModelProvidersPage.tsx",
+      "maxEntryGzipBytes": 13312,
+      "maxLoadGzipBytes": 348160,
+      "reason": "Workspace provider management and usage are one lazy route. Cap the page at 13 KiB and the complete loading boundary at 340 KiB including shared workspace UI."
+    }
+  ],
   "groups": [
     {
       "baselineEntry": "src/features/sites/PublicSitePage.tsx",

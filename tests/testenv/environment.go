@@ -148,6 +148,7 @@ func newEnvironment(t *testing.T, enableMail bool, uploadLimit int64, enableQueu
 	}
 	cfg := config.Config{
 		Address: "127.0.0.1:0", DatabaseURL: u.String(), SigningKey: key,
+		ModelKey:  strings.ReplaceAll(uuid.NewString()+uuid.NewString(), "-", ""),
 		AccessTTL: 15 * time.Minute, RefreshTTL: 24 * time.Hour,
 		ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, ShutdownTimeout: 5 * time.Second,
 		MaxBodyBytes: config.DefaultBodyLimit, StorageDirectory: filepath.Join(t.TempDir(), "objects"), MaxUploadBytes: uploadLimit,

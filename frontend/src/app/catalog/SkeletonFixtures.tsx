@@ -1,3 +1,5 @@
+import { ModelRows } from "../../features/model-providers/ModelRows";
+import { pageColumnClassName } from "../../shared/ui/PageContainer";
 import { AutoSkeleton } from "@orbis/ui/skeleton";
 import { NotebookCard } from "../../features/documents/NotebookCard";
 import { NotebookShelfLayout, notebookShelfGridClassName } from "../../features/documents/NotebookShelfLayout";
@@ -57,6 +59,15 @@ export function SkeletonFixtures() {
               <TiptapEditor readOnly blocks={blocks} onChange={() => {}} />
             </AutoSkeleton>
           </article>
+          <div className={pageColumnClassName}>
+            <AutoSkeleton name="model-list" loading={false}>
+              <ModelRows conn={{id:sampleId(60), provider:"custom", name:"示例", enabled:true, protocol:"chat", version:1}}
+                visible={["写作模型", "文档理解", "翻译", "日常助手"].map((name,index)=>({
+                  id:sampleId(61+index),connection_id:sampleId(60),name,remote_id:"example-"+index,
+                  kind:"llm",protocol:"",baseline:{context_window:128000},overrides:{},enabled:true,version:1
+                }))} defaults={[]} busy={false} protocol={()=>"OpenAI Chat Completions"} />
+            </AutoSkeleton>
+          </div>
         </div>
       </div>
     </main>
