@@ -327,7 +327,7 @@ function Combobox<Value extends PickerValue>(props: ComboboxProps<Value>) {
             {...triggerAccessibility}
             ref={input}
             placeholder={searchPlaceholder}
-            className={cn("w-0 min-w-16 flex-1 border-0 bg-transparent px-1 focus-visible:ring-0", scale.inlineInput)}
+            render={<Input variant="embedded" className={cn("w-0 min-w-16 flex-1 px-1 pointer-coarse:min-h-11", scale.inlineInput)} />}
           />
           {clear}
           {renderTrigger(<ComboboxTrigger ref={trigger} size={size} aria-label={`展开${label}选项`} className={compactTriggerClass} />)}

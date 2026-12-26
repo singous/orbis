@@ -22,7 +22,7 @@ import { cellEditorKind } from "./cell-editor-kind";
 import { NumberStep, ProgressControl, RatingControl } from "./CellControls";
 import { Popover, anchorAt, type Anchor } from "./Popover";
 
-const inlineInputClassName = "sheet-inline-input h-full min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-0 py-0 shadow-none focus-visible:ring-0 dark:bg-transparent";
+const inlineInputClassName = "sheet-inline-input h-full min-h-0 w-full resize-none px-0 py-0";
 const BUSINESS_TIMEZONE_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 export type CellNavigation = "next" | "previous" | "down" | "up";
@@ -150,6 +150,7 @@ export function CellEditor({
         <>
           {field.kind === "text" ? (
             <Textarea
+              variant="embedded"
               ref={(node) => {
                 input.current = node;
               }}
@@ -162,6 +163,7 @@ export function CellEditor({
             />
           ) : field.kind === "email" ? (
             <EmailInput
+              variant="embedded"
               ref={node => { input.current = node; }}
               size="xs" className={inlineInputClassName} label={field.name}
               value={String(value ?? "")} initiallyTyping={initial !== undefined}
@@ -172,6 +174,7 @@ export function CellEditor({
             <>
               {control === "number" && <NumberStep label={field.name} direction={-1} onStep={step} />}
               <Input
+                variant="embedded"
                 ref={node => { input.current = node; }}
                 size="xs"
                 className={cn(inlineInputClassName, control === "number" && "sheet-number-input text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none")}

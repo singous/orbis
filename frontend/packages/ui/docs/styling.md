@@ -21,6 +21,7 @@
 | 带卡片边缘的内容面板 | 常态和悬停均为纯白 `#FFFFFF` | `Card appearance="panel"`、`--card` |
 
 - **内容分组**优先靠留白、文字层级和底色色差。减少卡片边框和相邻列表项之间的分割线。表单输入、表格网格、拖放目标和键盘焦点仍需清晰可辨。
+- **输入焦点**　普通表单使用默认 `Input` 和 `Textarea`，保留焦点边框和校验提示。文档标题、单元格和由外层统一提示焦点的组合控件使用 `variant="embedded"`。内层仅显示光标，外层提供可见的焦点提示，系统强制颜色模式保留轮廓。
 - **蓝色点缀**适合分类标签、角色标识、图标和选中提示。静态标签用 `Badge`，可筛选的 Chip 用 `Toggle` 或 `ToggleGroup` 表达选中状态。普通选项悬停用浅灰，选中后持续可辨。保留成功、警告、危险操作等语义色，以及封面和用户自选颜色。
 
 ## 按钮外观与图标
@@ -36,6 +37,7 @@
 - 前置图标用 `startIcon`，后置图标用 `endIcon`，可单独使用或同时设置。图标用于修饰，文字提供按钮名称。书架上的新建按钮共用一套间距。笔记本封面页头的「新建」和「更多」沿用 34 px，尺寸由 [notebookHeaderActions](../../../src/features/documents/document-layout.ts) 统一维护。
 - 纯图标按钮使用 `size="icon"` 或对应尺寸，图标直接作为子元素。用 `aria-label` 或 `aria-labelledby` 指明动作，例如「创建内容」。
 - 行内操作和工具栏可用 `ghost`，普通描边用 `outline`，危险操作用 `destructive`，文字链接样式用 `link`。保留已有语义和权限。组合示例见 [Button Stories](../src/button/index.stories.tsx)。
+- 相邻的独立操作使用 [ButtonGroup](../src/button-group/index.stories.tsx) 的 `variant="joined"`，直接放入文字或图标按钮。组内共用圆角底，按钮之间用短竖线分隔，各自保留键盘焦点。提交等主操作放在组外。
 
 ## 工作区导航
 

@@ -26,7 +26,8 @@ function InputGroupInput({ className, ...props }: ComponentProps<typeof Input>) 
   return (
     <Input
       {...props}
-      className={cn("w-0 flex-1 rounded-none border-0 bg-transparent px-0 focus-visible:ring-0 disabled:opacity-100 aria-invalid:focus-visible:ring-0", className)}
+      variant="embedded"
+      className={cn("w-0 flex-1 px-0 disabled:opacity-100", className)}
     />
   );
 }

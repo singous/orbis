@@ -1,4 +1,4 @@
-import { useRef, useState, type Ref } from "react";
+import { useRef, useState, type ComponentProps, type Ref } from "react";
 import { ComboboxRoot, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@orbis/ui/combobox";
 import { Input } from "@orbis/ui/input";
 import { InheritedOverlayScope } from "@orbis/ui/portal";
@@ -9,6 +9,7 @@ type Props = {
   label: string;
   value: string;
   size: "xs" | "sm" | "default";
+  variant?: ComponentProps<typeof Input>["variant"];
   className?: string;
   autoFocus?: boolean;
   initiallyTyping?: boolean;
@@ -17,7 +18,7 @@ type Props = {
   onBlur?: () => void;
 };
 
-export function EmailInput({ ref, label, value, size, className, autoFocus, initiallyTyping, onChange, onPick, onBlur }: Props) {
+export function EmailInput({ ref, label, value, size, variant, className, autoFocus, initiallyTyping, onChange, onPick, onBlur }: Props) {
   const [show, setShow] = useState(!!initiallyTyping);
   const [composing, setComposing] = useState(false);
   const highlighted = useRef<string | undefined>(undefined);
@@ -49,7 +50,7 @@ export function EmailInput({ ref, label, value, size, className, autoFocus, init
       <ComboboxInput
         ref={ref} aria-label={label} autoFocus={autoFocus} type="email" inputMode="email"
         autoCapitalize="none" spellCheck={false} maxLength={8192}
-        render={<Input size={size} className={className} placeholder="name@example.com" />}
+        render={<Input variant={variant} size={size} className={className} placeholder="name@example.com" />}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
         onKeyDown={event => {

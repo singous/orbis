@@ -2,9 +2,8 @@ import { Checkbox } from "@orbis/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@orbis/ui/radio-group";
 import { Progress, ProgressValue } from "@orbis/ui/progress";
 import { Spinner } from "@orbis/ui/spinner";
-import { useQuery } from "@tanstack/react-query";
-import { imageDataURL } from "../../shared/api/blob";
-import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount, AvatarImage } from "@orbis/ui/avatar";
+import { WorkspaceMemberImage } from "../../shared/ui/UserAvatar";
+import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@orbis/ui/avatar";
 import { Badge } from "@orbis/ui/badge";
 import { cn } from "@orbis/ui/cn";
 import { sheetActionClassName, sheetMutedClassName } from "./sheet-chrome";
@@ -46,30 +45,12 @@ function personColor(id: string) {
     hash = (hash * 31 + id.charCodeAt(i)) | 0;
   return PERSON_COLORS[Math.abs(hash) % PERSON_COLORS.length];
 }
-function MemberPhoto({ id, asset }: { id: string; asset: string }) {
-  const auth = useOptionalAuthRequest();
-  const photo = useQuery({
-    queryKey: ["sheet-member-avatar", auth?.workspaceId, id, asset],
-    enabled: Boolean(auth?.workspaceId),
-    staleTime: 5 * 60_000,
-    retry: false,
-    meta: { silent: true },
-    queryFn: async ({ signal }) => {
-      await Promise.resolve();
-      signal.throwIfAborted();
-      const data = await apiBlobRequest(workspacePath(auth!, `/members/${encodeURIComponent(id)}/avatar`),
-        { ...authRequestOptions(auth!), signal, feedback: { error: false } });
-      return imageDataURL(data);
-    },
-  });
-  return photo.data ? <AvatarImage src={photo.data} alt="" draggable={false} /> : null;
-}
 type Person = { id: string; label: string; avatar_asset_id?: string | null };
 
 function PersonAvatar({ id, label, avatar_asset_id }: Person) {
   return (
     <Avatar size="sm" aria-hidden="true">
-      {avatar_asset_id && <MemberPhoto id={id} asset={avatar_asset_id} />}
+      {avatar_asset_id && <WorkspaceMemberImage id={id} asset={avatar_asset_id} />}
       <AvatarFallback style={{ backgroundColor: `var(--sheet-ink-${personColor(id)})`, color: "var(--card)" }}>
         {[...label][0]?.toUpperCase()}
       </AvatarFallback>
